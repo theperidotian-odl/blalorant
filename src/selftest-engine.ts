@@ -14,7 +14,7 @@ import { teamsFromSheet } from "./teams.js";
 
 const cwd = mkdtempSync(join(tmpdir(), "blal-"));
 process.chdir(cwd);
-const { build } = await import("./build.js");
+const { build, playerReports } = await import("./build.js");
 const { runJob } = await import("./job.js");
 
 const MAPS = ["Lotus", "Haven", "Sunset", "Bind", "Summit", "Corrode", "Abyss"];
@@ -80,6 +80,13 @@ assert.equal((JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) a
 // Nothing in the published data gives away a player's stats.
 const pub = readFileSync(join(out, "rosters.json"), "utf8") + JSON.stringify(live);
 assert.ok(!/valley|peak|"stats"/i.test(pub));
+// players.json: public cards only unless Scouting for everyone is On; never Valley or Peak.
+const cards = readFileSync(join(out, "players.json"), "utf8");
+assert.ok(!/valley|peak/i.test(cards)); assert.ok(!/"prof"|"gr"/.test(cards));
+const pr = playerReports([], { players: [{ name: "A", team: "X", nation: "N", level: 10, valley: 0.8, peak: 1.2, stats: { Jett: 7 } }], comps: [], maps: [] } as never,
+  [["Player", "XP", "Equipped item", "GR Jett"], ["A", "1000", "Energy Drink", "17"]], true);
+assert.equal(JSON.stringify(pr).includes("0.8"), false);
+assert.equal((pr.players[0] as { gr: (number | null)[] }).gr[0], 17); assert.equal((pr.players[0] as { item: string }).item, "Energy Drink");
 assert.ok(live.matches.every((m) => (m.m as { p1: number[] }[]).every((x) => x.p1.length === 5)));
 
 // After both: the job freezes them and queues Discord posts; running again changes nothing.

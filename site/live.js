@@ -59,7 +59,7 @@
       var h = '<div class="lv-plwrap hscroll"><table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
         cols.map(function (c) { var st = !c.x ? " (not played)" : ""; return '<th class="' + (c.x && c.x.s <= t && c.x.e > t ? "now" : "") + '">' + esc(c.map) + (st ? '<span class="lv-np">' + st + "</span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
       names.forEach(function (n) {
-        h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + esc(n) + "</td>";
+        h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + C.pname(n) + "</td>";
         cols.forEach(function (c) {
           var l = c.l[s], i = -1;
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
@@ -190,7 +190,7 @@
   }
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
-  B.ready.then(load).then(function () {
+  B.ready.then(function () { return C.playersReady; }).then(load).then(function () {
     render();
     setInterval(function () { if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(render); else render(); }, 1000);
     window.addEventListener("prefs", function () { lastHtml = ""; render(); });

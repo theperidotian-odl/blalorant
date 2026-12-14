@@ -58,5 +58,63 @@
       .observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchTables); else watchTables();
-  window.Common = { wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  // ---- Player reports (players.json) ----
+  // A player's name, anywhere on the site, goes through pname(). A player the viewer has scouting information on gets a 🪪
+  // and opens the full report in a pop-up (same tab). While testing ("Scouting for everyone" On) that is every player;
+  // later it will be the logged-in manager's own players and pack pulls. Level, XP, nationality and the equipped item are
+  // public; Valley and Peak are never shown.
+  var cards = {}, rep = { scouting: "none", meta: [], agents: [] };
+  var playersReady = getJson("players.json").then(function (d) {
+    if (!d) return;
+    rep = d; (d.players || []).forEach(function (p) { cards[p.n] = p; });
+  }).catch(function () {});
+  function scouted(n) { var c = cards[n]; return !!(c && c.prof); }
+  function pname(n) {
+    if (!cards[n]) return esc(n);
+    return '<button type="button" class="pname" data-player="' + esc(n) + '" title="Player report">' + esc(n) + (scouted(n) ? ' <span class="idcard" aria-label="(scouted)">🪪</span>' : "") + "</button>";
+  }
+  function pheat(v, lo, hi) { var f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5; return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
+  function report(n) {
+    var c = cards[n]; if (!c) return "";
+    var B = window.Brand, t = B && B.byId ? B.byId(c.t) : null, mk = B && B.mark ? B.mark(c.t) : "";
+    var h = '<div class="pr-head"><h2 id="pr-title">' + esc(c.n) + (scouted(n) ? ' <span aria-hidden="true">🪪</span>' : "") + "</h2>" +
+      '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
+      '<dl class="pr-facts"><div><dt>Team</dt><dd>' + (mk ? mk + " " : "") + esc(t ? t.name : c.t || "Free agent") + "</dd></div>" +
+      "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
+      "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
+      "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div></dl>";
+    if (!scouted(n)) return h + '<p class="muted">No scouting information on this player.</p>';
+    var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
+    var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
+    var gs = c.gr.filter(function (v) { return v !== null; }), glo = Math.min.apply(null, gs.length ? gs : [5]), ghi = Math.max.apply(null, gs.length ? gs : [28]);
+    h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
+      order.map(function (a) {
+        var i = idx[a], pv = c.prof[i], g = c.gr[i], off = meta.indexOf(a) < 0;
+        return "<tr" + (off ? ' class="off"' : "") + '><td><span class="agent-chip" style="' + agentStyle(a) + '">' + esc(a) + "</span>" + (off ? ' <span class="pr-tag">off-meta</span>' : "") + "</td>" +
+          '<td class="num" style="' + pheat(pv, 1, 9) + '">' + esc(pv) + "</td>" +
+          (g === null || g === undefined ? "<td>–</td>" : '<td class="num" style="' + pheat(g, glo, ghi) + '">' + esc(g) + "</td>") + "</tr>";
+      }).join("") + "</tbody></table></div>" +
+      '<p class="muted pr-note">Meta agents (used in the comps) first, most-used first; then off-meta agents.</p>';
+    return h;
+  }
+  var dlg = null, lastFocus = null;
+  function openReport(n) {
+    if (!cards[n]) return;
+    if (!dlg) {
+      dlg = document.createElement("dialog"); dlg.className = "pr-dialog"; dlg.setAttribute("aria-labelledby", "pr-title");
+      dlg.addEventListener("click", function (e) { if (e.target === dlg || (e.target.closest && e.target.closest("[data-close]"))) dlg.close(); });
+      dlg.addEventListener("close", function () { if (lastFocus && lastFocus.focus) lastFocus.focus(); });
+      document.body.appendChild(dlg);
+    }
+    lastFocus = document.activeElement;
+    dlg.innerHTML = '<div class="pr-body">' + report(n) + "</div>";
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    var x = dlg.querySelector(".pr-x"); if (x) x.focus();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button.pname");
+    if (b) { e.preventDefault(); openReport(b.getAttribute("data-player")); }
+  });
+
+  window.Common = { playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

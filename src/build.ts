@@ -2,6 +2,8 @@
 //   branding.json        teams: code, name, emoji, colours (Teams tab)
 //   site.json            the site title (Settings tab)
 //   calendar.json        the sim calendar (Calendar tab)
+//   players.json         each player's public card (level, XP, nationality, item); full reports only while 'Scouting for
+//                        everyone' is On (testing)
 //   rosters.json         each team's players: name, nationality, level, best three agents, and the comp the
 //                        team would play on each map today (the engine's best comp and player-to-agent fit) with
 //                        each player's Current Stat on that agent (commissioner 2026-12-14; Valley/Peak stay private)
@@ -53,6 +55,41 @@ export function rosters(teams: BrandTeam[], league: League) {
 }
 
 
+/** Player Details tab: Player | XP | Equipped item | GR <agent> ... */
+export function parseDetails(rows: string[][]): Map<string, { xp: number; item: string; growth: Record<string, number> }> {
+  const out = new Map<string, { xp: number; item: string; growth: Record<string, number> }>();
+  const head = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+  const col = (n: string) => head.indexOf(n), cP = col("player"), cX = col("xp"), cI = head.findIndex((h) => h.startsWith("equipped"));
+  const gr: [string, number][] = [];
+  (rows[0] ?? []).forEach((h, i) => { const m = /^gr\s+(.+)$/i.exec(h.trim()); if (m) { const a = AGENTS.find((x) => x.toLowerCase() === m[1]!.trim().toLowerCase()); if (a) gr.push([a, i]); } });
+  if (cP < 0) return out;
+  for (const r of rows.slice(1)) {
+    const n = (r[cP] ?? "").trim(); if (!n) continue;
+    const growth: Record<string, number> = {};
+    for (const [a, i] of gr) { const v = Number(r[i]); if (r[i] !== undefined && r[i] !== "" && Number.isFinite(v)) growth[a] = v; }
+    out.set(n, { xp: cX >= 0 ? Number(r[cX]) || 0 : 0, item: cI >= 0 ? (r[cI] ?? "").trim() : "", growth });
+  }
+  return out;
+}
+
+/** players.json: every player's public card (team, nationality, level, XP, equipped item), plus, when scouting is on for
+ *  everyone (testing), the full report: Current Stat and growth rate on every agent. Never Valley or Peak. Later the
+ *  full report goes only to managers with scouting information, through the manager web app. */
+export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean) {
+  const byName = new Map(teams.map((t) => [t.name, t.id] as [string, string])), d = parseDetails(details);
+  return {
+    scouting: scoutAll ? "all" : "none",
+    meta: metaAgents(league).map(([a]) => a),
+    players: league.players.map((p) => {
+      const x = d.get(p.name);
+      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "" };
+      if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => x?.growth[a] ?? null); }
+      return card;
+    }),
+    agents: scoutAll ? [...AGENTS] : [],
+  };
+}
+
 export function exhibitionsEnd(settings: Record<string, string>): number | null {
   const w = parseWhen(settings["exhibitions end"] ?? "");
   return w ? easternToMs(...w) : null;
@@ -63,6 +100,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const [{ teams, warnings: tw }, league, settings, cal] = await Promise.all([
     teamsFromSheet(sheet), loadLeague(sheet), loadSettings(sheet), sheet.getValues("Calendar!A1:Z3000").catch(() => [] as string[][]),
   ]);
+  const details = await sheet.getValues("'Player Details'!A1:AK2000").catch(() => [] as string[][]);
   tw.forEach(warn);
   const clock = clockFrom(settings);
   const { matches: sched, warnings: sw } = await scheduleFromSheet(sheet, teams);
@@ -84,6 +122,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   if (teams.length) put("branding.json", { teams });
   put("site.json", { title: settings["site title"] || "Blalorant" });
   put("calendar.json", { rows: c.rows });
+  put("players.json", playerReports(teams, league, details, /^on$/i.test(settings["scouting for everyone"] ?? "")));
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live }) + "\n");
   put("data/results.json", { built: now, matches: finished });
