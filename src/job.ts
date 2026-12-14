@@ -1,0 +1,45 @@
+// The match job (run by the Daily sim workflow every 5 minutes on match days): freezes every official match that has
+// finished into data/results/<id>.json, so its result never changes again, and queues it for Discord. Reports to GitHub
+// Actions whether anything changed (changed=true: commit and republish) and whether there is anything on the live page.
+// Run: npm run job   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
+import { appendFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
+import { queueResult } from "./discord.js";
+import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
+import { freeze, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
+import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
+import { teamsFromSheet } from "./teams.js";
+
+const HOUR = 3600_000;
+
+export async function runJob(sheet: SheetsApi, secret: string, now = Date.now()): Promise<{ changed: boolean; live: boolean; frozen: string[]; warnings: string[] }> {
+  const warnings: string[] = [];
+  const [{ teams }, league, settings] = await Promise.all([teamsFromSheet(sheet), loadLeague(sheet), loadSettings(sheet)]);
+  const { matches: sched, warnings: sw } = await scheduleFromSheet(sheet, teams);
+  warnings.push(...sw);
+  const frozen = readFrozen(), done: string[] = [];
+  const played = officialMatches(sched, league, secret, clockFrom(settings), frozen, now, (s) => warnings.push(s));
+  for (const m of played) {
+    if (frozen.has(m.k) || m.e > now) continue;
+    freeze(m);
+    const o = sched.find((x) => x.id === m.k)!;
+    queueResult(m, o, teams);
+    done.push(m.k);
+  }
+  const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
+  return { changed: done.length > 0, live, frozen: done, warnings };
+}
+
+async function main(): Promise<void> {
+  const key = parseServiceAccountKey(process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "");
+  const sheet = new GoogleSheetsApi(sheetIdFrom(process.env.COMMAND_CENTER_SHEET_ID ?? ""), key);
+  const r = await runJob(sheet, secretFrom(key.private_key));
+  for (const w of r.warnings) console.log(`::warning::${w}`);
+  console.log(r.frozen.length ? `Finished: ${r.frozen.join(", ")}` : "No official match finished since the last run");
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${r.changed}\nlive=${r.live}\n`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main().catch((e: unknown) => { console.error(`::error::${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
+}

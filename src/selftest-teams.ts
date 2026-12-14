@@ -19,5 +19,5 @@ assert.deepEqual(teams.map((t) => t.id), ["OWL1", "TL", "BAD"]);
 assert.equal(teams[0]!.primary, "#5F6368");
 assert.equal(teams[1]!.competition, "Contenders");
 assert.equal(teams[2]!.primary, "");
-assert.equal(warnings.length, 4, warnings.join("\n"));
+assert.equal(warnings.length, 3, warnings.join("\n"));
 console.log("teams from sheet OK");

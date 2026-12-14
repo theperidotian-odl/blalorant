@@ -1,16 +1,12 @@
-// The live page's data: matches laid out on the clock, map by map and event by event, so the page can show a match as it
-// "happens". The page shows an event only once its time has come.
+// The live page's data: matches laid out on the clock, map by map and round by round, so the page can show a match as it
+// "happens". The page shows a round only once its time has come.
 //
-// THIS DATA IS PUBLISHED AHEAD OF TIME (scrambled with a shift cipher that only stops casual reading). It holds names, maps,
-// progress and results only: no player stats or ratings.
-//
-// Since 2026-12-10 the maps are played fight by fight by the engine (src/engine/tick.ts), which also records what the page
-// shows second by second; this file lays the maps out on the clock with a 1-minute break between them.
-import { compareAttacks } from "./engine/match.js";
-import type { Attack, MapResult, MatchResult } from "./engine/match.js";
-import type { League, MapInfo } from "./engine/types.js";
+// THIS DATA IS PUBLISHED AHEAD OF TIME (scrambled with a shift cipher that only stops casual reading, as on IDAHO). It holds
+// names, agents, maps and round results only: never a player's stats, Valley or Peak. There are no player stats at all.
+import type { MatchResult } from "./engine/match.js";
+import type { Clock } from "./engine/types.js";
 
-export const LIVE_SHIFT = 19; // the page (site/live.js) has the same number
+export const LIVE_SHIFT = 23; // the page (site/live.js) has the same number
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 export function scramble(data: unknown): string {
@@ -22,78 +18,43 @@ export function unscramble(text: string): unknown {
   return JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
 }
 
-export type { MapState } from "./engine/tick.js";
-import type { MapState } from "./engine/tick.js";
-export interface LiveEvent { t: number; x: string; st: MapState }
 export interface LiveMap {
-  n: number; mode: string; map: string; tb: boolean; l1: string[]; l2: string[];
-  s: number; e: number; w: 0 | 1 | 2; ev: LiveEvent[];
-  /** The map's score: Control rounds won; on attack maps, points and checkpoints taken (as Overwatch counts them). */
-  sc: [number, number];
-  /** How a level-score attack map was won: "t" = more time banked (same progress), "p" = more progress. */
-  by?: "t" | "p";
-  /** Attack maps: the time each team had left when they cleared the map, in seconds (0 = cleared in overtime), or null if
-   * they didn't clear it (commissioner 2026-12-13). Left out when neither team cleared. */
-  cl?: [number | null, number | null];
-  /** Payload maps: each leg's length in metres (for the track and its checkpoints). */
-  d?: number[];
-  /** The match stats, fight by fight (rolled numbers only, never the sheet's lines): [start s, end s (seconds from the map's start), then for each player of
-   * l1 and then l2: elims, assists, deaths, damage, healing, mitigated]. The page adds them up as the fights happen. */
-  f?: number[][];
-  /** Deaths: [team, player 0-5, died s, back s] (seconds from the map's start); the page strikes the name through with a skull until they are back. */
-  k?: number[][];
+  n: number; map: string;
+  /** Who picked the map: 1 or 2, 0 = the decider. */
+  pk: 0 | 1 | 2;
+  /** Each team's comp name and line-up: [player, agent]. */
+  c1: string; c2: string; l1: [string, string][]; l2: [string, string][];
+  s: number; e: number; w: 1 | 2; sc: [number, number];
+  /** Rounds: [end ms, winner 1/2, attacking side 1/2]. */
+  r: [number, number, number][];
 }
-export interface LiveMatch { k: string; t1: { id: string; n: string }; t2: { id: string; n: string }; s: number; e: number; m: LiveMap[]; w: 1 | 2; label: string }
-
-/** The break between maps (the live page counts it down). */
-export const BREAK = 60; // commissioner 2026-12-10: 1 minute, down from 3
-
-/** Points scored on an attack map: each point captured and each checkpoint reached counts 1. */
-export function mapPoints(mode: string, info: MapInfo | undefined, a: Attack): number {
-  const dist = info?.distances ?? [];
-  let n = 0;
-  for (let i = 0; i < a.progress.length; i++) {
-    const v = a.progress[i]!, isPoint = mode === "Assault" || (mode === "Hybrid" && i === 0);
-    const full = isPoint ? 3 : dist[mode === "Hybrid" ? i - 1 : i] ?? 0;
-    if (isPoint ? v === 3 : full > 0 && Math.abs(v - full) < 0.01) n++; else break;
-  }
-  return n;
+export interface LiveMatch {
+  k: string; label: string; comp: string; stage: string;
+  t1: { id: string; n: string }; t2: { id: string; n: string };
+  s: number; e: number; bo: number; w: 1 | 2; wins: [number, number];
+  /** The veto: [team 0/1/2, "ban" | "pick" | "decider", map]; shown from s until vt. */
+  veto: [number, string, string][]; vt: number;
+  m: LiveMap[];
 }
 
-/** Lays one played match out on the clock, from `start` (ms since 1970). The maps are played fight by fight by the engine
- * (MapResult.frames); this only places them one after another with a 1-minute break between maps. Nothing private (ratings,
- * sim stats) is copied. */
-export function liveMatch(key: string, m: MatchResult, ids: [string, string], league: League, start: number, label = ""): LiveMatch {
-  const maps: LiveMap[] = [];
-  let t = 0, s1 = 0, s2 = 0;
-  const name = (side: 1 | 2) => (side === 1 ? m.team1 : m.team2);
-  const ms = (sec: number) => start + Math.round(sec) * 1000;
-  for (const r of m.maps as MapResult[]) {
-    if (!r.frames) throw new Error("The live page needs maps played by the fight-by-fight engine.");
-    const info = league.maps.find((x) => x.name === r.map);
-    const mapStart = t;
-    const ev: LiveEvent[] = [{ t: ms(t), x: `Map ${r.n}${r.tiebreak ? " (tiebreak)" : ""}: ${r.mode}, ${r.map}.`, st: r.mode === "Control" ? { r: [0, 0], cp: [0, 0], o: 0, c: "Point unlocks in 30 s" } : { a: 1, p: [0, 0], c: "Setting up" } }];
-    const fights: number[][] = [], deaths: number[][] = [];
-    for (const f of r.frames) {
-      const st: MapState = { ...f.st, ...(f.st.ck?.e !== undefined ? { ck: { e: ms(mapStart + f.st.ck.e) } } : {}), ...(f.st.hu !== undefined ? { hu: ms(mapStart + f.st.hu) } : {}) };
-      ev.push({ t: ms(mapStart + f.t), x: f.x, st });
-      (f.k ?? []).forEach((d) => deaths.push(d.slice(0, 6)));
-      if (f.s) fights.push([f.f0 ?? f.t, f.t, ...f.s[0].concat(f.s[1]).flatMap((x) => [x.elims, Math.round(x.assists * 100) / 100, x.deaths, Math.round(x.damage), Math.round(x.healing), Math.round(x.mitigated)])]);
-    }
-    t = mapStart + (r.dur ?? 0);
-    const sc: [number, number] = r.mode === "Control" ? [(r.rounds ?? []).filter((x) => x === 1).length, (r.rounds ?? []).filter((x) => x === 2).length] : [mapPoints(r.mode, info, r.attack1!), mapPoints(r.mode, info, r.attack2!)];
-    if (r.winner === 1) s1++; else if (r.winner === 2) s2++;
-    // Level score on an attack map: the same progress means it went to time banked (commissioner 2026-12-10), not "progress".
-    const by = r.winner && r.mode !== "Control" && sc[0] === sc[1] ? (compareAttacks(r.mode, { ...r.attack1!, time: 0 }, { ...r.attack2!, time: 0 }) === 0 ? "t" : "p") : undefined;
-    const how = by === "t" ? " on time bank" : " on progress";
-    ev.push({ t: ms(t), x: r.winner ? `${name(r.winner)} take ${r.map} ${Math.max(...sc)}–${Math.min(...sc)}${sc[0] === sc[1] ? how : ""}. ${m.team1} ${s1}–${s2} ${m.team2}.` : `${r.map} is drawn ${sc[0]}–${sc[1]}. ${m.team1} ${s1}–${s2} ${m.team2}.`, st: ev[ev.length - 1]!.st });
-    const phases = r.mode === "Assault" ? 2 : 3, cleared = (a?: Attack) => (a && mapPoints(r.mode, info, a) >= phases ? a.time : null);
-    const cl: [number | null, number | null] = r.mode === "Control" ? [null, null] : [cleared(r.attack1), cleared(r.attack2)];
-    maps.push({ n: r.n, mode: r.mode, map: r.map, tb: r.tiebreak, l1: r.lineup1, l2: r.lineup2, s: ms(mapStart), e: ms(t), w: r.winner, sc, ...(by ? { by } : {}),
-      ...(cl[0] !== null || cl[1] !== null ? { cl } : {}),
-      ...(r.mode === "Escort" || r.mode === "Hybrid" ? { d: (info?.distances ?? []).slice(0, r.mode === "Hybrid" ? 2 : 3) } : {}), ev, f: fights, k: deaths });
-    t += BREAK;
-  }
-  t -= BREAK;
-  return { k: key, t1: { id: ids[0], n: m.team1 }, t2: { id: ids[1], n: m.team2 }, s: start, e: ms(t), m: maps, w: m.winner, label };
+/** Lays one played match out on the clock from `start` (ms since 1970). */
+export function liveMatch(key: string, m: MatchResult, ids: [string, string], start: number, clock: Clock, info: { label?: string; comp?: string; stage?: string } = {}): LiveMatch {
+  const ms = (sec: number) => start + Math.round(sec * 1000);
+  let t = clock.vetoSec;
+  const maps: LiveMap[] = m.maps.map((x, i) => {
+    if (i > 0) t += clock.breakSec;
+    const s = t, r: LiveMap["r"] = [];
+    for (const rd of x.rounds) { t += clock.roundSec; r.push([ms(t), rd.w, rd.atk]); }
+    return {
+      n: x.n, map: x.map, pk: x.pickedBy, c1: x.plan1.comp, c2: x.plan2.comp,
+      l1: x.plan1.picks.map((p) => [p.player, p.agent] as [string, string]), l2: x.plan2.picks.map((p) => [p.player, p.agent] as [string, string]),
+      s: ms(s), e: ms(t), w: x.winner, sc: x.score, r,
+    };
+  });
+  return {
+    k: key, label: info.label ?? "", comp: info.comp ?? "", stage: info.stage ?? "",
+    t1: { id: ids[0], n: m.team1 }, t2: { id: ids[1], n: m.team2 }, s: start, e: ms(t), bo: m.bestOf, w: m.winner, wins: m.wins,
+    veto: m.veto.map((v) => [v.team, v.action, v.map]), vt: ms(clock.vetoSec), m: maps,
+  };
 }
+

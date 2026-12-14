@@ -3,7 +3,7 @@
 // Run: npm run sheetcheck (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID in the environment).
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom } from "./sheet/api.js";
 
-const REQUIRED = ["Read me", "Settings", "Teams", "Players"];
+const REQUIRED = ["Read me", "Settings", "Teams", "Players", "Comps", "Schedule"];
 
 async function main(): Promise<void> {
   const keyText = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "";
@@ -23,10 +23,10 @@ async function main(): Promise<void> {
   console.log(`Teams: ${teams.length} (${[...byComp].map(([c, n]) => `${c} ${n}`).join(", ")})`);
   const players = (await sheet.getValues("Players!A2:H")).filter((r) => r[0]);
   console.log(`Players: ${players.length}`);
-  // Every Olympics team a player is on must be a team in the Teams tab (by full name).
+  // Every team a player is on must be a team in the Teams tab (by full name).
   const teamNames = new Set(teams.map((r) => r[1]));
-  const unknown = [...new Set(players.map((r) => r[7] ?? "").filter((t) => t && !teamNames.has(t)))];
-  if (unknown.length) console.log(`::warning::Olympics teams on the Players tab that are not in the Teams tab: ${unknown.join(", ")}`);
+  const unknown = [...new Set(players.map((r) => r[1] ?? "").filter((t) => t && !teamNames.has(t)))];
+  if (unknown.length) console.log(`::warning::Teams on the Players tab that are not in the Teams tab: ${unknown.join(", ")}`);
 
   const stamp = new Date().toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
   await sheet.setValues("Settings!F2", [[`Link test OK, ${stamp}`]]);

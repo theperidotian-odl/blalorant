@@ -8,7 +8,6 @@ import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } 
 export interface BrandTeam { id: string; name: string; emoji: string; primary: string; secondary: string; competition: string; region: string }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-export const COMPETITIONS = ["OWL", "Contenders", "Olympics"];
 
 /** Reads Teams!A2:G. Rows without a code or name are skipped. Problems come back as plain-English warnings. */
 export async function teamsFromSheet(sheet: SheetsApi): Promise<{ teams: BrandTeam[]; warnings: string[] }> {
@@ -22,7 +21,6 @@ export async function teamsFromSheet(sheet: SheetsApi): Promise<{ teams: BrandTe
     if (seen.has(code)) { warnings.push(`Teams row ${row}: the code ${code} is used twice; the second one was left out.`); return; }
     seen.add(code);
     const colour = (c: string, what: string) => { if (c && !HEX.test(c)) { warnings.push(`Teams row ${row} (${code}): ${what} colour "${c}" is not #rrggbb; it was ignored.`); return ""; } return c.toUpperCase(); };
-    if (competition && !COMPETITIONS.includes(competition)) warnings.push(`Teams row ${row} (${code}): competition "${competition}" is not one of ${COMPETITIONS.join(", ")}.`);
     teams.push({ id: code, name, emoji, primary: colour(primary, "primary"), secondary: colour(secondary, "secondary"), competition, region });
   });
   return { teams, warnings };

@@ -1,213 +1,141 @@
-// One match, ported from the backend sheet's "The Process" tab (one 18-row block = one match). Cell references in the
-// comments point at that block, so each step can be checked against the sheet.
+// The Valorant match engine: map veto, each team's comp and agent picks, and every round of every map.
 //
-// Changes from the sheet, each decided by the commissioner (2026-12-09):
-//  - The match stops as soon as a team has won 3 maps (the sheet always played all five).
-//  - If it is 2-2 after five maps (a map can be drawn), one tiebreak Control map is played.
-//  - RAND() is a seeded random number (see rng.ts), so a match can be replayed exactly.
-//  - Hybrid team 2's second and third legs roll in team 2's direction with the map's own chance (the sheet had slips).
-//  - The sheet does not say who wins an Assault, Hybrid or Escort map: more progress, then more time banked, else a draw.
+// How a map is decided (commissioner, 2026-12-14, after the ODL sheet's Match Calc):
+// 1. Each team plays its best comp for the map: of the map's comps (Comps tab), the one where the best fit of its players to
+//    the five agents has the highest total Current Stat.
+// 2. Each player's map strength = their agent's Current Stat x a roll between their Valley and Peak, plus a small random
+//    swing (-0.50 to +0.60, as Match Calc's RANDBETWEEN(-50,60)/100). A team's strength is the sum of its five.
+// 3. Each round, team 1 wins with chance strength1 / (strength1 + strength2), kept between 30% and 70%.
+// 4. First to 13 rounds. At 12-12 the map goes to overtime and is won by the first team two rounds ahead.
+// No player stats (kills, ACS...) are made up: the game decides rounds only (commissioner, 2026-12-14).
 import { randBetween, type Rng } from "../rng.js";
-import { lineupFor, realScore, sheetRound } from "./ratings.js";
-import type { League, MapInfo, Mode, Player } from "./types.js";
-import { newTeam, playAttack, playRound, type Form, type Keyframe, type Line } from "./tick.js";
+import type { Comp, League, Player } from "./types.js";
 
-export type Side = 1 | 2;
-export interface Attack { progress: number[]; time: number } // progress per phase (points or distance); time banked in seconds
+export interface Pick { player: string; agent: string }
+export interface Plan { comp: string; score: number; picks: Pick[] }
+
+/** All orderings of 0..n-1. */
+function perms(n: number): number[][] {
+  if (n <= 1) return [[0]];
+  const out: number[][] = [];
+  for (const p of perms(n - 1)) for (let i = 0; i <= p.length; i++) out.push([...p.slice(0, i), n - 1, ...p.slice(i)]);
+  return out;
+}
+const P5 = perms(5);
+
+function combos<T>(xs: T[], k: number): T[][] {
+  if (k === 0) return [[]];
+  if (xs.length < k) return [];
+  const [first, ...rest] = xs;
+  return [...combos(rest, k - 1).map((c) => [first!, ...c]), ...combos(rest, k)];
+}
+
+/** The best fit of the team's players to one comp: the five players and agent order with the highest total stat. */
+export function bestFit(players: Player[], comp: Comp): Plan {
+  let best: Plan = { comp: comp.name, score: -Infinity, picks: [] };
+  for (const five of combos(players, 5)) for (const p of P5) {
+    let score = 0;
+    for (let i = 0; i < 5; i++) score += five[p[i]!]!.stats[comp.agents[i]!] ?? 0;
+    if (score > best.score) best = { comp: comp.name, score, picks: comp.agents.map((a, i) => ({ player: five[p[i]!]!.name, agent: a })) };
+  }
+  return best;
+}
+
+/** The team's plan for a map: its best comp of the map's comps. Ties go to the comp listed first. */
+export function planFor(players: Player[], map: string, league: League): Plan {
+  const comps = league.comps.filter((c) => c.map === map);
+  if (!comps.length) throw new Error(`The Comps tab has no comps for ${map}.`);
+  if (players.length < 5) throw new Error(`A team needs five players (has ${players.length}).`);
+  return comps.map((c) => bestFit(players, c)).reduce((a, b) => (b.score > a.score ? b : a));
+}
+
+export function rosterOf(team: string, league: League): Player[] {
+  return league.players.filter((p) => p.team === team);
+}
+
+export type VetoAction = "ban" | "pick" | "decider";
+export interface VetoStep { team: 0 | 1 | 2; action: VetoAction; map: string }
+
+/** The veto order for a best-of-N from a pool: two bans, the picks (alternating), then the rest banned, then the decider. */
+export function vetoOrder(pool: number, bestOf: number): ("ban" | "pick")[] {
+  const picks = bestOf - 1, bans = pool - bestOf;
+  if (bans < 0) throw new Error(`A best of ${bestOf} needs at least ${bestOf} maps in the pool (has ${pool}).`);
+  const first = Math.min(2, bans);
+  return [...Array(first).fill("ban"), ...Array(picks).fill("pick"), ...Array(bans - first).fill("ban")];
+}
+
+/** The veto: each team bans the map it is weakest on (against this opponent) and picks the one it is strongest on. */
+export function veto(edge: Record<string, number>, pool: string[], bestOf: number, rng: Rng): VetoStep[] {
+  const left = pool.slice(), steps: VetoStep[] = [];
+  vetoOrder(pool.length, bestOf).forEach((action, i) => {
+    const team = (i % 2 === 0 ? 1 : 2) as 1 | 2;
+    // Team 1's view of a map is edge[map]; team 2's is the opposite. A little noise so the same pairing isn't always identical.
+    const view = left.map((m) => ({ m, v: (team === 1 ? 1 : -1) * (edge[m] ?? 0) + rng() * 2 }));
+    view.sort((a, b) => (action === "pick" ? b.v - a.v : a.v - b.v));
+    const m = view[0]!.m;
+    left.splice(left.indexOf(m), 1);
+    steps.push({ team, action, map: m });
+  });
+  steps.push({ team: 0, action: "decider", map: left[0]! });
+  return steps;
+}
+
+/** One round: w = the winner (1/2), atk = the attacking side. */
+export interface Round { w: 1 | 2; atk: 1 | 2 }
 export interface MapResult {
-  n: number; mode: Mode; map: string; tiebreak: boolean;
-  lineup1: string[]; lineup2: string[]; strength1: number; strength2: number;
-  /** P(team 2 wins a draw), the sheet's 1/(1+10^((T1-T2)/400)) */
-  p2: number;
-  winner: Side | 0; // 0 = draw
-  rounds?: Side[]; // Control: who won each round
-  attack1?: Attack; attack2?: Attack; // Assault, Hybrid, Escort
-  /** Fight-by-fight engine only: the map as it happened (seconds from the map's start) and how long it took. */
-  frames?: Keyframe[]; dur?: number;
-  /** Fight-by-fight engine only, PRIVATE (never published): each player's sim stats for this map, team 1 then team 2. */
-  simStats?: { name: string; line: Line }[][];
+  n: number; map: string; pickedBy: 0 | 1 | 2;
+  plan1: Plan; plan2: Plan;
+  rounds: Round[]; score: [number, number]; winner: 1 | 2;
 }
-export interface MatchResult { team1: string; team2: string; maps: MapResult[]; wins1: number; wins2: number; winner: Side }
+export interface MatchResult { team1: string; team2: string; bestOf: number; veto: VetoStep[]; maps: MapResult[]; wins: [number, number]; winner: 1 | 2 }
 
-/** The fixed order of modes (A2:A6 and row 2 of the block). */
-export const MODE_ORDER: Mode[] = ["Control", "Assault", "Hybrid", "Escort", "Control"];
-
-/** min(TIME(0,0,RAND()*395) x3): time banked by a team that completed the map, whole seconds. */
-function bankTime(rng: Rng): number {
-  return Math.min(Math.floor(rng() * 395), Math.floor(rng() * 395), Math.floor(rng() * 395));
+/** Each player's strength on this map: stat x Valley-Peak roll + RANDBETWEEN(-50,60)/100. */
+export function mapStrength(plan: Plan, league: League, rng: Rng): number[] {
+  return plan.picks.map((pk) => {
+    const p = league.players.find((x) => x.name === pk.player)!;
+    const roll = p.valley + rng() * (p.peak - p.valley);
+    return Math.max(0, (p.stats[pk.agent] ?? 0) * roll + randBetween(rng, -50, 60) / 100);
+  });
 }
 
-/** LARGE(Index!E<mode rows>, k) with Index!E = RAND(): the mode's maps in a random order. */
-function shuffledPool(league: League, mode: Mode, rng: Rng): MapInfo[] {
-  const pool = league.maps.filter((m) => m.mode === mode && m.inPool).map((m) => ({ m, r: rng() }));
-  if (!pool.length) throw new Error(`The Maps tab has no ${mode} map in the match pool.`);
-  return pool.sort((a, b) => b.r - a.r).map((x) => x.m);
-}
+export const clampChance = (s1: number, s2: number) => (s1 + s2 <= 0 ? 0.5 : Math.max(0.3, Math.min(0.7, s1 / (s1 + s2))));
 
-/** Picks the maps: A2:A5 = RANDBETWEEN(1,4); A6 = A2+1 (wrapping), so map 5 is never map 1. Also a third Control map for a tiebreak. */
-export function pickMaps(league: League, rng: Rng): { maps: MapInfo[]; tiebreak: MapInfo } {
-  const control = shuffledPool(league, "Control", rng), assault = shuffledPool(league, "Assault", rng);
-  const hybrid = shuffledPool(league, "Hybrid", rng), escort = shuffledPool(league, "Escort", rng);
-  const pick = (pool: MapInfo[]) => pool[(randBetween(rng, 1, 4) - 1) % pool.length]!;
-  const k1 = (randBetween(rng, 1, 4) - 1) % control.length;
-  const k5 = (k1 + 1) % control.length;
-  const used = new Set([k1, k5]);
-  const kt = control.findIndex((_, i) => !used.has(i));
-  return {
-    maps: [control[k1]!, pick(assault), pick(hybrid), pick(escort), control[k5]!],
-    tiebreak: control[kt >= 0 ? kt : k1]!,
-  };
-}
-
-const sumStrength = (ps: Player[], league: League) => ps.reduce((s, p) => s + realScore(p, league.weights), 0);
-
-/** Control (H3:I5 for map 1, J14:K16 for map 5): best of 3 rounds, each IF(RAND()>p, team 1, team 2). */
-function control(p2: number, rng: Rng): { winner: Side; rounds: Side[] } {
-  const r = (): Side => (rng() > p2 ? 1 : 2);
-  const rounds = [r(), r()];
-  if (rounds[0] !== rounds[1]) rounds.push(r());
-  const ones = rounds.filter((x) => x === 1).length;
-  return { winner: ones >= 2 ? 1 : 2, rounds };
-}
-
-/** IF(RAND() beats p, 3, ROUNDDOWN(RAND()*3)): 3 = the point was taken, else 0-2 ticks of progress. */
-function pointOrTicks(rng: Rng, team1: boolean, p2: number): number {
-  const ok = team1 ? rng() > p2 : rng() < p2;
-  return ok ? 3 : Math.floor(rng() * 3);
-}
-
-/** Assault (H7:I12). */
-function assault(p2: number, rng: Rng): { a1: Attack; a2: Attack } {
-  const t1a = pointOrTicks(rng, true, p2); // I7
-  const t1b = t1a === 3 ? pointOrTicks(rng, true, p2) : null; // I8
-  const t1time = t1b === 3 ? bankTime(rng) : 0; // I9
-  const t2a = pointOrTicks(rng, false, p2); // I10
-  const t2b = t2a > t1a ? null : t2a === 3 ? pointOrTicks(rng, false, p2) : null; // I11
-  const t2time = t2b === 3 ? bankTime(rng) : 0; // I12
-  return {
-    a1: { progress: t1b === null ? [t1a] : [t1a, t1b], time: t1time },
-    a2: { progress: t2b === null ? [t2a] : [t2a, t2b], time: t2time },
-  };
-}
-
-/** round(IF(RAND() beats p, full, RAND()*full), 2): distance pushed in one leg. */
-function leg(rng: Rng, beats: boolean, full: number): number {
-  return sheetRound(beats ? full : rng() * full, 2);
-}
-
-/** Hybrid (H14:I17 team 1, J3:K5 + I18 team 2). B17/B18 = the map's two distances. */
-function hybrid(p2: number, d: number[], rng: Rng): { a1: Attack; a2: Attack } {
-  const [b17 = 0, b18 = 0] = d;
-  const i14 = pointOrTicks(rng, true, p2); // I14
-  const i15 = i14 < 3 ? 0 : leg(rng, rng() > p2, b17); // I15
-  const i16 = i15 === b17 ? leg(rng, rng() > p2, b18) : null; // I16
-  const i17 = i16 === b18 ? bankTime(rng) : 0; // I17
-  const k3 = pointOrTicks(rng, false, p2); // K3
-  // K4 and K5: the sheet had RAND()>p (team 1's direction) and, for K5, map 4's chance (A14). Fixed on the
-  // commissioner's word (2026-12-09): team 2's legs use RAND()<p with this map's own chance, like every other team-2 roll.
-  const k4 = k3 < 3 ? 0 : leg(rng, rng() < p2, b17);
-  const k5 = k4 === b17 ? leg(rng, rng() < p2, b18) : null;
-  const i18 = k5 === b18 ? bankTime(rng) : 0; // I18
-  return {
-    a1: { progress: i16 === null ? [i14, i15] : [i14, i15, i16], time: i17 },
-    a2: { progress: k5 === null ? [k3, k4] : [k3, k4, k5], time: i18 },
-  };
-}
-
-/** Escort (K7:K12, K17:K18). C17:E17 = the map's three distances. */
-function escort(p2: number, d: number[], rng: Rng): { a1: Attack; a2: Attack } {
-  const [c = 0, dd = 0, e = 0] = d;
-  const k7 = leg(rng, rng() > p2, c);
-  const k8 = k7 === c ? leg(rng, rng() > p2, dd) : null;
-  const k9 = k8 === dd ? leg(rng, rng() > p2, e) : null;
-  const k17 = k9 === e ? bankTime(rng) : 0;
-  const k10 = leg(rng, rng() < p2, c);
-  const k11 = k10 === c ? leg(rng, rng() < p2, dd) : null;
-  const k12 = k11 === dd ? leg(rng, rng() < p2, e) : null;
-  const k18 = k12 === e ? bankTime(rng) : 0;
-  const prog = (...xs: (number | null)[]) => xs.filter((x): x is number => x !== null);
-  return { a1: { progress: prog(k7, k8, k9), time: k17 }, a2: { progress: prog(k10, k11, k12), time: k18 } };
-}
-
-/** More progress wins (Hybrid: the point first, then distance), then more time banked; otherwise a draw. */
-export function compareAttacks(mode: Mode, a1: Attack, a2: Attack): Side | 0 {
-  const sum = (xs: number[]) => sheetRound(xs.reduce((s, x) => s + x, 0), 2);
-  const keys = (a: Attack) => (mode === "Hybrid" ? [a.progress[0] ?? 0, sum(a.progress.slice(1)), a.time] : [sum(a.progress), a.time]);
-  const k1 = keys(a1), k2 = keys(a2);
-  for (let i = 0; i < k1.length; i++) {
-    if (k1[i]! > k2[i]!) return 1;
-    if (k1[i]! < k2[i]!) return 2;
+export function playMap(n: number, map: string, pickedBy: 0 | 1 | 2, plans: [Plan, Plan], league: League, rng: Rng, firstAtk: 1 | 2): MapResult {
+  const str: [number[], number[]] = [mapStrength(plans[0], league, rng), mapStrength(plans[1], league, rng)];
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const p1 = clampChance(sum(str[0]), sum(str[1]));
+  const rounds: Round[] = [], score: [number, number] = [0, 0];
+  for (let i = 0; ; i++) {
+    // Sides swap after round 12; in overtime they swap every round.
+    const swapped = i < 12 ? false : i < 24 ? true : (i - 24) % 2 === 1;
+    const atk = (swapped ? 3 - firstAtk : firstAtk) as 1 | 2;
+    const w = (rng() < p1 ? 1 : 2) as 1 | 2;
+    rounds.push({ w, atk }); if (w === 1) score[0]++; else score[1]++;
+    const [a, b] = score;
+    if ((a >= 13 || b >= 13) && Math.abs(a - b) >= 2) break;
   }
-  return 0;
+  return { n, map, pickedBy, plan1: plans[0], plan2: plans[1], rounds, score, winner: score[0] > score[1] ? 1 : 2 };
 }
 
-const ROUND_GAP = 45, SWAP = 60;
-
-/** One map, fight by fight (the engine the commissioner chose on 2026-12-10). */
-function fightMap(mode: Mode, info: MapInfo, team1: string, team2: string, l1: Player[], l2: Player[], league: League, rng: Rng, form?: (p: Player) => Form):
-  Pick<MapResult, "winner" | "rounds" | "attack1" | "attack2" | "frames" | "dur" | "simStats"> {
-  const t1 = newTeam(l1, form, league.heroMeta), t2 = newTeam(l2, form, league.heroMeta), names: [string, string] = [team1, team2];
-  const frames: Keyframe[] = [];
-  let out: Pick<MapResult, "winner" | "rounds" | "attack1" | "attack2">;
-  let t = 0;
-  if (mode === "Control") {
-    const won: [number, number] = [0, 0], rounds: Side[] = [];
-    for (let n = 1; won[0] < 2 && won[1] < 2; n++) {
-      const rp = playRound(n, names, t1, t2, league.weights, won, t, rng);
-      frames.push(...rp.frames);
-      won[rp.winner - 1] = won[rp.winner - 1]! + 1; rounds.push(rp.winner);
-      const pct = (x: number) => Math.round(Math.min(100, x));
-      frames.push({ t: rp.end, x: `${names[rp.winner - 1]} win round ${n} (${pct(rp.cp[0])}%–${pct(rp.cp[1])}%).`, st: { ...rp.frames[rp.frames.length - 1]!.st, r: [won[0], won[1]], c: "Round over" } });
-      t = rp.end + ROUND_GAP;
-    }
-    t -= ROUND_GAP;
-    out = { winner: won[0] > won[1] ? 1 : 2, rounds };
-  } else {
-    const cmp = (a: Attack, b: Attack) => compareAttacks(mode, a, b);
-    const one = playAttack(mode, info, 1, names, t1, t2, league.weights, 0, rng, [0, 0], null, cmp);
-    frames.push(...one.frames);
-    t = one.end + SWAP;
-    frames.push({ t: one.end + 1, x: "", st: { ...one.frames[one.frames.length - 1]!.st, c: "Teams swap sides" } });
-    const two = playAttack(mode, info, 2, names, t2, t1, league.weights, t, rng, [one.frac, 0], one.attack, cmp);
-    frames.push(...two.frames);
-    t = two.end;
-    out = { winner: compareAttacks(mode, one.attack, two.attack), attack1: one.attack, attack2: two.attack };
+/** A whole match. Team 1 is the home team (the higher seed): it bans first. */
+export function playMatch(team1: string, team2: string, league: League, rng: Rng, bestOf = 3): MatchResult {
+  const r1 = rosterOf(team1, league), r2 = rosterOf(team2, league);
+  if (r1.length < 5) throw new Error(`${team1} has ${r1.length} players on the Players tab (needs 5).`);
+  if (r2.length < 5) throw new Error(`${team2} has ${r2.length} players on the Players tab (needs 5).`);
+  const plans = new Map<string, [Plan, Plan]>(), edge: Record<string, number> = {};
+  for (const m of league.maps) {
+    const pl: [Plan, Plan] = [planFor(r1, m, league), planFor(r2, m, league)];
+    plans.set(m, pl); edge[m] = pl[0].score - pl[1].score;
   }
-  const stats = (team: typeof t1) => team.players.map((p, i) => ({ name: p.name, line: team.totals[i]! }));
-  return { ...out, frames, dur: t, simStats: [stats(t1), stats(t2)] };
-}
-
-export type EngineKind = "fights" | "sheet";
-
-/** Plays a match between team 1 and team 2 (the two teams of the block, B2 and B10). `engine`: "fights" (fight by fight,
- * the default since 2026-12-10) or "sheet" (one roll per phase, as The Process did; kept for comparison). `form`: each player's
- * form on the match day (see dayForm); without it everyone plays to their usual lines. */
-export function playMatch(team1: string, team2: string, league: League, rng: Rng, engine: EngineKind = "fights", form?: (p: Player) => Form): MatchResult {
-  const { maps, tiebreak } = pickMaps(league, rng);
-  // The sheet works out every map's line-ups and chances up front (C3:G10, A8:A16).
-  const setup = (m: MapInfo) => {
-    const l1 = lineupFor(team1, m.name, league, rng), l2 = lineupFor(team2, m.name, league, rng);
-    const s1 = sumStrength(l1, league), s2 = sumStrength(l2, league);
-    return { m, l1, l2, s1, s2, p2: 1 / (1 + 10 ** ((s1 - s2) / 400)) };
-  };
-  const plan = maps.map(setup);
-  const out: MapResult[] = [];
-  let w1 = 0, w2 = 0;
-  const play = (i: number, s: ReturnType<typeof setup>, isTiebreak: boolean) => {
-    const base = { n: out.length + 1, mode: s.m.mode, map: s.m.name, tiebreak: isTiebreak, lineup1: s.l1.map((p) => p.name), lineup2: s.l2.map((p) => p.name), strength1: s.s1, strength2: s.s2, p2: s.p2 };
-    let r: MapResult;
-    if (engine === "fights") r = { ...base, ...fightMap(s.m.mode, s.m, team1, team2, s.l1, s.l2, league, rng, form) };
-    else if (s.m.mode === "Control") { const c = control(s.p2, rng); r = { ...base, winner: c.winner, rounds: c.rounds }; }
-    else {
-      const a = s.m.mode === "Assault" ? assault(s.p2, rng) : s.m.mode === "Hybrid" ? hybrid(s.p2, s.m.distances, rng) : escort(s.p2, s.m.distances, rng);
-      r = { ...base, winner: compareAttacks(s.m.mode, a.a1, a.a2), attack1: a.a1, attack2: a.a2 };
-    }
-    if (r.winner === 1) w1++; else if (r.winner === 2) w2++;
-    out.push(r);
-    void i;
-  };
-  for (let i = 0; i < plan.length && w1 < 3 && w2 < 3; i++) play(i, plan[i]!, false);
-  // 2-2 (or any level score) after all five maps: one tiebreak Control map. If that is somehow level too, keep playing Control.
-  while (w1 === w2) play(out.length, setup(tiebreak), true);
-  return { team1, team2, maps: out, wins1: w1, wins2: w2, winner: w1 > w2 ? 1 : 2 };
+  const steps = veto(edge, league.maps, bestOf, rng);
+  const order = steps.filter((s) => s.action !== "ban");
+  const need = Math.floor(bestOf / 2) + 1, wins: [number, number] = [0, 0], maps: MapResult[] = [];
+  for (const s of order) {
+    if (wins[0] >= need || wins[1] >= need) break;
+    // The team that did not pick the map chooses its side; it starts on defence (Valorant's usual choice). Decider: team 1 attacks.
+    const firstAtk: 1 | 2 = s.team === 0 ? 1 : (s.team as 1 | 2);
+    const res = playMap(maps.length + 1, s.map, s.team, plans.get(s.map)!, league, rng, firstAtk);
+    maps.push(res); if (res.winner === 1) wins[0]++; else wins[1]++;
+  }
+  return { team1, team2, bestOf, veto: steps, maps, wins, winner: wins[0] > wins[1] ? 1 : 2 };
 }
