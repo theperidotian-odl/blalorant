@@ -1,0 +1,43 @@
+// The data the match engine needs, as read from the Command Center.
+
+export type Role = "Tank" | "Damage" | "Support";
+export const SUB_ROLES = ["Damage 1", "Damage 2", "Tank 1", "Tank 2", "Support 1", "Support 2"] as const;
+export type SubRole = (typeof SUB_ROLES)[number];
+export type Mode = "Control" | "Assault" | "Hybrid" | "Escort" | "Push" | "Flashpoint";
+
+/** Players tab: the stat lines are the backend's Sim Stats columns B:M. */
+export interface Player {
+  id: string; name: string; nation: string; region: string; role: Role;
+  clubTeam: string; olympicsTeam: string;
+  maxElims: number; maxAssists: number; maxDeaths: number; maxDamage: number; maxHealing: number; maxMitigated: number;
+  /** The Median stat lines (a typical map). Optional: when the sheet has no Median columns, the Max line is used. */
+  med?: { elims: number; assists: number; deaths: number; damage: number; healing: number; mitigated: number };
+  heroes: string[]; subRoleOverride: string;
+  /** Stat mechanics (commissioner, 2026-12-11), from the Players tab. `roleMax`: the Role Max column, the best map score
+   * the player can put up (Drift, Degradation, Ceiling and the 200 cap already in it); the stat lines are scaled to it when
+   * the league is read. `floor`: the Floor column as a share of the max (Floor 50 = 0.25). Both absent on older sheets. */
+  roleMax?: number; floor?: number;
+}
+
+/** Role weights tab: elims, assists and deaths are multiplied; damage, healing and mitigated are divided. */
+export interface RoleWeights { elims: number; assists: number; deaths: number; damage: number; healing: number; mitigated: number }
+
+/** speeds: the payload's speed range in metres per second (Maps tab Min/Max speed), for Escort and Hybrid timing. */
+/** capture: Hybrid point capture time in seconds with one attacker. pauses: seconds the payload waits before it can move
+ * [after the point (or at the start), at the checkpoint, at the door partway along the last leg]. */
+export interface MapInfo { name: string; mode: Mode; distances: number[]; inPool: boolean; speeds?: [number, number]; capture?: number; pauses?: [number, number, number] }
+
+/** Line-ups tab: one row per competition, team and slot. `tested`: the player testing put in this slot, by map (written by
+ * the line-ups job); `override`: a name typed in the map's "override" column, which wins. `fallback`: the old tab's single
+ * Lineup column (before testing). Only filled cells are kept. */
+export interface LineupRow { competition: string; team: string; slot: SubRole; tested: Record<string, string>; override: Record<string, string>; fallback: string }
+
+export interface League {
+  players: Player[];
+  weights: Record<Role, RoleWeights>;
+  heroMeta: Record<string, string>; // hero -> sub-role ("" when the hero is off-meta)
+  maps: MapInfo[];
+  lineups: LineupRow[];
+  /** The competition being played: picks that competition's rows of the Line-ups tab. */
+  competition?: string;
+}
