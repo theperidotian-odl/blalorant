@@ -27,7 +27,7 @@
 .vh-veto { font-size: 12.5px; font-style: italic; text-align: center; margin: 6px 0 0; color: #333; }
 .tag-live { background: #ea4335; color: #fff; padding: 0 6px; border-radius: 3px; font-weight: 700; font-size: 11px; }
 .final { font-weight: 700; font-size: 11px; }
-.lv-players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.lv-players { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
 .lv-pl { width: 100%; border-collapse: collapse; font-size: 15px; }
 .lv-pl th, .lv-pl td { border: 1px solid #d9d9d9; padding: 4px 8px; }
 .lv-pl thead th { background: #fff; color: #000; font-weight: 700; text-align: center; }
@@ -35,9 +35,9 @@
 .lv-pf { width: 22px; text-align: center; }
 .lv-pl td, .lv-pl tbody tr { background: #fff; }
 .lv-card .lv-pl td.lv-pn { white-space: nowrap; text-align: left; width: 100%; }
-.lv-r { text-align: center; width: 70px; line-height: 1.1; }
-.lv-r b { display: block; font-size: 16px; }
-.lv-ag { display: block; font-size: 11px; color: #333; }
+.lv-card .lv-pl td.lv-r { text-align: left; width: 150px; min-width: 150px; padding: 4px 6px; white-space: nowrap; }
+.lv-rt { float: right; min-width: 38px; text-align: center; font-weight: 700; font-size: 14px; border-radius: 4px; padding: 1px 4px; margin-left: 6px; background: #eee; color: #000; }
+.lv-ag { font-weight: 600; font-size: 15px; color: #111; }
 .lv-map { margin-top: 8px; padding: 12px 16px 14px; }
 .lv-map.vr { background: #efefef; font-family: Roboto, Arial, Helvetica, sans-serif; color: #333; }
 .lv-map.now { outline: 3px solid #fbbc04; outline-offset: -3px; }

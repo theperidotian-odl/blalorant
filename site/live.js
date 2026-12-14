@@ -62,8 +62,8 @@
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += "<td></td>"; return; }
           var done = x.e <= t && ps[i] !== undefined;
-          h += '<td class="lv-r"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="' + esc(l[i][1]) + '">' +
-            (done ? "<b>" + ps[i].toFixed(1) + "</b>" : "<b>–</b>") + '<span class="lv-ag">' + esc(l[i][1]) + "</span></td>";
+          h += '<td class="lv-r">' + '<span class="lv-ag">' + esc(l[i][1]) + "</span>" +
+            '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ">" + (done ? ps[i].toFixed(1) : "–") + "</span></td>";
         });
         h += "</tr>";
       });
