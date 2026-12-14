@@ -168,4 +168,4 @@ img.tlogo { width: 1.3em; height: 1.3em; object-fit: contain; vertical-align: -0
 /* Proficiency number in an agent cell: a small white block so it stands out on any agent colour. */
 .pv, .lv-pv { display: inline-block; min-width: 1.6em; text-align: center; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: rgba(255,255,255,.92); color: #111 !important; font-weight: 800 !important; opacity: 1 !important; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
 .prefs a.pill.idaholink { text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-.prefs a.pill.idaholink span { font-weight: 800; font-size: 1.05em; }
+.prefs a.pill.idaholink { font-weight: 800; font-size: 1.05em; }

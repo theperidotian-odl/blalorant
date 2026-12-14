@@ -32,8 +32,6 @@
     bar.id = "prefs";
     bar.className = "prefs";
     bar.innerHTML = '<div class="tod" id="todclock" title="Simulation date"></div><div class="prefrow">' +
-      // Link to Idaho's live games (commissioner 2026-12-14), with a delta icon.
-      '<a class="pill idaholink" href="https://theperidotian-odl.github.io/idaho/live.html" title="Idaho live games"><span aria-hidden="true">Δ</span> Idaho</a>' +
       '<div class="follow"><button type="button" class="pill" id="followbtn" aria-haspopup="true" aria-expanded="false" aria-controls="followmenu"></button>' +
       '<ul class="menu" id="followmenu" role="menu" hidden>' +
       '<li role="none"><button type="button" role="menuitemradio" data-id="">No team</button></li>' +
@@ -47,7 +45,9 @@
       '<li role="none"><button type="button" role="menuitemcheckbox" data-set="dark">Dark mode</button></li>' +
       '<li role="none"><button type="button" role="menuitemcheckbox" data-set="emoji">Emoji background</button></li>' +
       // (The ⚾ link to the Blaseball site was removed, commissioner 2026-12-13.)
-      "</ul></div></div>";
+      "</ul></div>" +
+      // Link to Idaho's live games (commissioner 2026-12-14): a delta, right of Settings.
+      '<a class="pill idaholink" href="https://theperidotian-odl.github.io/idaho/live.html" title="Idaho live games" aria-label="Idaho live games">Δ</a></div>';
     // the title and these controls share the title strip, a deeper shade than the rest of the header
     var strip = document.createElement("div");
     strip.className = "titlebar";
