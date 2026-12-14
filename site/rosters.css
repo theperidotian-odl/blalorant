@@ -1,14 +1,20 @@
-.teams { display: grid; grid-template-columns: 1fr; gap: 14px; max-width: 1100px; margin: 0 auto; }
-.team { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.teams { display: grid; grid-template-columns: 1fr; gap: 18px; max-width: 1180px; margin: 0 auto; }
+.team { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; padding-bottom: 6px; }
 .team h3 { margin: 0; padding: 8px 12px; }
+.team h4 { margin: 12px 12px 6px; font-size: .95rem; }
+.team h4 .muted { font-weight: 400; font-size: .8rem; }
+.team .pad { padding: 0 12px; }
 .team .code { font-size: .75em; opacity: .8; }
-.team .scroll { overflow-x: auto; }
+.team .scroll { overflow-x: auto; margin: 0 12px; border: 1px solid var(--line); border-radius: 8px; }
 .team table { width: 100%; min-width: 0; border-collapse: collapse; font-size: .95rem; }
-.team th, .team td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.team thead th { position: static; background: var(--stripe); color: var(--ink); font-weight: 700; font-size: .85rem; padding: 6px 10px; vertical-align: bottom; }
-.team th.map, .team td.ag { text-align: center; border-left: 1px solid var(--line); }
+.team th, .team td { text-align: center; padding: 5px 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); white-space: nowrap; }
+.team thead th { position: static; background: var(--stripe); color: var(--ink); font-weight: 700; font-size: .85rem; vertical-align: bottom; }
+.team th.rowh { text-align: left; background: var(--stripe); color: var(--ink); font-weight: 700; border-left: 0; }
 .team th .comp { display: block; font-weight: 400; font-size: .72rem; opacity: .75; }
 .team td.ag { font-weight: 700; }
 .team td.bench { font-weight: 400; color: var(--muted); font-style: italic; }
-.team td.pn { font-weight: 600; }
-.team td .pv { font-weight: 400; margin-left: 4px; opacity: .85; }
+.team td .pv { margin-left: 6px; }
+.team table.prof th.agh { font-size: .78rem; padding: 4px 5px; }
+.team table.prof th.agh .cnt { display: block; font-weight: 400; font-size: .7rem; opacity: .85; }
+.team table.prof td.num { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+.team table.prof td { padding: 4px 5px; }

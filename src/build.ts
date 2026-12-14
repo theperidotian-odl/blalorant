@@ -25,6 +25,13 @@ import { teamsFromSheet, type BrandTeam } from "./teams.js";
 const HOUR = 3600_000;
 export const LIVE_BACK = 3, LIVE_AHEAD = 24;
 
+/** The meta: every agent seen in the Comps tab, most-used first, with how many comps it is in (ties keep AGENTS order). */
+export function metaAgents(league: League): [string, number][] {
+  const n = new Map<string, number>();
+  for (const c of league.comps) for (const a of c.agents) n.set(a, (n.get(a) ?? 0) + 1);
+  return AGENTS.filter((a) => n.has(a)).map((a) => [a, n.get(a)!] as [string, number]).sort((a, b) => b[1] - a[1]);
+}
+
 export function rosters(teams: BrandTeam[], league: League) {
   return teams.map((t) => {
     const roster = league.players.filter((p) => p.team === t.name);
@@ -38,6 +45,8 @@ export function rosters(teams: BrandTeam[], league: League) {
     players: league.players.filter((p) => p.team === t.name).map((p) => ({
       n: p.name, nat: p.nation, lvl: p.level,
       best: AGENTS.filter((a) => (p.stats[a] ?? 0) > 0).sort((a, b) => (p.stats[b] ?? 0) - (p.stats[a] ?? 0)).slice(0, 3),
+      // Proficiency (Current Stat) on the meta agents only, in metaAgents order. Off-meta agents stay private (manager view).
+      prof: metaAgents(league).map(([a]) => p.stats[a] ?? 0),
     })),
     };
   }).filter((t) => t.players.length);
@@ -75,7 +84,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   if (teams.length) put("branding.json", { teams });
   put("site.json", { title: settings["site title"] || "Blalorant" });
   put("calendar.json", { rows: c.rows });
-  put("rosters.json", { teams: rosters(teams, league) });
+  put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live }) + "\n");
   put("data/results.json", { built: now, matches: finished });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
