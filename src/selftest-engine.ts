@@ -14,7 +14,8 @@ import { teamsFromSheet } from "./teams.js";
 
 const cwd = mkdtempSync(join(tmpdir(), "blal-"));
 process.chdir(cwd);
-const { build } = await import("./build.js");
+const { build, playerReports, freeAgents } = await import("./build.js");
+const { mergePlayers } = await import("./engine/data.js");
 const { runJob } = await import("./job.js");
 
 const MAPS = ["Lotus", "Haven", "Sunset", "Bind", "Summit", "Corrode", "Abyss"];
@@ -80,7 +81,21 @@ assert.equal((JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) a
 // Nothing in the published data gives away a player's stats.
 const pub = readFileSync(join(out, "rosters.json"), "utf8") + JSON.stringify(live);
 assert.ok(!/valley|peak|"stats"/i.test(pub));
+// players.json: public cards only unless Scouting for everyone is On; never Valley or Peak.
+const cards = readFileSync(join(out, "players.json"), "utf8");
+assert.ok(!/valley|peak/i.test(cards)); assert.ok(!/"prof"|"gr"/.test(cards));
+const pr = playerReports([], { players: [{ name: "A", team: "X", nation: "N", level: 10, valley: 0.8, peak: 1.2, stats: { Jett: 7 } }], comps: [], maps: [] } as never,
+  [["Player", "XP", "Equipped item", "GR Jett"], ["A", "1000", "Energy Drink", "17"]], true);
+assert.equal(JSON.stringify(pr).includes("0.8"), false);
+assert.equal((pr.players[0] as { gr: (number | null)[] }).gr[0], 17); assert.equal((pr.players[0] as { item: string }).item, "Energy Drink");
 assert.ok(live.matches.every((m) => (m.m as { p1: number[] }[]).every((x) => x.p1.length === 5)));
+// Pack Players: pulled players join the league; free agents get the fa flag and their growth rates from the same tab.
+const packRows = [["Player", "Team", "Nationality", "Level", "XP", "Valley", "Peak", "Equipped item", "Pulled by", ...AGENTS, ...AGENTS.map((a) => "GR " + a)],
+  ["PACK-01", "Free Agent", "Peru", "10", "1000", "0.7", "1.3", "", "GHA", ...AGENTS.map(() => "4"), ...AGENTS.map(() => "12")]];
+const lg = { players: mergePlayers(parsePlayers(players), parsePlayers(packRows)), comps: [], maps: [] };
+assert.equal(lg.players.length, 21); assert.deepEqual(freeAgents(lg as never), [{ n: "PACK-01", nat: "Peru", lvl: 10 }]);
+const pr2 = playerReports([], lg as never, [], true, packRows), pc = pr2.players.find((p) => p["n"] === "PACK-01") as { fa: number; gr: number[] };
+assert.equal(pc.fa, 1); assert.equal(pc.gr[0], 12); assert.equal(JSON.stringify(pr2).includes("1.3"), false);
 
 // After both: the job freezes them and queues Discord posts; running again changes nothing.
 const after = Date.UTC(2026, 11, 18, 6);

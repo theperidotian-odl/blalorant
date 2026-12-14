@@ -8,7 +8,7 @@
   function compTable(t) {
     var maps = t.comps || [];
     if (!maps.length) return '<p class="muted pad">This team needs five players for its comps.</p>';
-    var head = '<tr><th class="rowh">Map</th>' + t.players.map(function (p) { return '<th class="pc">' + esc(p.n) + "</th>"; }).join("") + "</tr>";
+    var head = '<tr><th class="rowh">Map</th>' + t.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
     var rows = maps.map(function (c) {
       return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + t.players.map(function (p) {
         var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
@@ -20,15 +20,25 @@
   function heat(v) { var f = Math.max(0, Math.min(1, (v - 1) / 8)); return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
   function profTable(t, meta) {
     if (!meta.length || !t.players.length || !t.players[0].prof) return "";
-    var head = '<tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th>' + meta.map(function (m) {
+    var head = '<tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th><th>Item</th>' + meta.map(function (m) {
       return '<th class="agh" style="' + C.agentStyle(m[0]) + '" title="In ' + m[1] + ' of the comps">' + esc(m[0]) + '<span class="cnt">' + m[1] + "</span></th>";
     }).join("") + "</tr>";
     var rows = t.players.map(function (p) {
-      return '<tr><th class="rowh">' + esc(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td>" +
+      var cd = C.card(p.n) || {};
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) : '<span class="muted">–</span>') + "</td>" +
         p.prof.map(function (v) { return '<td class="num" style="' + heat(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
     }).join("");
     return '<h4>Proficiency on meta agents <span class="muted">(most-used in the comps first; the small number is how many comps use the agent)</span></h4>' +
       '<div class="scroll"><table class="prof"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
+  }
+  function faTable(fa) {
+    if (!fa || !fa.length) return "";
+    var rows = fa.map(function (p) {
+      var cd = C.card(p.n) || {};
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td></tr>";
+    }).join("");
+    return '<section class="team fa"><h3>Free agents <span class="code">' + fa.length + '</span></h3><p class="muted pad">Pulled from packs and on no team yet. A manager with an open spot can ask to sign one.</p>' +
+      '<div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th></tr></thead><tbody>' + rows + "</tbody></table></div></section>";
   }
   function render(r) {
     var teams = (r && r.teams) || [], meta = (r && r.meta) || [], fol = B.followed && B.followed();
@@ -40,5 +50,5 @@
         ' <span class="code">' + esc(t.id) + "</span></h3>" + compTable(t) + profTable(t, meta) + "</section>";
     }).join("") + "</div>";
   }
-  B.ready.then(function () { return C.getJson("rosters.json"); }).then(function (r) { render(r); window.addEventListener("prefs", function () { render(r); }); });
+  B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("rosters.json"); }).then(function (r) { render(r); window.addEventListener("prefs", function () { render(r); }); });
 })();
