@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {};
+  var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {}, prevRounds = {};
 
   function team(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n }; }
   function flag(side, cls) { return B.mark(side.id, cls) || ""; }
@@ -85,11 +85,15 @@
     r.forEach(function (q) { ad[q[1] - 1][q[2] === q[1] ? 0 : 1]++; });
     var who = veto ? (veto[0] ? team(veto[0] === 1 ? m.t1 : m.t2).name + " pick" : "Decider") : "";
     var now = x && x.s <= t && !over, side = now ? (x.r[r.length] || x.r[x.r.length - 1])[2] : 0;
+    var key = m.k + "|" + i, prev = prevRounds[key], flash = prev !== undefined && r.length > prev;
+    prevRounds[key] = r.length;
     function sideBlock(s) {
       var won = over && x.w === s + 1, sd = s ? m.t2 : m.t1;
       var info = '<div class="vr-ti"><div class="vr-tn">' + esc(team(sd).name) + (now ? '<span class="vr-on">' + (side === s + 1 ? "attacking" : "defending") + "</span>" : "") + "</div>" +
         '<div class="vr-ad"><span class="atk">' + ad[s][0] + '</span> / <span class="def">' + ad[s][1] + "</span></div></div>";
-      var big = '<div class="vr-sc' + (won ? " win" : "") + '">' + sc[s] + "</div>";
+      // A round just won: the total flashes briefly in the colour of the side it was won on (red attack, teal defence).
+      var last = r[r.length - 1], fl = flash && last && last[1] === s + 1 ? (last[2] === last[1] ? " flash-atk" : " flash-def") : "";
+      var big = '<div class="vr-sc' + (won ? " win" : "") + fl + '">' + sc[s] + "</div>";
       return '<div class="vr-side' + (s ? " r" : "") + '">' + (s ? info + big : big + info) + "</div>";
     }
     var shown = Math.max(24, over ? x.r.length : r.length);
