@@ -1,6 +1,6 @@
 // Builds everything the website reads from the Command Center, into a site folder (the deploy copies site/ there first):
 //   branding.json        teams: code, name, emoji, colours (Teams tab)
-//   site.json            the site title (Settings tab)
+//   site.json            the site title and the manager web app address (Settings tab)
 //   calendar.json        the sim calendar (Calendar tab)
 //   rosters.json         each team's players: name, nationality, level, best three agents, and the comp the
 //                        team would play on each map today (the engine's best comp and player-to-agent fit) with
@@ -82,7 +82,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   mkdirSync(join(out, "data"), { recursive: true });
   const put = (f: string, data: unknown) => writeFileSync(join(out, f), JSON.stringify(data) + "\n");
   if (teams.length) put("branding.json", { teams });
-  put("site.json", { title: settings["site title"] || "Blalorant" });
+  put("site.json", { title: settings["site title"] || "Blalorant", managerUrl: /^https:\/\/script\.google\.com\//.test(settings["manager app url"] ?? "") ? settings["manager app url"] : "" });
   put("calendar.json", { rows: c.rows });
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live }) + "\n");

@@ -1,0 +1,109 @@
+// My Team: a manager enters their team's private code; the manager web app (Apps Script on the Command Center) checks it
+// and sends back that team's private details only. Shown in the Rosters style: growth rates and off-meta proficiency per
+// player, the balance, the shop (Buy / Use send a request that waits for the commissioner), and the team's requests.
+// The code stays in this tab (sessionStorage) unless the manager ticks "Remember on this device" (localStorage).
+(function () {
+  "use strict";
+  var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("myteam");
+  var KEY = "blalorant.mgrcode", url = "", code = "", team = null, busy = false, msg = "";
+
+  function saved() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function save(c, remember) { try { sessionStorage.setItem(KEY, c); if (remember) localStorage.setItem(KEY, c); else localStorage.removeItem(KEY); } catch (e) {} }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch (e) {} code = ""; team = null; msg = ""; render(); }
+
+  // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
+  function call(body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: "Couldn't reach the manager service. Try again in a minute." }; });
+  }
+
+  function heat(v) { var f = Math.max(0, Math.min(1, (v - 1) / 8)); return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
+  function gheat(v, lo, hi) { var f = hi > lo ? (v - lo) / (hi - lo) : .5; return "background:hsl(" + Math.round(f * 120) + ",65%," + (90 - f * 20) + "%);color:#111"; }
+
+  function login() {
+    return '<form class="mgr-login" id="mgrform"><label for="mgrcode">Manager code</label>' +
+      '<input id="mgrcode" name="code" autocomplete="off" spellcheck="false" placeholder="WORD-00-WORD-00" required>' +
+      '<label class="rem"><input type="checkbox" id="mgrrem"> Remember on this device</label>' +
+      '<button type="submit" class="pill"' + (busy ? " disabled" : "") + ">" + (busy ? "Checking…" : "Open my team") + "</button></form>" +
+      (msg ? '<p class="mgr-msg" role="alert">' + esc(msg) + "</p>" : "") +
+      '<p class="muted small">Don\'t have a code? Ask the commissioner. Codes are private: no names or emails are kept.</p>';
+  }
+
+  function table(title, sub, agents, rows, style) {
+    if (!agents.length) return '<h4>' + esc(title) + '</h4><p class="muted pad">' + esc(sub) + "</p>";
+    var head = '<tr><th class="rowh">Player</th>' + agents.map(function (a) { return '<th class="agh" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
+    return "<h4>" + esc(title) + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
+      rows.map(function (r) { return '<tr><th class="rowh">' + esc(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      "</tbody></table></div>";
+  }
+
+  function view() {
+    var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
+    var all = []; t.players.forEach(function (p) { Object.keys(p.growth).forEach(function (a) { all.push(p.growth[a]); }); });
+    var lo = Math.min.apply(null, all.length ? all : [0]), hi = Math.max.apply(null, all.length ? all : [1]);
+    var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return gheat(v, lo, hi); });
+    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off }; }), heat);
+    var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
+      t.items.map(function (it, i) {
+        return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +
+          '<td class="acts"><button type="button" class="pill" data-kind="buy" data-i="' + i + '"' + (busy ? " disabled" : "") + '>Buy</button> <button type="button" class="pill" data-kind="use" data-i="' + i + '"' + (busy ? " disabled" : "") + ">Use</button></td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="muted pad">The shop is empty for now.</p>';
+    var reqs = t.requests.length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Asked</th><th>Request</th><th>Status</th></tr></thead><tbody>' +
+      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
+      "</tbody></table></div>" : '<p class="muted pad">No requests yet.</p>';
+    return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' +
+      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
+      '<p class="bal">Balance: <b>' + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
+      growth + off +
+      "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
+      '<div class="pad"><label class="note">Note for the commissioner (optional) <input id="mgrnote" maxlength="200" placeholder="For example: use on Map 2 player BRA-101"></label></div>' + shop +
+      "<h4>Your requests</h4>" + reqs + "</section></div>";
+  }
+
+  function render() {
+    if (!url) { box.innerHTML = '<p class="muted">Manager sign-in isn\'t switched on yet.</p>'; return; }
+    box.innerHTML = team ? view() : login();
+    var f = document.getElementById("mgrform");
+    if (f) f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var c = document.getElementById("mgrcode").value.trim().toUpperCase(), rem = document.getElementById("mgrrem").checked;
+      if (!c) return;
+      open(c, rem);
+    });
+    var out = document.getElementById("mgrout");
+    if (out) out.addEventListener("click", forget);
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-kind]"), function (b) {
+      b.addEventListener("click", function () {
+        var i = Number(b.getAttribute("data-i")), it = team.items[i], q = box.querySelector('input.qty[data-i="' + i + '"]'), note = document.getElementById("mgrnote");
+        ask(b.getAttribute("data-kind"), it.item, q ? Number(q.value) || 1 : 1, note ? note.value : "");
+      });
+    });
+  }
+
+  function open(c, remember) {
+    busy = true; msg = ""; render();
+    call({ action: "team", code: c }).then(function (r) {
+      busy = false;
+      if (r.ok) { code = c; team = r.team; save(c, remember); }
+      else { msg = r.error || "That code didn't work."; team = null; }
+      render();
+    });
+  }
+
+  function ask(kind, item, qty, note) {
+    busy = true; msg = ""; render();
+    call({ action: "request", code: code, kind: kind, item: item, qty: qty, note: note }).then(function (r) {
+      busy = false;
+      if (r.ok) { team = r.team; msg = (kind === "buy" ? "Buy" : "Use") + " request sent: it waits for the commissioner's approval."; }
+      else msg = r.error || "The request didn't go through.";
+      render();
+    });
+  }
+
+  B.ready.then(function () { return C.getJson("site.json"); }).then(function (s) {
+    url = (s && s.managerUrl) || "";
+    var c = saved();
+    if (url && c) open(c, false); else render();
+  });
+})();

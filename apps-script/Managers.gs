@@ -1,0 +1,197 @@
+/**
+ * Blalorant manager access (Apps Script, bound to the Command Center).
+ *
+ * Each manager gets a private code. Only a salted SHA-256 hash of it is kept, on the Managers tab, next to the team:
+ * no names, no emails, no Google accounts. The site's My Team page sends the code here; this script finds the team and
+ * returns that team's private details only (growth rates, proficiency on off-meta agents, balance, its requests).
+ *
+ * Buying or using an item never changes anything by itself: it adds a row to the Pending tab. The commissioner ticks
+ * Approve or Reject there. An approved request is applied by the hourly job, and never on a match day: if the Schedule
+ * tab has a match on today's date (Eastern), it waits until the next day.
+ *
+ * Tabs this script uses (Setup creates the missing ones):
+ *   Managers  Team (code from Teams) | Code hash | Balance
+ *   Items     Item | Price | Description
+ *   Pending   Requested (ET) | Team | Action | Item | Qty | Note | Approve | Reject | Status | Done (ET)
+ *   Growth    Player | <agent> ... (growth rate per agent; optional)
+ * It reads Teams, Players, Comps and Schedule as the site does.
+ */
+
+var TZ = "America/New_York";
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("Managers")
+    .addItem("Set up manager tabs", "setupTabs")
+    .addItem("New code for a team…", "newCodeDialog")
+    .addItem("Apply approved requests now", "applyApproved")
+    .addItem("Turn on the hourly job", "installTriggers")
+    .addToUi();
+}
+
+// ---------- setup ----------
+
+function setupTabs() {
+  var ss = SpreadsheetApp.getActive();
+  ensure(ss, "Managers", ["Team", "Code hash", "Balance"]);
+  ensure(ss, "Items", ["Item", "Price", "Description"]);
+  var p = ensure(ss, "Pending", ["Requested (ET)", "Team", "Action", "Item", "Qty", "Note", "Approve", "Reject", "Status", "Done (ET)"]);
+  p.getRange("G2:H1000").insertCheckboxes();
+  ensure(ss, "Growth", ["Player"]);
+  salt(); // makes the salt the first time
+  SpreadsheetApp.getUi().alert("Manager tabs are ready. Use Managers > New code for a team… to make a code.");
+}
+
+function ensure(ss, name, header) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  return sh;
+}
+
+/** A random salt kept in the script's properties (never on the sheet), so the hashes on the sheet can't be looked up. */
+function salt() {
+  var props = PropertiesService.getScriptProperties(), s = props.getProperty("CODE_SALT");
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty("CODE_SALT", s); }
+  return s;
+}
+
+function hash(code) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt() + "|" + String(code).trim().toUpperCase());
+  return bytes.map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, "0"); }).join("");
+}
+
+/** Makes a code like "RIVER-74-LANTERN-19". It is shown once; only its hash is saved. A new code replaces the old one. */
+function newCodeDialog() {
+  var ui = SpreadsheetApp.getUi(), r = ui.prompt("New manager code", "Team code (for example GHA):", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var team = r.getResponseText().trim().toUpperCase();
+  if (!teamRow(team)) { ui.alert("No team with the code " + team + " on the Teams tab."); return; }
+  var code = makeCode(team);
+  ui.alert("Code for " + team, code + "\n\nSend this to the manager privately. It is not saved anywhere, so copy it now.", ui.ButtonSet.OK);
+}
+
+function makeCode(team) {
+  var words = ["RIVER", "LANTERN", "COMET", "MAPLE", "EMBER", "ORBIT", "HARBOR", "QUARTZ", "TUNDRA", "VELVET", "CANYON", "MEADOW", "SPARK", "GLACIER", "THISTLE", "BEACON"];
+  function w() { return words[Math.floor(Math.random() * words.length)]; }
+  function n() { return String(10 + Math.floor(Math.random() * 90)); }
+  var code = w() + "-" + n() + "-" + w() + "-" + n();
+  var sh = SpreadsheetApp.getActive().getSheetByName("Managers"), rows = sh.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === team) { sh.getRange(i + 1, 2).setValue(hash(code)); return code; }
+  sh.appendRow([team, hash(code), 0]);
+  return code;
+}
+
+// ---------- web app ----------
+
+/** The site posts {action, code, ...} as text/plain (no CORS preflight). Every answer is JSON. */
+function doPost(e) {
+  var out;
+  try {
+    var req = JSON.parse(e.postData.contents || "{}"), team = teamForCode(req.code);
+    if (!team) out = { ok: false, error: "That code doesn't match any team." };
+    else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
+    else if (req.action === "request") out = request(team, req);
+    else out = { ok: false, error: "Unknown action." };
+  } catch (err) { out = { ok: false, error: "Something went wrong. Try again in a minute." }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() { return ContentService.createTextOutput(JSON.stringify({ ok: true, app: "Blalorant managers" })).setMimeType(ContentService.MimeType.JSON); }
+
+function teamForCode(code) {
+  if (!code || String(code).length < 8) return null;
+  var h = hash(code), rows = sheetRows("Managers");
+  for (var i = 1; i < rows.length; i++) if (rows[i][1] && String(rows[i][1]) === h) return String(rows[i][0]).toUpperCase();
+  return null;
+}
+
+function sheetRows(name) { var sh = SpreadsheetApp.getActive().getSheetByName(name); return sh ? sh.getDataRange().getValues() : []; }
+function teamRow(code) { var rows = sheetRows("Teams"); for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === code) return rows[i]; return null; }
+
+/** The team's private details: its players' growth rates and their proficiency on off-meta agents, its balance, the shop,
+ *  and its own requests. Nothing about any other team. */
+function privateTeam(code) {
+  var t = teamRow(code), name = String(t[1]);
+  var meta = {}; sheetRows("Comps").slice(1).forEach(function (r) { r.slice(2, 7).forEach(function (a) { if (a) meta[String(a)] = true; }); });
+  var pr = sheetRows("Players"), ph = pr[0].map(String), col = function (n) { return ph.map(function (h) { return h.toLowerCase(); }).indexOf(n); };
+  var cName = col("player") >= 0 ? col("player") : col("name"), cTeam = col("team");
+  var agentCols = []; ph.forEach(function (h, i) { if (i > 5 && h) agentCols.push(i); });
+  var offMeta = agentCols.filter(function (i) { return !meta[ph[i]]; });
+  var gr = sheetRows("Growth"), gh = gr.length ? gr[0].map(String) : [], growth = {};
+  gr.slice(1).forEach(function (r) { var o = {}; gh.forEach(function (h, i) { if (i > 0 && h && r[i] !== "") o[h] = Number(r[i]); }); growth[String(r[0])] = o; });
+  var players = pr.slice(1).filter(function (r) { return String(r[cTeam]) === name; }).map(function (r) {
+    var n = String(r[cName]), off = {};
+    offMeta.forEach(function (i) { off[ph[i]] = Number(r[i]) || 0; });
+    return { n: n, off: off, growth: growth[n] || {} };
+  });
+  var bal = 0; sheetRows("Managers").slice(1).forEach(function (r) { if (String(r[0]).toUpperCase() === code) bal = Number(r[2]) || 0; });
+  var items = sheetRows("Items").slice(1).filter(function (r) { return r[0]; }).map(function (r) { return { item: String(r[0]), price: Number(r[1]) || 0, desc: String(r[2] || "") }; });
+  var reqs = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code; }).map(function (r) {
+    return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), status: String(r[8] || "Pending") };
+  }).reverse().slice(0, 30);
+  return { id: code, name: name, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: gh.slice(1).filter(String), players: players, items: items, requests: reqs };
+}
+
+function fmt(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, "EEE M/d h:mm a") : String(d || ""); }
+
+/** Buy or use: only adds a Pending row for the commissioner. Checks the item exists and, for a buy, the balance. */
+function request(code, req) {
+  var action = req.kind === "use" ? "Use" : "Buy", qty = Math.max(1, Math.min(10, Math.floor(Number(req.qty) || 1)));
+  var item = sheetRows("Items").slice(1).filter(function (r) { return String(r[0]) === String(req.item); })[0];
+  if (!item) return { ok: false, error: "That item isn't in the shop." };
+  if (action === "Buy") {
+    var bal = 0; sheetRows("Managers").slice(1).forEach(function (r) { if (String(r[0]).toUpperCase() === code) bal = Number(r[2]) || 0; });
+    if ((Number(item[1]) || 0) * qty > bal) return { ok: false, error: "Not enough currency for that." };
+  }
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
+    sh.appendRow([new Date(), code, action, String(item[0]), qty, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
+    sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
+  } finally { lock.releaseLock(); }
+  return { ok: true, team: privateTeam(code) };
+}
+
+// ---------- approvals ----------
+
+/** True when the Schedule tab has a match on today's date (Eastern): approved requests wait for the next day. */
+function matchDayToday() {
+  var today = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd");
+  return sheetRows("Schedule").slice(1).some(function (r) {
+    var d = r[0] instanceof Date ? Utilities.formatDate(r[0], TZ, "yyyy-MM-dd") : String(r[0]).trim();
+    return d === today && r[4] && r[5];
+  });
+}
+
+/** Runs hourly (and from the menu). Rejected rows are closed; approved rows are applied unless today is a match day:
+ *  a buy takes the price from the team's balance. A use is marked Approved for the commissioner to carry out. */
+function applyApproved() {
+  var sh = SpreadsheetApp.getActive().getSheetByName("Pending"); if (!sh) return;
+  var rows = sh.getDataRange().getValues(), now = new Date(), held = matchDayToday();
+  var prices = {}; sheetRows("Items").slice(1).forEach(function (r) { prices[String(r[0])] = Number(r[1]) || 0; });
+  var mgr = SpreadsheetApp.getActive().getSheetByName("Managers"), mrows = mgr.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i], status = String(r[8] || "Pending");
+    if (status !== "Pending" && status !== "Approved, waiting for match day to end") continue;
+    if (r[7] === true) { sh.getRange(i + 1, 9, 1, 2).setValues([["Rejected", now]]); continue; }
+    if (r[6] !== true) continue;
+    if (held) { if (status !== "Approved, waiting for match day to end") sh.getRange(i + 1, 9).setValue("Approved, waiting for match day to end"); continue; }
+    if (r[2] === "Buy") {
+      var cost = (prices[String(r[3])] || 0) * (Number(r[4]) || 1), done = false;
+      for (var j = 1; j < mrows.length; j++) if (String(mrows[j][0]).toUpperCase() === String(r[1]).toUpperCase()) {
+        var bal = Number(mrows[j][2]) || 0;
+        if (bal < cost) { sh.getRange(i + 1, 9, 1, 2).setValues([["Not enough currency", now]]); done = true; break; }
+        mrows[j][2] = bal - cost; mgr.getRange(j + 1, 3).setValue(bal - cost);
+        sh.getRange(i + 1, 9, 1, 2).setValues([["Bought", now]]); done = true; break;
+      }
+      if (!done) sh.getRange(i + 1, 9, 1, 2).setValues([["No such team on Managers", now]]);
+    } else {
+      sh.getRange(i + 1, 9, 1, 2).setValues([["Approved: carry out", now]]);
+    }
+  }
+}
+
+function installTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "applyApproved") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("applyApproved").timeBased().everyHours(1).create();
+  SpreadsheetApp.getUi().alert("Approved requests will be applied every hour (never on a match day).");
+}
