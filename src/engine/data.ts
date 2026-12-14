@@ -61,10 +61,19 @@ export function clockFrom(settings: Record<string, string>): Clock {
   return { roundSec: pos("round seconds", DEFAULT_CLOCK.roundSec), breakSec: pos("break seconds", DEFAULT_CLOCK.breakSec), vetoSec: pos("veto seconds", DEFAULT_CLOCK.vetoSec) };
 }
 
+/** Players pulled from packs (Pack Players tab, written by the Command Center's "Give packs" menu) join the Players tab.
+ *  A pulled player's Team is a team name, or "Free Agent" (on no team, so they never play until signed). */
+export function mergePlayers(base: Player[], packs: Player[]): Player[] {
+  const seen = new Set(base.map((p) => p.name));
+  return [...base, ...packs.filter((p) => !seen.has(p.name) && (seen.add(p.name), true))];
+}
+
 export async function loadLeague(sheet: SheetsApi): Promise<League> {
-  const [players, comps] = await Promise.all([sheet.getValues("Players!A1:BZ2000"), sheet.getValues("Comps!A1:G200")]);
+  const [players, comps, packs] = await Promise.all([
+    sheet.getValues("Players!A1:BZ2000"), sheet.getValues("Comps!A1:G200"), sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]),
+  ]);
   const c = parseComps(comps);
-  return { players: parsePlayers(players), comps: c, maps: [...new Set(c.map((x) => x.map))] };
+  return { players: mergePlayers(parsePlayers(players), packs.length > 1 ? parsePlayers(packs) : []), comps: c, maps: [...new Set(c.map((x) => x.map))] };
 }
 
 export async function loadSettings(sheet: SheetsApi): Promise<Record<string, string>> {

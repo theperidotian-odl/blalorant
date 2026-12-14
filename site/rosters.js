@@ -31,6 +31,15 @@
     return '<h4>Proficiency on meta agents <span class="muted">(most-used in the comps first; the small number is how many comps use the agent)</span></h4>' +
       '<div class="scroll"><table class="prof"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
+  function faTable(fa) {
+    if (!fa || !fa.length) return "";
+    var rows = fa.map(function (p) {
+      var cd = C.card(p.n) || {};
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td></tr>";
+    }).join("");
+    return '<section class="team fa"><h3>Free agents <span class="code">' + fa.length + '</span></h3><p class="muted pad">Pulled from packs and on no team yet. A manager with an open spot can ask to sign one.</p>' +
+      '<div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th></tr></thead><tbody>' + rows + "</tbody></table></div></section>";
+  }
   function render(r) {
     var teams = (r && r.teams) || [], meta = (r && r.meta) || [], fol = B.followed && B.followed();
     if (!teams.length) { box.innerHTML = '<p class="muted">No rosters yet.</p>'; return; }
