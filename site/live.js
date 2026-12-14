@@ -1,114 +1,129 @@
-// Live games: matches as they "happen". data/live.dat holds every map and round with the moment it ends; this page shows a
-// round only once its time has come on the viewer's clock. Shows matches live now (veto, maps, round score, agents, the
-// round feed), what starts next, and recent results. No player stats (the game has none).
+// Live games, laid out like the "Live" tab of the ODL Blalorant sheet: a header block (date, competition, first to N,
+// start, veto), big flags with the map score, a player table with each player's map rating, and one block per map with
+// a round grid (1-12 | 13-24, then overtime). data/live.dat holds every map and round with the moment it ends; this page
+// shows a round only once its time has come on the viewer's clock, and a map's ratings once the map is over.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var data = { matches: [] }, lastHtml = "", loadedAt = 0;
+  var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {};
 
   function team(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n }; }
-  function tl(side) { var t = team(side), mk = B.mark(side.id), code = B.colorblind() ? '<span class="abbr">' + esc(side.id) + "</span> " : ""; return (mk ? mk + " " : "") + code + esc(t.name); }
-  function sideName(m, s) { return s === 1 ? team(m.t1).name : team(m.t2).name; }
-
-  // What is known at time t: maps started, finished maps won, the current map and its rounds so far.
+  function flag(side, cls) { return B.mark(side.id, cls) || ""; }
+  function rs(x, t) { return x.r.filter(function (r) { return r[0] <= t; }); }
+  function score(r) { var s = [0, 0]; r.forEach(function (q) { s[q[1] - 1]++; }); return s; }
   function state(m, t) {
     var w = [0, 0], cur = null;
-    m.m.forEach(function (x) {
-      if (x.e <= t) w[x.w - 1]++;
-      else if (x.s <= t) cur = x;
-    });
-    return { w: w, cur: cur, veto: t < m.vt, done: m.e <= t };
+    m.m.forEach(function (x) { if (x.e <= t) w[x.w - 1]++; else if (x.s <= t) cur = x; });
+    return { w: w, cur: cur, done: m.e <= t };
   }
-  function roundsSoFar(x, t) { return x.r.filter(function (r) { return r[0] <= t; }); }
-  function score(rs) { var s = [0, 0]; rs.forEach(function (r) { s[r[1] - 1]++; }); return s; }
+  function day(ms) { return new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric" }); }
 
-  function header(m, st) {
-    var w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
-    var meta = [m.label || m.comp, m.stage].filter(Boolean).map(esc).join(" · ");
-    return '<div class="sb"><div class="sbt' + (w1 ? " won" : "") + '">' + tl(m.t1) + "</div>" +
-      '<div class="sbs" aria-label="Maps ' + st.w[0] + " to " + st.w[1] + '"><span>' + st.w[0] + '</span><span class="dash">–</span><span>' + st.w[1] + "</span></div>" +
-      '<div class="sbt r' + (w2 ? " won" : "") + '">' + tl(m.t2) + "</div></div>" +
-      '<p class="sbmeta">' + (st.done ? '<span class="final">Final</span>' : '<span class="tag-live">Live</span>') + (meta ? " · " + meta : "") +
-      " · Best of " + m.bo + " · started " + esc(C.clock(m.s)) + "</p>";
+  // Heat colour for a rating, from red (lowest in the match) through orange and yellow to green (highest), as the sheet does.
+  var HEAT = [[255, 102, 153], [255, 184, 71], [255, 254, 1], [115, 255, 140], [82, 255, 173]];
+  function heat(v, lo, hi) {
+    var f = hi > lo ? (v - lo) / (hi - lo) : .5, p = f * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(p)), k = p - i;
+    var c = HEAT[i].map(function (a, j) { return Math.round(a + (HEAT[i + 1][j] - a) * k); });
+    return "rgb(" + c.join(",") + ")";
   }
-  function veto(m, open) {
-    var items = m.veto.map(function (v) {
-      var who = v[0] ? esc(team(v[0] === 1 ? m.t1 : m.t2).id) + " " + v[1] : "Decider";
-      return '<li class="v-' + v[1] + '"><span>' + who + "</span> <b>" + esc(v[2]) + "</b></li>";
-    }).join("");
-    return '<details class="veto"' + (open ? " open" : "") + "><summary>Map veto</summary><ol>" + items + "</ol></details>";
+
+  function header(m, st, t) {
+    var need = Math.floor(m.bo / 2) + 1, w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
+    var vt = m.veto.map(function (v) { return v[0] ? team(v[0] === 1 ? m.t1 : m.t2).name + " " + v[1] + " " + v[2] : v[2] + " remains"; }).join(", ");
+    var live = !st.done ? '<span class="tag-live">LIVE</span> ' : '<span class="final">FINAL</span> ';
+    return '<div class="lv-head">' +
+      '<div class="lv-meta"><span>' + esc(day(m.s)) + "</span><span>🏟 " + esc(m.comp || m.label || "Exhibition") + "</span>" + (m.stage ? "<span>" + esc(m.stage) + "</span>" : "") + "</div>" +
+      '<div class="lv-meta"><span>' + live + "First to " + need + "</span><span>Start " + esc(C.clock(m.s)) + "</span>" + (m.label && m.label !== m.comp ? "<span>" + esc(m.label) + "</span>" : "") + "</div>" +
+      '<p class="lv-veto">' + (t < m.vt ? "Map veto in progress…" : esc(vt)) + "</p>" +
+      '<div class="lv-teams">' +
+        '<div class="lv-team"><div class="lv-flag">' + flag(m.t1, "big") + '</div><div class="lv-name">' + esc(team(m.t1).name) + "</div></div>" +
+        '<div class="lv-score"><span class="' + (w1 ? "win" : "") + '">' + st.w[0] + '</span> : <span class="' + (w2 ? "win" : "") + '">' + st.w[1] + "</span></div>" +
+        '<div class="lv-team"><div class="lv-flag">' + flag(m.t2, "big") + '</div><div class="lv-name">' + esc(team(m.t2).name) + "</div></div>" +
+      "</div></div>";
   }
-  function strip(m, st, t) {
-    var need = Math.floor(m.bo / 2) + 1, order = m.veto.filter(function (v) { return v[1] !== "ban"; }), h = '<ol class="maps">';
-    order.forEach(function (v, i) {
-      var x = m.m[i], who = v[0] ? "Pick: " + esc(team(v[0] === 1 ? m.t1 : m.t2).id) : "Decider", res = "";
-      if (x && x.e <= t) res = '<span class="mw">' + esc(team(x.w === 1 ? m.t1 : m.t2).id) + " " + Math.max(x.sc[0], x.sc[1]) + "–" + Math.min(x.sc[0], x.sc[1]) + "</span>";
-      else if (x && x.s <= t) res = '<span class="mw live">Now</span>';
-      else if (st.done || st.w[0] >= need || st.w[1] >= need) res = '<span class="mw muted">Not needed</span>';
-      h += '<li class="mp' + (x && x.s <= t && x.e > t ? " now" : "") + '"><span class="mn">Map ' + (i + 1) + '</span><span class="mm">' + esc(v[2]) + '</span><span class="mk">' + who + "</span>" + res + "</li>";
-    });
-    return h + "</ol>";
-  }
-  function current(m, x, t) {
-    var rs = roundsSoFar(x, t), sc = score(rs), n = rs.length + 1;
-    var last = x.r[rs.length] || x.r[x.r.length - 1], atk = last ? last[2] : 1;
-    var col = [m.t1, m.t2].map(function (s, i) { var b = B.byId(s.id), c = b && /^#[0-9a-f]{6}$/i.test(b.primary || "") ? b.primary : ""; return c && !B.colorblind() ? ' style="background:' + c + '"' : ""; });
-    var dots = rs.map(function (r, i) { return '<span class="dot s' + r[1] + (i === 11 ? " half" : "") + '"' + col[r[1] - 1] + ' title="Round ' + (i + 1) + ": " + esc(sideName(m, r[1])) + '">' + (B.colorblind() ? (r[1] === 1 ? "1" : "2") : "") + "</span>"; }).join("");
-    var lines = [x.l1, x.l2].map(function (l, s) {
-      var side = s === 0 ? m.t1 : m.t2, comp = s === 0 ? x.c1 : x.c2;
-      return '<div class="line"><h4>' + tl(side) + ' <span class="muted">· ' + esc(comp) + (atk === s + 1 ? " · ⚔️ Attack" : " · 🛡️ Defence") + "</span></h4><ul>" +
-        l.map(function (p) { return "<li><span class=\"ag\">" + esc(p[1]) + "</span> " + esc(p[0]) + "</li>"; }).join("") + "</ul></div>";
-    }).join("");
-    return '<div class="cur"><p class="curmap">Map ' + x.n + ": <b>" + esc(x.map) + "</b>" + (rs.length < x.r.length ? " · Round " + n + (n > 24 ? " (overtime)" : "") : "") + "</p>" +
-      '<div class="rs"><span class="s1">' + sc[0] + '</span><span class="dash">–</span><span class="s2">' + sc[1] + "</span></div>" +
-      '<div class="dots" aria-label="Rounds so far">' + dots + "</div><div class=\"lines\">" + lines + "</div></div>";
-  }
-  function feed(m, t) {
-    var ev = [];
-    if (m.s <= t) ev.push([m.s, "Map veto: " + m.veto.map(function (v) { return v[0] ? team(v[0] === 1 ? m.t1 : m.t2).id + " " + v[1] + " " + v[2] : v[2] + " is the decider"; }).join(", ") + "."]);
-    var w = [0, 0];
-    m.m.forEach(function (x) {
-      if (x.s > t) return;
-      ev.push([x.s, "Map " + x.n + ": " + x.map + ". " + team(x.r[0][2] === 1 ? m.t1 : m.t2).name + " start on attack."]);
-      var s = [0, 0];
-      x.r.forEach(function (r, i) {
-        if (r[0] > t) return;
-        s[r[1] - 1]++;
-        var txt = "Round " + (i + 1) + ": " + sideName(m, r[1]) + " win" + (r[2] === r[1] ? " on attack" : " on defence") + ". " + s[0] + "–" + s[1] + ".";
-        if (i === 11) txt += " Halftime: sides swap.";
-        if (i === 23 && s[0] === 12 && s[1] === 12) txt = "Round 24: " + sideName(m, r[1]) + " win. 12–12: overtime!";
-        ev.push([r[0], txt]);
+
+  // One table per team: a row per player, a column per map. A cell shows the agent, and the rating once the map is over.
+  function players(m, t) {
+    var played = m.m.filter(function (x) { return x.s <= t; });
+    if (!played.length) return "";
+    var all = []; played.forEach(function (x) { if (x.e <= t) all = all.concat(x.p1 || [], x.p2 || []); });
+    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    function table(side, s) {
+      var names = [];
+      played.forEach(function (x) { (s ? x.l2 : x.l1).forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
+      var h = '<table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
+        played.map(function (x) { return "<th>" + esc(x.map) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      names.forEach(function (n) {
+        h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + esc(n) + "</td>";
+        played.forEach(function (x) {
+          var l = s ? x.l2 : x.l1, ps = (s ? x.p2 : x.p1) || [], i = -1;
+          l.forEach(function (p, j) { if (p[0] === n) i = j; });
+          if (i < 0) { h += "<td></td>"; return; }
+          var done = x.e <= t && ps[i] !== undefined;
+          h += '<td class="lv-r"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="' + esc(l[i][1]) + '">' +
+            (done ? "<b>" + ps[i].toFixed(1) + "</b>" : "<b>–</b>") + '<span class="lv-ag">' + esc(l[i][1]) + "</span></td>";
+        });
+        h += "</tr>";
       });
-      if (x.e <= t) { w[x.w - 1]++; ev.push([x.e + 1, sideName(m, x.w) + " take " + x.map + " " + Math.max(x.sc[0], x.sc[1]) + "–" + Math.min(x.sc[0], x.sc[1]) + ". Maps: " + w[0] + "–" + w[1] + "."]); }
-    });
-    if (m.e <= t) ev.push([m.e + 2, "🏆 " + sideName(m, m.w) + " win the match " + Math.max(m.wins[0], m.wins[1]) + "–" + Math.min(m.wins[0], m.wins[1]) + "."]);
-    ev.sort(function (a, b) { return b[0] - a[0]; });
-    return '<ol class="feed">' + ev.slice(0, 60).map(function (e) { return "<li><time>" + esc(C.clock(e[0])) + "</time> " + esc(e[1]) + "</li>"; }).join("") + "</ol>";
+      return h + "</tbody></table>";
+    }
+    return '<div class="lv-players">' + table(m.t1, 0) + table(m.t2, 1) + "</div>";
   }
+
+  function mapBlock(m, x, i, t, need, st) {
+    var veto = m.veto.filter(function (v) { return v[1] !== "ban"; })[i];
+    var name = x ? x.map : veto ? veto[2] : "", r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t;
+    var skipped = !x || (x.s > t && (st.done || st.w[0] >= need || st.w[1] >= need));
+    var ad = [[0, 0], [0, 0]];
+    r.forEach(function (q) { ad[q[1] - 1][q[2] === q[1] ? 0 : 1]++; });
+    var who = veto ? (veto[0] ? team(veto[0] === 1 ? m.t1 : m.t2).name + " pick" : "Decider") : "";
+    var now = x && x.s <= t && !over, side = now ? (x.r[r.length] || x.r[x.r.length - 1])[2] : 0;
+    function sideBlock(s) {
+      var won = over && x.w === s + 1, sd = s ? m.t2 : m.t1;
+      var parts = ['<span class="lv-ms' + (won ? " win" : "") + '">' + sc[s] + "</span>",
+        '<span class="lv-mt">' + esc(team(sd).name) + (now ? (side === s + 1 ? " <i>⚔️ attacking</i>" : " <i>🛡️ defending</i>") : "") + "</span>",
+        '<span class="lv-ad"><span class="atk">⚔️ ' + ad[s][0] + '</span> / <span class="def">' + ad[s][1] + " 🛡️</span></span>"];
+      return '<div class="lv-side' + (s ? " r" : "") + '">' + (s ? parts.reverse() : parts).join("") + "</div>";
+    }
+    var shown = Math.max(24, over ? x.r.length : r.length);
+    var cols = "", row1 = "", row2 = "";
+    for (var k = 0; k < shown; k++) {
+      var q = r[k], gap = k === 12 || (k >= 24 && k % 2 === 0) ? " gap" : "", tip = q ? ' title="Round ' + (k + 1) + " · " + esc(C.clock(q[0])) + '"' : "";
+      cols += '<th class="' + gap + '">' + (k + 1) + "</th>";
+      row1 += '<td class="' + gap + (q && q[1] === 1 ? " w1" : "") + '"' + tip + ">" + (q && q[1] === 1 ? (q[2] === 1 ? "A" : "D") : "") + "</td>";
+      row2 += '<td class="' + gap + (q && q[1] === 2 ? " w2" : "") + '"' + tip + ">" + (q && q[1] === 2 ? (q[2] === 2 ? "A" : "D") : "") + "</td>";
+    }
+    return '<section class="lv-map' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' +
+      '<div class="lv-maphead">' + sideBlock(0) + '<div class="lv-mapname"><span class="lv-mn">Map ' + (i + 1) + (who ? " · " + esc(who) : "") + "</span>" + esc(name) +
+        (now ? '<span class="lv-rd">Round ' + (r.length + 1) + (r.length >= 24 ? " (OT)" : "") + "</span>" : skipped ? '<span class="lv-rd">Not needed</span>' : "") + "</div>" + sideBlock(1) + "</div>" +
+      (skipped ? "" : '<div class="lv-grid"><table><thead><tr><th class="lv-tc"></th>' + cols + "</tr></thead><tbody>" +
+        '<tr><th class="lv-tc">' + flag(m.t1) + " " + esc(m.t1.id) + "</th>" + row1 + "</tr>" +
+        '<tr><th class="lv-tc">' + flag(m.t2) + " " + esc(m.t2.id) + "</th>" + row2 + "</tr></tbody></table></div>") +
+      "</section>";
+  }
+
   function card(m, t) {
-    var st = state(m, t), fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
-    return '<article class="match' + (f ? " followed-card" : "") + '">' + header(m, st) +
-      (st.veto ? veto(m, true) : strip(m, st, t)) + (st.cur ? current(m, st.cur, t) : "") +
-      (!st.veto ? veto(m, false) : "") + feed(m, t) + "</article>";
+    var st = state(m, t), need = Math.floor(m.bo / 2) + 1, fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
+    var n = m.veto.filter(function (v) { return v[1] !== "ban"; }).length, maps = "";
+    for (var i = 0; i < n; i++) maps += mapBlock(m, m.m[i], i, t, need, st);
+    return '<article class="lv-card' + (f ? " followed-card" : "") + (B.colorblind() ? " cb" : "") + '">' + header(m, st, t) + (t >= m.vt ? players(m, t) + maps : "") + "</article>";
   }
   function small(m, t) {
-    var done = m.e <= t, sc = done ? " <b>" + m.wins[0] + "–" + m.wins[1] + "</b> " : " vs ";
-    return '<li><span class="when">' + esc(C.clock(m.s)) + "</span> " + tl(m.t1) + sc + tl(m.t2) + (m.label ? ' <span class="muted">· ' + esc(m.label) + "</span>" : "") + "</li>";
+    var done = m.e <= t, sc = done ? " <b>" + m.wins[0] + " : " + m.wins[1] + "</b> " : " vs ";
+    return '<span class="when">' + esc(C.clock(m.s)) + "</span> " + flag(m.t1) + " " + esc(team(m.t1).name) + sc + flag(m.t2) + " " + esc(team(m.t2).name) + (m.label ? ' <span class="muted">· ' + esc(m.label) + "</span>" : "");
   }
   function render() {
     var t = C.now(), ms = data.matches || [];
     var liveNow = ms.filter(function (m) { return m.s <= t && m.e > t; });
     var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
     var recent = ms.filter(function (m) { return m.e <= t; }).slice(-8).reverse();
-    var h = "<h2>Live now</h2>" + (liveNow.length ? liveNow.map(function (m) { return card(m, t); }).join("") : '<p class="muted">No match is being played right now.</p>');
-    h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return small(m, t); }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
-    h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) { return small(m, t); }).join("") + "</ul>" : '<p class="muted">None yet.</p>');
-    if (h !== lastHtml) {
-      var open = Array.prototype.map.call(view.querySelectorAll("details.veto"), function (d) { return d.open; });
-      view.innerHTML = h; lastHtml = h;
-      Array.prototype.forEach.call(view.querySelectorAll("details.veto"), function (d, i) { if (open[i] !== undefined) d.open = open[i]; });
-    }
+    var h = "<h2>Live now</h2>" + (liveNow.length ? '<div class="lv-wrap">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
+    h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return "<li>" + small(m, t) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
+    h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {
+      return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-wrap">' + card(m, t) + "</div></details></li>";
+    }).join("") + "</ul>" : '<p class="muted">None yet.</p>');
+    if (h !== lastHtml) { view.innerHTML = h; lastHtml = h; }
   }
+  view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
   B.ready.then(load).then(function () {
     render();

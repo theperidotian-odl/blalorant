@@ -85,6 +85,8 @@ export interface Round { w: 1 | 2; atk: 1 | 2 }
 export interface MapResult {
   n: number; map: string; pickedBy: 0 | 1 | 2;
   plan1: Plan; plan2: Plan;
+  /** Each player's rolled strength on this map (the order of plan1/plan2's picks): shown on the site once the map ends. */
+  str1: number[]; str2: number[];
   rounds: Round[]; score: [number, number]; winner: 1 | 2;
 }
 export interface MatchResult { team1: string; team2: string; bestOf: number; veto: VetoStep[]; maps: MapResult[]; wins: [number, number]; winner: 1 | 2 }
@@ -114,7 +116,7 @@ export function playMap(n: number, map: string, pickedBy: 0 | 1 | 2, plans: [Pla
     const [a, b] = score;
     if ((a >= 13 || b >= 13) && Math.abs(a - b) >= 2) break;
   }
-  return { n, map, pickedBy, plan1: plans[0], plan2: plans[1], rounds, score, winner: score[0] > score[1] ? 1 : 2 };
+  return { n, map, pickedBy, plan1: plans[0], plan2: plans[1], str1: str[0], str2: str[1], rounds, score, winner: score[0] > score[1] ? 1 : 2 };
 }
 
 /** A whole match. Team 1 is the home team (the higher seed): it bans first. */

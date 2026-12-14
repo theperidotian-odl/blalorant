@@ -2,7 +2,8 @@
 // "happens". The page shows a round only once its time has come.
 //
 // THIS DATA IS PUBLISHED AHEAD OF TIME (scrambled with a shift cipher that only stops casual reading, as on IDAHO). It holds
-// names, agents, maps and round results only: never a player's stats, Valley or Peak. There are no player stats at all.
+// names, agents, maps, round results and each player's rolled map rating (as the ODL Live sheet shows): never a player's
+// Current Stats, Valley or Peak.
 import type { MatchResult } from "./engine/match.js";
 import type { Clock } from "./engine/types.js";
 
@@ -25,6 +26,8 @@ export interface LiveMap {
   /** Each team's comp name and line-up: [player, agent]. */
   c1: string; c2: string; l1: [string, string][]; l2: [string, string][];
   s: number; e: number; w: 1 | 2; sc: [number, number];
+  /** Each player's map rating (rolled strength, 1 decimal), same order as l1 / l2. The page shows it once the map ends. */
+  p1: number[]; p2: number[];
   /** Rounds: [end ms, winner 1/2, attacking side 1/2]. */
   r: [number, number, number][];
 }
@@ -49,6 +52,7 @@ export function liveMatch(key: string, m: MatchResult, ids: [string, string], st
       n: x.n, map: x.map, pk: x.pickedBy, c1: x.plan1.comp, c2: x.plan2.comp,
       l1: x.plan1.picks.map((p) => [p.player, p.agent] as [string, string]), l2: x.plan2.picks.map((p) => [p.player, p.agent] as [string, string]),
       s: ms(s), e: ms(t), w: x.winner, sc: x.score, r,
+      p1: x.str1.map((v) => Math.round(v * 10) / 10), p2: x.str2.map((v) => Math.round(v * 10) / 10),
     };
   });
   return {

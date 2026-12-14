@@ -80,6 +80,7 @@ assert.equal((JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) a
 // Nothing in the published data gives away a player's stats.
 const pub = readFileSync(join(out, "rosters.json"), "utf8") + JSON.stringify(live);
 assert.ok(!/valley|peak|"stats"/i.test(pub));
+assert.ok(live.matches.every((m) => (m.m as { p1: number[] }[]).every((x) => x.p1.length === 5)));
 
 // After both: the job freezes them and queues Discord posts; running again changes nothing.
 const after = Date.UTC(2026, 11, 18, 6);
