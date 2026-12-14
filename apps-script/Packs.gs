@@ -2,8 +2,8 @@
  * Blalorant packs (Apps Script, bound to the Command Center, next to Managers.gs).
  *
  * The commissioner gives packs from the Packs menu (to every team on the Managers tab, or to one team; either can be a
- * single-country pack). Given packs wait on the Unopened Packs tab. The manager presses Open on My Team, which pings the
- * commissioner (Managers.gs); the commissioner then opens them with Packs > Open the packs managers asked to open. A pack is five fresh rolls of the PGPv2 tab (a copy of the ODL sheet's player
+ * single-country pack). Given packs wait on the Unopened Packs tab until the manager presses Open on My Team, which opens
+ * the pack straight away and pings the commissioner (Managers.gs askOpen). A pack is five fresh rolls of the PGPv2 tab (a copy of the ODL sheet's player
  * generator: name, nationality, role and agent growth rates, Valley, Peak). No rarities, no items, no skins.
  *
  * Each pulled player is written to the Pack Players tab, which the site's build reads together with the Players tab:
@@ -24,10 +24,9 @@ function packsMenu(ui) {
     .addItem("Give a pack to every manager…", "givePacksAll")
     .addItem("Give a pack to one team…", "givePackOne")
     .addSeparator()
-    .addItem("Open the packs managers asked to open", "openWaitingPacks")
     .addItem("Open a pack for one team right now…", "openPackNow")
     .addSeparator()
-    .addItem("Set the Discord webhook…", "setPackWebhook")
+    .addItem("Set the pack-opening webhook…", "setPackWebhook")
     .addToUi();
 }
 
@@ -63,24 +62,7 @@ function askTeam(ui, title) {
   return team;
 }
 
-// ---------- opening packs (the commissioner does it, after a manager asks) ----------
-
-/** A manager pressed Open on My Team (Managers.gs askOpen): the pack is marked Requested, a Pending row "Open pack" is
- *  added and the commissioner is pinged. This menu item opens every requested pack: rolls, Pack Players, Discord. */
-function openWaitingPacks() {
-  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), pend = ss.getSheetByName("Pending"), up = unopenedSheet();
-  var prows = pend ? pend.getDataRange().getValues() : [], urows = up.getDataRange().getValues(), done = [];
-  for (var i = 1; i < prows.length; i++) {
-    var r = prows[i]; if (r[2] !== "Open pack" || String(r[8] || "Pending") !== "Pending") continue;
-    if (r[7] === true) { pend.getRange(i + 1, 9, 1, 2).setValues([["Rejected", new Date()]]); continue; }
-    var team = String(r[1]).toUpperCase(), uRow = Number(r[4]) || 0, country = uRow > 1 && urows[uRow - 1] ? String(urows[uRow - 1][1] || "") : "";
-    var d = openPack(team, country);
-    pend.getRange(i + 1, 9, 1, 2).setValues([["Opened", new Date()]]);
-    if (uRow > 1) up.getRange(uRow, 4, 1, 3).setValues([["Opened", new Date(), d.packId]]);
-    done.push(team + ": " + d.posted); Utilities.sleep(1200);
-  }
-  ui.alert(done.length ? "Opened " + done.length + " pack(s):\n" + done.join("\n") : "No packs are waiting to be opened.");
-}
+// ---------- opening packs (the manager presses Open on My Team: Managers.gs askOpen) ----------
 
 /** Opens a pack straight away for one team (no Unopened Packs row needed). */
 function openPackNow() {

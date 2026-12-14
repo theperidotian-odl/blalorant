@@ -127,7 +127,7 @@
     busy = true; msg = ""; render();
     call({ action: "open", code: code, pack: id }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; scoutAll(); msg = "Pack sent to the commissioner to open. Your players will show up soon."; }
+      if (r.ok) { team = r.team; scoutAll(); msg = "Pack opened! Your new players are listed below and will be on the site within a few minutes."; }
       else msg = r.error || "That didn't go through.";
       render();
     });

@@ -51,9 +51,9 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
 - **Packs > Give a pack to every manager…** or **Give a pack to one team…** hands out packs. Both ask for a country:
   leave it blank for an ordinary pack, or type one (for example `Brazil`) for a single-country pack. Given packs wait on
   the **Unopened Packs** tab.
-- The manager presses **Open** on My Team. That pings you on the commissioner channel and adds an "Open pack" row to
-  Pending. Run **Packs > Open the packs managers asked to open** to roll them (tick Reject on a row first to refuse one).
-  **Open a pack for one team right now…** rolls one straight away without a request.
+- The manager presses **Open** on My Team and the pack opens straight away: the players go on Pack Players and the pack
+  is posted to the pack-opening channel. You get a ping on the commissioner channel and a record row on Pending.
+  **Open a pack for one team right now…** rolls one yourself without a manager.
 - A pack is five fresh rolls of the **PGPv2** tab (a copy of the ODL sheet's generator, so the ODL sheet is never touched).
   No rarities, items or skins.
 - Pulled players go on the **Pack Players** tab with their Team, Level and XP (1000, so level 10), Valley/Peak (private),
@@ -62,7 +62,7 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   free agent from My Team if they have room (max 5); the request shows up on the Pending tab as **Sign**, and approving
   it moves the player (the hourly job, never on a match day). Managers can't release players for now.
 - The team that pulled a player keeps scouting information (🪪) on them, wherever they end up.
-- **Discord:** **Packs > Set the Discord webhook…** once (the URL stays in the script's properties). Each pack posts
+- **Discord:** **Packs > Set the pack-opening webhook…** once (the URL stays in the script's properties). Each pack posts
   "📦 Team opened a pack!" with each player's name, nation and top three growth-rate agents (ties go to the agent in
   more comps, then alphabetical). The same text is saved on the **Pack Log** tab, so you can copy it by hand if a post
   fails or no webhook is set.

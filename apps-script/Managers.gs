@@ -234,22 +234,27 @@ function askSign(code, req) {
   return { ok: true, team: privateTeam(code) };
 }
 
-/** Opening a pack: marks it Requested, adds a Pending "Open pack" row (Qty column holds the pack's row) and pings the
- *  commissioner, who opens it from the Packs menu. */
+/** Opening a pack: the manager presses Open on My Team and the pack opens straight away (Packs.gs openPack: five
+ *  PGPv2 rolls onto Pack Players, posted to the pack-opening webhook). The commissioner gets a ping and a Pending row
+ *  (already marked Opened) as a record. */
 function askOpen(code, req) {
-  var lock = LockService.getScriptLock(), type = ""; lock.waitLock(10000);
+  var lock = LockService.getScriptLock(), type = "", row = Math.floor(Number(req.pack) || 0), up;
+  lock.waitLock(10000);
   try {
-    var up = SpreadsheetApp.getActive().getSheetByName("Unopened Packs"), row = Math.floor(Number(req.pack) || 0);
+    up = SpreadsheetApp.getActive().getSheetByName("Unopened Packs");
     var r = up && row > 1 && row <= up.getLastRow() ? up.getRange(row, 1, 1, 4).getValues()[0] : null;
     if (!r || String(r[0]).toUpperCase() !== code || String(r[3]) !== "Unopened") return { ok: false, error: "That pack isn't waiting to be opened." };
     type = String(r[1] || "");
-    up.getRange(row, 4).setValue("Requested");
-    var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
-    sh.appendRow([new Date(), code, "Open pack", type ? type + " pack" : "Pack", row, "", false, false, "Pending", ""]);
-    sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
+    up.getRange(row, 4).setValue("Opening");
   } finally { lock.releaseLock(); }
-  pingCommish("📦 **" + teamLabel(code) + "** opened a" + (type ? " " + type : "") + " pack. Run Packs > Open the packs managers asked to open.");
-  return { ok: true, team: privateTeam(code) };
+  var d;
+  try { d = openPack(code, type); }
+  catch (e) { up.getRange(row, 4).setValue("Unopened"); pingCommish("⚠️ **" + teamLabel(code) + "** tried to open a pack but it failed: " + e.message); return { ok: false, error: "The pack couldn't be opened. The commissioner has been told." }; }
+  up.getRange(row, 4, 1, 3).setValues([["Opened", new Date(), d.packId]]);
+  var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
+  sh.appendRow([new Date(), code, "Open pack", type ? type + " pack" : "Pack", row, d.packId, false, false, "Opened", new Date()]);
+  pingCommish("📦 **" + teamLabel(code) + "** opened a" + (type ? " " + type : "") + " pack (" + d.posted + ").");
+  return { ok: true, team: privateTeam(code), opened: d.text };
 }
 
 // ---------- commissioner pings ----------
