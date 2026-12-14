@@ -2,7 +2,8 @@
 //   branding.json        teams: code, name, emoji, colours (Teams tab)
 //   site.json            the site title (Settings tab)
 //   calendar.json        the sim calendar (Calendar tab)
-//   rosters.json         each team's players: name, nationality, level, best three agents (no numbers)
+//   rosters.json         each team's players: name, nationality, level, best three agents (no numbers), and the comp the
+//                        team would play on each map today (the engine's best comp and player-to-agent fit)
 //   data/live.dat        official matches from 3 hours ago to 24 hours ahead, plus the exhibitions (scrambled)
 //   data/results.json    every finished official match
 //   data/schedule.json   every match on the Schedule tab
@@ -14,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { parseCalendar, parseWhen, easternToMs } from "./calendar.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
 import { AGENTS, type League } from "./engine/types.js";
+import { planFor } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { scramble, type LiveMatch } from "./live.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
@@ -23,13 +25,21 @@ const HOUR = 3600_000;
 export const LIVE_BACK = 3, LIVE_AHEAD = 24;
 
 export function rosters(teams: BrandTeam[], league: League) {
-  return teams.map((t) => ({
+  return teams.map((t) => {
+    const roster = league.players.filter((p) => p.team === t.name);
+    return {
     id: t.id,
+    // Comp per map: [map, comp name, [player, agent] x5]. Empty when the team has fewer than five players.
+    comps: roster.length >= 5 ? league.maps.map((map) => {
+      const plan = planFor(roster, map, league);
+      return { map, comp: plan.comp, picks: plan.picks.map((x) => [x.player, x.agent] as [string, string]) };
+    }) : [],
     players: league.players.filter((p) => p.team === t.name).map((p) => ({
       n: p.name, nat: p.nation, lvl: p.level,
       best: AGENTS.filter((a) => (p.stats[a] ?? 0) > 0).sort((a, b) => (p.stats[b] ?? 0) - (p.stats[a] ?? 0)).slice(0, 3),
     })),
-  })).filter((t) => t.players.length);
+    };
+  }).filter((t) => t.players.length);
 }
 
 
