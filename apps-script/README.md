@@ -31,6 +31,14 @@ holds the team code, a salted hash of the manager's code, and the team's balance
   "Approved: carry out" for you to apply. If the Schedule tab has a match today (Eastern time), approved requests wait
   until the next day, so nothing changes during a match day.
 
+## Discord pings for you
+
+**Managers > Set the commissioner Discord webhook…** asks for a webhook URL for a private channel, and optionally your
+Discord user ID so each post @mentions you. Both stay in the script's properties. You then get a post when a manager asks
+to buy, use or sign (go approve it on Pending), when an approved buy goes through ("bought 2 × Energy Drink for 40,
+balance now 10"), when an approved use needs carrying out, and when a signing goes through or fails. Pack openings
+use their own webhook (Packs menu).
+
 ## What managers see
 
 Their own players only: combined growth rates (ODL Player Stats), proficiency on off-meta agents (agents in no comp on the Comps tab;

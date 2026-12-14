@@ -30,6 +30,7 @@ function onOpen() {
     .addItem("New code for a team…", "newCodeDialog")
     .addItem("Apply approved requests now", "applyApproved")
     .addItem("Turn on the hourly job", "installTriggers")
+    .addItem("Set the commissioner Discord webhook…", "setCommishWebhook")
     .addToUi();
   packsMenu(ui); // Packs.gs
 }
@@ -206,6 +207,8 @@ function request(code, req) {
     sh.appendRow([new Date(), code, action, String(item[0]), qty, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
     sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
   } finally { lock.releaseLock(); }
+  pingCommish((action === "Buy" ? "🛒 " : "🎯 ") + "**" + teamLabel(code) + "** asked to " + action.toLowerCase() + " " + qty + " × **" + item[0] + "**" +
+    (req.note ? " · \"" + String(req.note).slice(0, 200) + "\"" : "") + ". Approve or reject it on the Pending tab.");
   return { ok: true, team: privateTeam(code) };
 }
 
@@ -223,8 +226,35 @@ function askSign(code, req) {
     sh.appendRow([new Date(), code, "Sign", player, 1, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
     sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
   } finally { lock.releaseLock(); }
+  pingCommish("✍️ **" + teamLabel(code) + "** asked to sign free agent **" + player + "**. Approve or reject it on the Pending tab.");
   return { ok: true, team: privateTeam(code) };
 }
+
+// ---------- commissioner pings ----------
+
+/** A private Discord channel for the commissioner: new requests (buy, use, sign) and finished buys and signings.
+ *  The webhook URL and the commissioner's Discord user ID (for the @ping) are kept in the script's properties. */
+function setCommishWebhook() {
+  var ui = SpreadsheetApp.getUi(), props = PropertiesService.getScriptProperties();
+  var r = ui.prompt("Commissioner webhook", "Paste the Discord webhook URL for request pings (leave blank to turn pings off):", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var u = r.getResponseText().trim();
+  if (!u) { props.deleteProperty("COMMISH_WEBHOOK"); ui.alert("Request pings are off."); return; }
+  if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(u)) { ui.alert("That doesn't look like a Discord webhook URL."); return; }
+  props.setProperty("COMMISH_WEBHOOK", u);
+  var id = ui.prompt("Your Discord user ID", "Optional: your Discord user ID (a long number; Discord > Settings > Advanced > Developer Mode, then right-click your name > Copy User ID) so each post @mentions you. Leave blank for no mention:", ui.ButtonSet.OK_CANCEL);
+  if (id.getSelectedButton() === ui.Button.OK && /^\d{5,25}$/.test(id.getResponseText().trim())) props.setProperty("COMMISH_ID", id.getResponseText().trim()); else props.deleteProperty("COMMISH_ID");
+  pingCommish("✅ Request pings are on. You'll hear about every buy, use and signing request here.");
+  ui.alert("Saved. A test message was sent to the channel.");
+}
+
+function pingCommish(text) {
+  var props = PropertiesService.getScriptProperties(), u = props.getProperty("COMMISH_WEBHOOK"); if (!u) return;
+  var id = props.getProperty("COMMISH_ID"), body = { content: ((id ? "<@" + id + "> " : "") + text).slice(0, 1990), allowed_mentions: id ? { users: [id] } : { parse: [] } };
+  try { UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(body) }); } catch (e) { /* a failed ping never blocks a request */ }
+}
+
+function teamLabel(code) { var t = teamRow(code); return t ? String(t[1]) + " (" + code + ")" : code; }
 
 // ---------- approvals ----------
 
@@ -256,13 +286,18 @@ function applyApproved() {
         var bal = Number(mrows[j][2]) || 0;
         if (bal < cost) { sh.getRange(i + 1, 9, 1, 2).setValues([["Not enough currency", now]]); done = true; break; }
         mrows[j][2] = bal - cost; mgr.getRange(j + 1, 3).setValue(bal - cost);
-        sh.getRange(i + 1, 9, 1, 2).setValues([["Bought", now]]); done = true; break;
+        sh.getRange(i + 1, 9, 1, 2).setValues([["Bought", now]]); done = true;
+        pingCommish("💰 **" + teamLabel(String(r[1]).toUpperCase()) + "** bought " + (Number(r[4]) || 1) + " × **" + r[3] + "** for " + cost + " (balance now " + (bal - cost) + ").");
+        break;
       }
       if (!done) sh.getRange(i + 1, 9, 1, 2).setValues([["No such team on Managers", now]]);
     } else if (r[2] === "Sign") {
-      sh.getRange(i + 1, 9, 1, 2).setValues([[signFreeAgent(String(r[1]).toUpperCase(), String(r[3]).trim()), now]]);
+      var st = signFreeAgent(String(r[1]).toUpperCase(), String(r[3]).trim());
+      sh.getRange(i + 1, 9, 1, 2).setValues([[st, now]]);
+      pingCommish((st === "Signed" ? "📝 **" + teamLabel(String(r[1]).toUpperCase()) + "** signed **" + r[3] + "**." : "⚠️ Signing " + r[3] + " for " + teamLabel(String(r[1]).toUpperCase()) + " didn't go through: " + st + "."));
     } else {
       sh.getRange(i + 1, 9, 1, 2).setValues([["Approved: carry out", now]]);
+      pingCommish("🎯 Approved: **" + teamLabel(String(r[1]).toUpperCase()) + "** uses " + (Number(r[4]) || 1) + " × **" + r[3] + "**" + (r[5] ? " · \"" + r[5] + "\"" : "") + ". Carry it out on the sheet.");
     }
   }
 }
