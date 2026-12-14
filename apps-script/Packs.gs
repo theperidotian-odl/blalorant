@@ -7,8 +7,10 @@
  * generator: name, nationality, role and agent growth rates, Valley, Peak). No rarities, no items, no skins.
  *
  * Each pulled player is written to the Pack Players tab, which the site's build reads together with the Players tab:
- *   - A team's first five players join it straight away (while it has fewer than 5 signed).
- *   - Anyone pulled after that goes to Free Agents. Any manager with an open spot can ask to sign a free agent from the
+ *   - Every pulled player starts as a Free Agent. The commissioner puts them on a team: pick the team in the Team column's
+ *     dropdown on Pack Players, or use Packs > Assign a free agent to a team…. A team can have at most 5 players; an edit
+ *     that would go over is undone with a message.
+ *   - Managers can also ask to sign a free agent. Any manager with an open spot can ask to sign a free agent from the
  *     My Team page; the request waits on the Pending tab for the commissioner's approval (see Managers.gs).
  *   - The team that pulled a player gets scouting information on them (the 🪪 report) even when they are a free agent.
  *
@@ -25,6 +27,8 @@ function packsMenu(ui) {
     .addItem("Give a pack to one team…", "givePackOne")
     .addSeparator()
     .addItem("Open a pack for one team right now…", "openPackNow")
+    .addSeparator()
+    .addItem("Assign a free agent to a team…", "assignFreeAgent")
     .addSeparator()
     .addItem("Set the pack-opening webhook…", "setPackWebhook")
     .addToUi();
@@ -96,17 +100,17 @@ function openPack(team, country) {
     var ss = SpreadsheetApp.getActive(), t = teamRow(team), teamName = String(t[1]);
     var gen = ss.getSheetByName("PGPv2"); if (!gen) throw new Error("The PGPv2 tab is missing.");
     var head = gen.getRange("A3:AW3").getValues()[0].map(String);
-    var pp = packPlayersSheet(head), taken = takenNames(), signed = rosterCount(teamName);
+    var pp = packPlayersSheet(head), taken = takenNames();
     var packId = team + "-" + Utilities.formatDate(new Date(), TZ, "yyyyMMdd-HHmmss"), now = new Date(), rows = [], pulled = [];
     for (var k = 0; k < PACK_SIZE; k++) {
       var p = rollPlayer(gen, head, taken); taken[p.name] = true;
       if (country) p.nation = country;
-      var joins = signed < ROSTER_MAX; if (joins) signed++;
-      p.team = joins ? teamName : FREE_AGENT;
+      p.team = FREE_AGENT; // every pull is a free agent; the commissioner assigns players to teams
       rows.push(packRow(p, head, team, packId, now)); pulled.push(p);
     }
     gen.getRange("A1").clearContent();
     pp.getRange(pp.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    teamDropdown(pp);
     var text = packText(teamName, country, pulled), posted = postPack(text);
     var log = ensure(ss, "Pack Log", ["Opened (ET)", "Team", "Pack", "Discord text", "Posted"]);
     log.appendRow([now, team, packId, text, posted]);
@@ -185,7 +189,7 @@ function topAgents(growth, counts, k) {
 function packText(teamName, country, pulled) {
   var counts = compCounts();
   var lines = pulled.map(function (p) {
-    return "**" + p.name + "** · " + p.nation + " · " + topAgents(p.growth, counts, 3).join(", ") + (p.team === FREE_AGENT ? " · *free agent*" : "");
+    return "**" + p.name + "** · " + p.nation + " · " + topAgents(p.growth, counts, 3).join(", ") ;
   });
   return "📦 **" + teamName + "** opened a" + (country ? " " + country : "") + " pack!\n" + lines.join("\n");
 }
@@ -199,6 +203,41 @@ function postPack(text) {
       payload: JSON.stringify({ content: text.slice(0, 1990), allowed_mentions: { parse: [] } }) });
     return r.getResponseCode() < 300 ? "Posted" : "Discord said " + r.getResponseCode();
   } catch (e) { return "Not posted (" + e.message + ")"; }
+}
+
+// ---------- assigning free agents (commissioner) ----------
+
+/** The Team column on Pack Players is a dropdown: every team name on the Teams tab, plus Free Agent. */
+function teamDropdown(sh) {
+  var c = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).indexOf("Team") + 1, n = sh.getLastRow() - 1;
+  if (c < 1 || n < 1) return;
+  var names = sheetRows("Teams").slice(1).map(function (r) { return String(r[1]).trim(); }).filter(String);
+  sh.getRange(2, c, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList([FREE_AGENT].concat(names), true).setAllowInvalid(false).build());
+}
+
+function assignFreeAgent() {
+  var ui = SpreadsheetApp.getUi(), free = packPlayers().filter(function (p) { return p.team === FREE_AGENT; });
+  if (!free.length) { ui.alert("There are no free agents right now."); return; }
+  var r = ui.prompt("Assign a free agent", "Free agents: " + free.map(function (p) { return p.n; }).join(", ") + "\n\nType the player's name:", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var player = r.getResponseText().trim().toUpperCase(), team = askTeam(ui, "Assign " + player); if (!team) return;
+  var st = signFreeAgent(team, player);
+  if (st === "Signed") pingCommish("📝 **" + teamLabel(team) + "** signed **" + player + "** (assigned by the commissioner).");
+  ui.alert(st === "Signed" ? player + " is now on " + teamLabel(team) + ". The site shows it within a few minutes." : "Not assigned: " + st + ".");
+}
+
+/** Simple trigger: picking a team in the Team dropdown on Pack Players is checked against the 5-player cap. */
+function onEdit(e) {
+  try {
+    var sh = e.range.getSheet(); if (sh.getName() !== "Pack Players" || e.range.getRow() < 2 || e.range.getNumRows() > 1 || e.range.getNumColumns() > 1) return;
+    var c = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).indexOf("Team") + 1;
+    if (e.range.getColumn() !== c) return;
+    var v = String(e.value || "").trim(); if (!v || v === FREE_AGENT) return;
+    if (rosterCount(v) > ROSTER_MAX) {
+      e.range.setValue(e.oldValue || FREE_AGENT);
+      SpreadsheetApp.getActive().toast(v + " already has " + ROSTER_MAX + " players, so that change was undone.", "Roster full", 8);
+    }
+  } catch (err) { /* never block an edit */ }
 }
 
 // ---------- free agents and scouting (used by Managers.gs) ----------
@@ -222,7 +261,7 @@ function signFreeAgent(teamCode, player) {
   if (rosterCount(teamName) >= ROSTER_MAX) return "No room: the roster has " + ROSTER_MAX + " players";
   var sh = SpreadsheetApp.getActive().getSheetByName("Pack Players"); if (!sh) return "No such free agent";
   var rows = sh.getDataRange().getValues(), c = rows[0].map(String).indexOf("Team");
-  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === player) {
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim().toUpperCase() === String(player).trim().toUpperCase()) {
     if (String(rows[i][c]).trim() !== FREE_AGENT) return "Already signed by " + rows[i][c];
     sh.getRange(i + 1, c + 1).setValue(teamName);
     return "Signed";

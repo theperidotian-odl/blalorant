@@ -58,9 +58,11 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   No rarities, items or skins.
 - Pulled players go on the **Pack Players** tab with their Team, Level and XP (1000, so level 10), Valley/Peak (private),
   Current Stat on each agent, growth rates (`GR <agent>`) and role growth. The site reads this tab with the Players tab.
-- A team's first five players join it straight away. After that, pulls go to **Free Agent**. Managers can ask to sign a
-  free agent from My Team if they have room (max 5); the request shows up on the Pending tab as **Sign**, and approving
-  it moves the player (the hourly job, never on a match day). Managers can't release players for now.
+- **Every pulled player starts as a Free Agent.** You put players on teams yourself, either way:
+  - on the **Pack Players** tab, pick the team in that player's **Team** dropdown, or
+  - **Packs > Assign a free agent to a team…** (type the player's name, then the team code).
+  A team can have at most 5 players; a pick that would go over is undone with a message. Managers can also ask to sign a
+  free agent from My Team (it lands on Pending for your approval). Managers can't release players for now.
 - The team that pulled a player keeps scouting information (🪪) on them, wherever they end up.
 - **Discord:** **Packs > Set the pack-opening webhook…** once (the URL stays in the script's properties). Each pack posts
   "📦 Team opened a pack!" with each player's name, nation and top three growth-rate agents (ties go to the agent in

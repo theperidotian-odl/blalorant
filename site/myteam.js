@@ -127,7 +127,7 @@
     busy = true; msg = ""; render();
     call({ action: "open", code: code, pack: id }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; scoutAll(); msg = "Pack opened! Your new players are listed below and will be on the site within a few minutes."; }
+      if (r.ok) { team = r.team; scoutAll(); msg = "Pack opened! Your five players are free agents for now (see Scouted players). The site updates within a few minutes."; }
       else msg = r.error || "That didn't go through.";
       render();
     });
