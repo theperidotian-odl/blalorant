@@ -1,5 +1,5 @@
 // Team rosters: each team's players (nationality, level) and the comp the team plays on each map right now: which agent
-// each player is on, map by map, as the engine picks it (the team's best comp and player-to-agent fit). Names only, never numbers.
+// each player is on, map by map, as the engine picks it (the team's best comp and player-to-agent fit). Each cell is coloured by agent and shows the player's proficiency (Current Stat) on it.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("rosters");
@@ -9,7 +9,7 @@
     var rows = t.players.map(function (p) {
       return '<tr><td class="pn">' + esc(p.n) + "</td><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td>" + maps.map(function (c) {
         var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
-        return pick ? '<td class="ag">' + esc(pick[1]) + "</td>" : '<td class="ag bench" title="Not in the line-up on ' + esc(c.map) + '">bench</td>';
+        return pick ? '<td class="ag" style="' + C.agentStyle(pick[1]) + '">' + esc(pick[1]) + (pick[2] != null ? ' <span class="pv" title="Proficiency">' + esc(pick[2]) + "</span>" : "") + "</td>" : '<td class="ag bench" title="Not in the line-up on ' + esc(c.map) + '">bench</td>';
       }).join("") + "</tr>";
     }).join("");
     return '<div class="scroll"><table><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";

@@ -37,5 +37,9 @@
     if (h) h.textContent = s.title;
     document.title = document.title.replace(/Blalorant/g, s.title);
   });
-  window.Common = { now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  // Each agent's cell colours (background, text): the same on every page.
+  var AGENT_COLORS = {"Jett": ["#cfeefc", "#0b5e85"], "Raze": ["#ffb347", "#5a2a00"], "Waylay": ["#f5d0ff", "#6a1b7a"], "Neon": ["#2f6bff", "#e9f3ff"], "Hush": ["#2e2e3a", "#c9c3ff"], "Reyna": ["#7b1fa2", "#ffd6ff"], "Phoenix": ["#ff6a00", "#fff3c4"], "Iso": ["#3f51b5", "#ffe7f5"], "Yoru": ["#1a237e", "#8fd3ff"], "Sova": ["#5c86c9", "#fffbe0"], "Fade": ["#4a3b52", "#f2c6c6"], "Breach": ["#c2591a", "#fff0e0"], "Kayo": ["#9fb4c7", "#0d2a40"], "Tejo": ["#e6c84f", "#3b2e00"], "Skye": ["#6fbf5a", "#0e2e06"], "Gekko": ["#b6f26b", "#2a4a00"], "Brimstone": ["#8a5a2b", "#ffe0b0"], "Astra": ["#5e2a84", "#ffd86e"], "Mikz": ["#ff8fb8", "#4a0a26"], "Omen": ["#3d3c6e", "#9fe6ff"], "Clove": ["#e3b5ff", "#3a0b5a"], "Harbor": ["#0f7c80", "#d4fff7"], "Viper": ["#1f8a3a", "#e6ffd9"], "Cypher": ["#e8e0cc", "#3a3020"], "Killjoy": ["#ffe066", "#3a2c00"], "Deadlock": ["#c9d3dc", "#1c3d5a"], "Sage": ["#9ff0d8", "#0a4a3a"], "Vyse": ["#a8a8c8", "#2a0a4a"], "Chamber": ["#d4b26a", "#2a1e00"], "Veto": ["#b71c1c", "#ffe3e3"]};
+  function agentStyle(a) { var c = AGENT_COLORS[a]; return c ? "background:" + c[0] + ";color:" + c[1] : ""; }
+  function agentChip(a, extra) { return '<span class="agent-chip" style="' + agentStyle(a) + '">' + esc(a) + (extra != null && extra !== "" ? ' <span class="agent-val">' + esc(extra) + "</span>" : "") + "</span>"; }
+  window.Common = { agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

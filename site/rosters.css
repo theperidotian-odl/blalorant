@@ -11,3 +11,4 @@
 .team td.ag { font-weight: 700; }
 .team td.bench { font-weight: 400; color: var(--muted); font-style: italic; }
 .team td.pn { font-weight: 600; }
+.team td .pv { font-weight: 400; margin-left: 4px; opacity: .85; }

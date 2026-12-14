@@ -62,8 +62,8 @@
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += "<td></td>"; return; }
           var done = x.e <= t && ps[i] !== undefined;
-          h += '<td class="lv-r">' + '<span class="lv-ag">' + esc(l[i][1]) + "</span>" +
-            '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ">" + (done ? ps[i].toFixed(1) : "–") + "</span></td>";
+          h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-ag">' + esc(l[i][1]) + (l[i][2] != null ? ' <span class="lv-pv" title="Proficiency">' + esc(l[i][2]) + "</span>" : "") + "</span>" +
+            '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="Map rating">' + (done ? ps[i].toFixed(1) : "–") + "</span></td>";
         });
         h += "</tr>";
       });
@@ -123,9 +123,13 @@
   }
   function render() {
     var t = C.now(), ms = data.matches || [];
-    var liveNow = ms.filter(function (m) { return m.s <= t && m.e > t; });
+    // A finished match stays up top (as FINAL) until the end of the hour it finished in.
+    var HOUR = 3600000;
+    function shown(m) { return m.s <= t && (m.e > t || Math.floor(m.e / HOUR + 1) * HOUR > t); }
+    var liveNow = ms.filter(shown);
     var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
-    var recent = ms.filter(function (m) { return m.e <= t; }).slice(-8).reverse();
+    var recent = ms.filter(function (m) { return m.e <= t && !shown(m); }).slice(-8).reverse();
+    if (!liveNow.length && recent.length && openRes[recent[0].k] === undefined) openRes[recent[0].k] = true;
     var h = "<h2>Live now</h2>" + (liveNow.length ? '<div class="lv-wrap">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
     h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return "<li>" + small(m, t) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
     h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {

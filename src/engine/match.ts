@@ -11,7 +11,7 @@
 import { randBetween, type Rng } from "../rng.js";
 import type { Comp, League, Player } from "./types.js";
 
-export interface Pick { player: string; agent: string }
+export interface Pick { player: string; agent: string; /** The player's Current Stat on that agent (their proficiency). */ stat: number }
 export interface Plan { comp: string; score: number; picks: Pick[] }
 
 /** All orderings of 0..n-1. */
@@ -36,7 +36,7 @@ export function bestFit(players: Player[], comp: Comp): Plan {
   for (const five of combos(players, 5)) for (const p of P5) {
     let score = 0;
     for (let i = 0; i < 5; i++) score += five[p[i]!]!.stats[comp.agents[i]!] ?? 0;
-    if (score > best.score) best = { comp: comp.name, score, picks: comp.agents.map((a, i) => ({ player: five[p[i]!]!.name, agent: a })) };
+    if (score > best.score) best = { comp: comp.name, score, picks: comp.agents.map((a, i) => ({ player: five[p[i]!]!.name, agent: a, stat: five[p[i]!]!.stats[a] ?? 0 })) };
   }
   return best;
 }

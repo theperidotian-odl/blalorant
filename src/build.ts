@@ -2,8 +2,9 @@
 //   branding.json        teams: code, name, emoji, colours (Teams tab)
 //   site.json            the site title (Settings tab)
 //   calendar.json        the sim calendar (Calendar tab)
-//   rosters.json         each team's players: name, nationality, level, best three agents (no numbers), and the comp the
-//                        team would play on each map today (the engine's best comp and player-to-agent fit)
+//   rosters.json         each team's players: name, nationality, level, best three agents, and the comp the
+//                        team would play on each map today (the engine's best comp and player-to-agent fit) with
+//                        each player's Current Stat on that agent (commissioner 2026-12-14; Valley/Peak stay private)
 //   data/live.dat        official matches from 3 hours ago to 24 hours ahead, plus the exhibitions (scrambled)
 //   data/results.json    every finished official match
 //   data/schedule.json   every match on the Schedule tab
@@ -32,7 +33,7 @@ export function rosters(teams: BrandTeam[], league: League) {
     // Comp per map: [map, comp name, [player, agent] x5]. Empty when the team has fewer than five players.
     comps: roster.length >= 5 ? league.maps.map((map) => {
       const plan = planFor(roster, map, league);
-      return { map, comp: plan.comp, picks: plan.picks.map((x) => [x.player, x.agent] as [string, string]) };
+      return { map, comp: plan.comp, picks: plan.picks.map((x) => [x.player, x.agent, x.stat] as [string, string, number]) };
     }) : [],
     players: league.players.filter((p) => p.team === t.name).map((p) => ({
       n: p.name, nat: p.nation, lvl: p.level,
