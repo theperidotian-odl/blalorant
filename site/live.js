@@ -114,11 +114,50 @@
       "</section>";
   }
 
+  // The card is tinted with the home team's colour (Team 1: the higher seed, listed first) for the whole match, and both
+  // teams' emoji sit faintly behind the panels in an askew grey checkerboard (the Blaseball site's pattern: a square lattice
+  // tilted about 18 degrees, steps (3,1) and (-1,3) x 25px, so it repeats seamlessly on a 250px tile).
+  var U = 25, P = 10 * U, CELLS = [], tileCache = {};
+  for (var ci = -4; ci <= 4; ci++) for (var cj = -4; cj <= 4; cj++) {
+    var px = ((3 * ci - cj) * U % P + P) % P, py = ((ci + 3 * cj) * U % P + P) % P;
+    if (!CELLS.some(function (c) { return c[0] === px && c[1] === py; })) CELLS.push([px, py, ((ci + cj) % 2 + 2) % 2]);
+  }
+  function glyph(e, x, y, r, z) { return '<text x="' + x + '" y="' + y + '" font-size="' + z + '" transform="rotate(' + r + " " + x + " " + y + ')">' + e + "</text>"; }
+  // A team with a logo (commissioner 2026-12-13) draws its logo in the pattern instead of its emoji: defined once, then reused.
+  function logoMark(id, x, y, r) { return '<use href="#' + id + '" transform="rotate(' + r + " " + x + " " + y + ") translate(" + (x - 18) + " " + (y - 18) + ')"/>'; }
+  function tileOf(e1, e2, op, l1, l2) {
+    var body = "", defs = "";
+    if (l1) defs += '<image id="a" width="36" height="36" href="' + l1 + '"/>';
+    if (l2) defs += '<image id="b" width="36" height="36" href="' + l2 + '"/>';
+    CELLS.forEach(function (c) {
+      var one = c[2] ? (e1 || l1 ? 1 : 2) : (e2 || l2 ? 2 : 1), e = one === 1 ? e1 : e2, l = one === 1 ? l1 : l2;
+      for (var dx = -P; dx <= P; dx += P) for (var dy = -P; dy <= P; dy += P) {
+        var x = c[0] + dx + U / 2, y = c[1] + dy + U / 2, r = c[2] ? -18 : 14;
+        body += l ? logoMark(one === 1 ? "a" : "b", x, y, r) : e ? glyph(e, x, y, r, 44) : "";
+      }
+    });
+    return "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + P + '" height="' + P + '"><defs>' + defs + '</defs><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
+      '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
+  }
+  function tintStyle(m) {
+    var key = m.t1.id + "|" + m.t2.id;
+    if (tileCache[key] !== undefined) return tileCache[key];
+    var home = B.byId(m.t1.id), away = B.byId(m.t2.id), eh = home && home.emoji, ea = away && away.emoji, st = "";
+    if (home) {
+      // A team with no colour in the Command Center yet takes the page's accent colour.
+      st = "--tint:" + (home.primary ? esc(home.primary) : "var(--accent)");
+      var lh = B.logoData ? B.logoData(m.t1.id) : "", la = B.logoData ? B.logoData(m.t2.id) : "";
+      if (eh || ea || lh || la) st += ";--tile-l:" + tileOf(eh, ea, 0.2, lh, la) + ";--tile-d:" + tileOf(eh, ea, 0.08, lh, la);
+    }
+    return (tileCache[key] = st);
+  }
+
   function card(m, t) {
     var st = state(m, t), need = Math.floor(m.bo / 2) + 1, fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
     var n = m.veto.filter(function (v) { return v[1] !== "ban"; }).length, maps = "";
     for (var i = 0; i < n; i++) maps += mapBlock(m, m.m[i], i, t, need, st);
-    return '<article class="lv-card' + (f ? " followed-card" : "") + (B.colorblind() ? " cb" : "") + '">' + header(m, st, t) + (t >= m.vt ? players(m, t) + maps : "") + "</article>";
+    var tint = tintStyle(m);
+    return '<article class="lv-card game' + (tint ? " tinted" : "") + (f ? " followed-card" : "") + (B.colorblind() ? " cb" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + ">" + header(m, st, t) + (t >= m.vt ? players(m, t) + maps : "") + "</article>";
   }
   function small(m, t) {
     var done = m.e <= t, sc = done ? " <b>" + m.wins[0] + " : " + m.wins[1] + "</b> " : " vs ";
@@ -133,10 +172,10 @@
     var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
     var recent = ms.filter(function (m) { return m.e <= t && !shown(m); }).slice(-8).reverse();
     if (!liveNow.length && recent.length && openRes[recent[0].k] === undefined) openRes[recent[0].k] = true;
-    var h = "<h2>Live now</h2>" + (liveNow.length ? '<div class="lv-wrap">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
+    var h = "<h2>Live now</h2>" + (liveNow.length ? '<div class="lv-list">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
     h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return "<li>" + small(m, t) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
     h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {
-      return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-wrap">' + card(m, t) + "</div></details></li>";
+      return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-list">' + card(m, t) + "</div></details></li>";
     }).join("") + "</ul>" : '<p class="muted">None yet.</p>');
     if (h !== lastHtml) { view.innerHTML = h; lastHtml = h; }
   }
