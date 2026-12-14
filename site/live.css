@@ -7,14 +7,24 @@
 .lv-card + .lv-card { margin-top: 14px; }
 .lv-head, .lv-players table, .lv-map { background: #fff; }
 .lv-head { padding: 8px 12px 6px; text-align: center; }
-.lv-meta { display: flex; justify-content: center; gap: 22px; font-size: 15px; }
-.lv-veto { font-size: 11.5px; color: #333; margin: 4px 0 6px; }
-.lv-teams { display: grid; grid-template-columns: 220px auto 220px; justify-content: center; align-items: center; gap: 20px; }
-.lv-flag { font-size: 64px; line-height: 1.1; }
-.lv-flag .tlogo { width: 64px; height: 64px; object-fit: contain; }
-.lv-name { font-size: 19px; font-weight: 700; }
-.lv-score { font-size: 48px; font-weight: 700; padding: 0 14px; font-variant-numeric: tabular-nums; }
-.lv-score .win { color: #34a853; }
+.vh { padding: 14px 20px 10px; text-align: left; font-family: Roboto, Arial, Helvetica, sans-serif; color: #333; }
+.vh-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.vh-comp { color: #2b7bb9; font-weight: 700; font-size: 14px; }
+.vh-when { text-align: right; line-height: 1.5; }
+.vh-when i { color: #666; }
+.vh-mid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; margin: 18px 0 14px; }
+.vh-team { display: flex; align-items: center; justify-content: flex-end; gap: 22px; }
+.vh-team.r { justify-content: flex-start; }
+.vh-tn { color: #2b7bb9; font-weight: 700; font-size: 20px; }
+.vh-flag { font-size: 64px; line-height: 1; }
+.vh-flag .tlogo { width: 80px; height: 80px; object-fit: contain; }
+.vh-score { text-align: center; min-width: 90px; }
+.vh-state, .vh-bo { font-size: 11px; color: #999; letter-spacing: .03em; }
+.vh-state.live { color: #e05b5b; font-weight: 700; }
+.vh-num { font-size: 30px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vh-num .win { color: #5fb37f; } .vh-num .lose { color: #333; }
+.vh-colon { color: #999; margin: 0 6px; }
+.vh-veto { font-size: 12.5px; font-style: italic; text-align: center; margin: 6px 0 0; color: #333; }
 .tag-live { background: #ea4335; color: #fff; padding: 0 6px; border-radius: 3px; font-weight: 700; font-size: 11px; }
 .final { font-weight: 700; font-size: 11px; }
 .lv-players { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
@@ -28,38 +38,37 @@
 .lv-r { text-align: center; width: 70px; line-height: 1.1; }
 .lv-r b { display: block; font-size: 16px; }
 .lv-ag { display: block; font-size: 11px; color: #333; }
-.lv-map { margin-top: 8px; padding: 10px 14px 12px; }
+.lv-map { margin-top: 8px; padding: 12px 16px 14px; }
+.lv-map.vr { background: #efefef; font-family: Roboto, Arial, Helvetica, sans-serif; color: #333; }
 .lv-map.now { outline: 3px solid #fbbc04; outline-offset: -3px; }
 .lv-map.skip { opacity: .55; }
-.lv-maphead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; max-width: 860px; margin: 0 auto; }
-.lv-side { display: flex; align-items: center; gap: 10px; }
-.lv-side.r { justify-content: flex-end; }
-.lv-ms { font-size: 32px; font-weight: 700; min-width: 42px; text-align: center; padding: 0 4px; font-variant-numeric: tabular-nums; }
-.lv-ms.win { background: #fbbc04; }
-.lv-mt { font-weight: 700; font-size: 17px; }
-.lv-mt i { font-weight: 400; font-style: normal; font-size: 13px; display: block; }
-.lv-ad { font-size: 14px; white-space: nowrap; }
-.lv-ad .atk, .lv-ad .def { display: inline-block; padding: 2px 6px !important; }
-.lv-ad .atk { background: #f0b1ab; padding: 1px 4px; }
-.lv-ad .def { background: #8ad0ae; padding: 1px 4px; }
-.lv-mapname { font-size: 30px; text-align: center; min-width: 170px; }
-.lv-mn, .lv-rd { display: block; font-size: 12px; color: #555; }
-.lv-grid { overflow-x: auto; margin-top: 10px; display: flex; }
-.lv-grid table { border-collapse: collapse; font-size: 12px; width: auto; margin: 0 auto; }
-.lv-grid th, .lv-grid td { border: 1px solid #d9d9d9; width: 28px; min-width: 28px; height: 24px; text-align: center; padding: 0; background: #fff; color: #000; font-weight: 400; }
-.lv-grid .gap { border-left: 8px solid #fff; }
-.lv-grid th.lv-tc { width: auto; padding: 0 6px; white-space: nowrap; text-align: left; font-weight: 700; }
-.lv-grid td.w1 { background: #34a853; color: #34a853; }
-.lv-grid td.w2 { background: #ea4335; color: #ea4335; }
-.lv-card.cb .lv-grid td.w1, .lv-card.cb .lv-grid td.w2 { color: #fff; }
+.vr-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
+.vr-side { display: flex; align-items: center; gap: 12px; }
+.vr-side.r { justify-content: flex-end; text-align: right; }
+.vr-sc { font-size: 42px; line-height: 1; font-weight: 400; min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
+.vr-sc.win { color: #5fb37f; }
+.vr-tn { font-size: 15px; font-weight: 500; }
+.vr-on { display: block; font-size: 11px; color: #888; }
+.vr-ad { font-size: 14px; color: #999; }
+.vr-ad .atk { color: #e05b5b; }
+.vr-ad .def { color: #2fae95; }
+.vr-map { font-size: 24px; font-weight: 700; text-align: center; }
+.vr-sub { display: block; font-size: 11px; font-weight: 400; color: #888; }
+.vr-grid { overflow-x: auto; margin-top: 14px; }
+.vr-row { display: flex; align-items: center; gap: 3px; margin: 0 auto 3px; width: max-content; }
+.vr-lab { width: 62px; flex: none; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.vr-n, .vr-c { width: 22px; flex: none; text-align: center; }
+.vr-n { font-size: 10px; color: #999; }
+.vr-c { height: 22px; border-radius: 3px; background: #dcdcdc; color: #fff; font-size: 13px; line-height: 22px; font-weight: 700; box-sizing: border-box; }
+.vr-c.atk { background: #e05b5b; box-shadow: inset 0 0 0 2px #e05b5b, inset 0 0 0 3px rgba(255,255,255,.75); }
+.vr-c.def { background: #2fae95; box-shadow: inset 0 0 0 2px #2fae95, inset 0 0 0 3px rgba(255,255,255,.75); }
+.vr-sw { width: 28px; flex: none; text-align: center; color: #bbb; font-size: 15px; }
 .lv-res summary { cursor: pointer; }
 .list { list-style: none; padding: 0; }
 .list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .when { display: inline-block; min-width: 5.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
-  .lv-teams { grid-template-columns: 1fr auto 1fr; gap: 8px; }
   .lv-players { grid-template-columns: 1fr; }
-  .lv-flag { font-size: 40px; } .lv-score { font-size: 30px; }
-  .lv-maphead { grid-template-columns: 1fr; } .lv-side.r { justify-content: flex-start; flex-direction: row-reverse; }
-  .lv-meta { flex-wrap: wrap; justify-content: center; }
+  .vh-mid { gap: 10px; } .vh-team { flex-direction: column-reverse; gap: 6px; } .vh-team.r { flex-direction: column; } .vh-tn { font-size: 15px; } .vh-flag { font-size: 44px; }
+  .vr-head { grid-template-columns: 1fr 1fr; } .vr-map { grid-column: 1 / -1; order: -1; }
 }

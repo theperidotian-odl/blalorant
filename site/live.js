@@ -26,20 +26,23 @@
     return "rgb(" + c.join(",") + ")";
   }
 
+  // Match header, like a VLR match page: competition and stage top left, date and start top right, then team, flag, map
+  // score (LIVE / FINAL above, best-of below), flag, team, and the veto line underneath.
   function header(m, st, t) {
-    var need = Math.floor(m.bo / 2) + 1, w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
-    var vt = m.veto.map(function (v) { return v[0] ? team(v[0] === 1 ? m.t1 : m.t2).name + " " + v[1] + " " + v[2] : v[2] + " remains"; }).join(", ");
-    var live = !st.done ? '<span class="tag-live">LIVE</span> ' : '<span class="final">FINAL</span> ';
-    return '<div class="lv-head">' +
-      '<div class="lv-meta"><span>' + esc(day(m.s)) + "</span><span>🏟 " + esc(m.comp || m.label || "Exhibition") + "</span>" + (m.stage ? "<span>" + esc(m.stage) + "</span>" : "") + "</div>" +
-      '<div class="lv-meta"><span>' + live + "First to " + need + "</span><span>Start " + esc(C.clock(m.s)) + "</span>" + (m.label && m.label !== m.comp ? "<span>" + esc(m.label) + "</span>" : "") + "</div>" +
-      '<p class="lv-veto">' + (t < m.vt ? "Map veto in progress…" : esc(vt)) + "</p>" +
-      '<div class="lv-teams">' +
-        '<div class="lv-team"><div class="lv-flag">' + flag(m.t1, "big") + '</div><div class="lv-name">' + esc(team(m.t1).name) + "</div></div>" +
-        '<div class="lv-score"><span class="' + (w1 ? "win" : "") + '">' + st.w[0] + '</span> : <span class="' + (w2 ? "win" : "") + '">' + st.w[1] + "</span></div>" +
-        '<div class="lv-team"><div class="lv-flag">' + flag(m.t2, "big") + '</div><div class="lv-name">' + esc(team(m.t2).name) + "</div></div>" +
-      "</div></div>";
+    var w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
+    var vt = m.veto.map(function (v) { return v[0] ? esc(v[0] === 1 ? m.t1.id : m.t2.id) + " " + v[1] + " " + esc(v[2]) : esc(v[2]) + " remains"; }).join("; ");
+    var d = new Date(m.s).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    var tm = new Date(m.s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    function tside(side, r) { return '<div class="vh-team' + (r ? " r" : "") + '"><span class="vh-tn">' + esc(team(side).name) + '</span><span class="vh-flag">' + flag(side, "big") + "</span></div>"; }
+    return '<div class="lv-head vh">' +
+      '<div class="vh-top"><div><div class="vh-comp">🏟 ' + esc(m.comp || m.label || "Exhibition") + "</div>" + (m.stage ? '<div class="vh-stage">' + esc(m.stage) + "</div>" : "") + "</div>" +
+        '<div class="vh-when"><div>' + esc(d) + "</div><div>" + esc(tm) + "</div>" + (m.label && m.label !== m.comp ? "<div><i>" + esc(m.label) + "</i></div>" : "") + "</div></div>" +
+      '<div class="vh-mid">' + tside(m.t1, 0) +
+        '<div class="vh-score"><div class="vh-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + '</div><div class="vh-num"><span class="' + (w1 ? "win" : w2 ? "lose" : "") + '">' + st.w[0] + '</span><span class="vh-colon">:</span><span class="' + (w2 ? "win" : w1 ? "lose" : "") + '">' + st.w[1] + '</span></div><div class="vh-bo">BO' + m.bo + "</div></div>" +
+        tside(m.t2, 1).replace(/(<span class="vh-tn">.*?<\/span>)(<span class="vh-flag">.*<\/span>)<\/div>$/, "$2$1</div>") + "</div>" +
+      '<p class="vh-veto">' + (t < m.vt ? "Map veto in progress…" : vt) + "</p></div>";
   }
+
 
   // One table per team: a row per player, a column per map. A cell shows the agent, and the rating once the map is over.
   function players(m, t) {
@@ -69,6 +72,8 @@
     return '<div class="lv-players">' + table(m.t1, 0) + table(m.t2, 1) + "</div>";
   }
 
+  // One block per map, like a VLR round row: big map scores with each team's attack / defence rounds, then a row of
+  // squares per team (1-12, a side swap, 13-24, then overtime). A won round is coloured by the side it was won on.
   function mapBlock(m, x, i, t, need, st) {
     var veto = m.veto.filter(function (v) { return v[1] !== "ban"; })[i];
     var name = x ? x.map : veto ? veto[2] : "", r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t;
@@ -79,25 +84,30 @@
     var now = x && x.s <= t && !over, side = now ? (x.r[r.length] || x.r[x.r.length - 1])[2] : 0;
     function sideBlock(s) {
       var won = over && x.w === s + 1, sd = s ? m.t2 : m.t1;
-      var parts = ['<span class="lv-ms' + (won ? " win" : "") + '">' + sc[s] + "</span>",
-        '<span class="lv-mt">' + esc(team(sd).name) + (now ? (side === s + 1 ? " <i>⚔️ attacking</i>" : " <i>🛡️ defending</i>") : "") + "</span>",
-        '<span class="lv-ad"><span class="atk">⚔️ ' + ad[s][0] + '</span> / <span class="def">' + ad[s][1] + " 🛡️</span></span>"];
-      return '<div class="lv-side' + (s ? " r" : "") + '">' + (s ? parts.reverse() : parts).join("") + "</div>";
+      var info = '<div class="vr-ti"><div class="vr-tn">' + esc(team(sd).name) + (now ? '<span class="vr-on">' + (side === s + 1 ? "attacking" : "defending") + "</span>" : "") + "</div>" +
+        '<div class="vr-ad"><span class="atk">' + ad[s][0] + '</span> / <span class="def">' + ad[s][1] + "</span></div></div>";
+      var big = '<div class="vr-sc' + (won ? " win" : "") + '">' + sc[s] + "</div>";
+      return '<div class="vr-side' + (s ? " r" : "") + '">' + (s ? info + big : big + info) + "</div>";
     }
     var shown = Math.max(24, over ? x.r.length : r.length);
-    var cols = "", row1 = "", row2 = "";
-    for (var k = 0; k < shown; k++) {
-      var q = r[k], gap = k === 12 || (k >= 24 && k % 2 === 0) ? " gap" : "", tip = q ? ' title="Round ' + (k + 1) + " · " + esc(C.clock(q[0])) + '"' : "";
-      cols += '<th class="' + gap + '">' + (k + 1) + "</th>";
-      row1 += '<td class="' + gap + (q && q[1] === 1 ? " w1" : "") + '"' + tip + ">" + (q && q[1] === 1 ? (q[2] === 1 ? "A" : "D") : "") + "</td>";
-      row2 += '<td class="' + gap + (q && q[1] === 2 ? " w2" : "") + '"' + tip + ">" + (q && q[1] === 2 ? (q[2] === 2 ? "A" : "D") : "") + "</td>";
+    function row(s) {
+      var h = "";
+      for (var k = 0; k < shown; k++) {
+        var q = r[k], cls = "vr-c";
+        if (k === 12 || (k >= 24 && k % 2 === 0)) h += '<span class="vr-sw"' + (s === null ? ' aria-hidden="true">⇄' : ">") + "</span>";
+        if (s === null) { h += '<span class="vr-n">' + (k + 1) + "</span>"; continue; }
+        var won = q && q[1] === s, tip = q ? ' title="Round ' + (k + 1) + ": " + esc(team(q[1] === 1 ? m.t1 : m.t2).name) + (q[2] === q[1] ? " win on attack" : " win on defence") + " · " + esc(C.clock(q[0])) + '"' : "";
+        if (won) cls += q[2] === q[1] ? " atk" : " def";
+        h += '<span class="' + cls + '"' + tip + ">" + (won ? "✕" : "") + "</span>";
+      }
+      return h;
     }
-    return '<section class="lv-map' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' +
-      '<div class="lv-maphead">' + sideBlock(0) + '<div class="lv-mapname"><span class="lv-mn">Map ' + (i + 1) + (who ? " · " + esc(who) : "") + "</span>" + esc(name) +
-        (now ? '<span class="lv-rd">Round ' + (r.length + 1) + (r.length >= 24 ? " (OT)" : "") + "</span>" : skipped ? '<span class="lv-rd">Not needed</span>' : "") + "</div>" + sideBlock(1) + "</div>" +
-      (skipped ? "" : '<div class="lv-grid"><table><thead><tr><th class="lv-tc"></th>' + cols + "</tr></thead><tbody>" +
-        '<tr><th class="lv-tc">' + flag(m.t1) + " " + esc(m.t1.id) + "</th>" + row1 + "</tr>" +
-        '<tr><th class="lv-tc">' + flag(m.t2) + " " + esc(m.t2.id) + "</th>" + row2 + "</tr></tbody></table></div>") +
+    return '<section class="lv-map vr' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' +
+      '<div class="vr-head">' + sideBlock(0) + '<div class="vr-map">' + esc(name) + '<span class="vr-sub">Map ' + (i + 1) + (who ? " · " + esc(who) : "") +
+        (now ? " · Round " + (r.length + 1) + (r.length >= 24 ? " (OT)" : "") : skipped ? " · Not needed" : "") + "</span></div>" + sideBlock(1) + "</div>" +
+      (skipped ? "" : '<div class="vr-grid"><div class="vr-row nums"><span class="vr-lab"></span>' + row(null) + "</div>" +
+        '<div class="vr-row"><span class="vr-lab">' + flag(m.t1) + " " + esc(m.t1.id) + "</span>" + row(1) + "</div>" +
+        '<div class="vr-row"><span class="vr-lab">' + flag(m.t2) + " " + esc(m.t2.id) + "</span>" + row(2) + "</div></div>") +
       "</section>";
   }
 
