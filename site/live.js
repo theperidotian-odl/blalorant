@@ -56,7 +56,7 @@
     function table(side, s) {
       var names = [];
       cols.forEach(function (c) { c.l[s].forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
-      var h = '<table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
+      var h = '<div class="lv-plwrap hscroll"><table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
         cols.map(function (c) { var st = !c.x ? " (not played)" : ""; return '<th class="' + (c.x && c.x.s <= t && c.x.e > t ? "now" : "") + '">' + esc(c.map) + (st ? '<span class="lv-np">' + st + "</span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
       names.forEach(function (n) {
         h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + esc(n) + "</td>";
@@ -70,7 +70,7 @@
         });
         h += "</tr>";
       });
-      return h + "</tbody></table>";
+      return h + "</tbody></table></div>";
     }
     return '<div class="lv-players">' + table(m.t1, 0) + table(m.t2, 1) + "</div>";
   }
@@ -181,7 +181,12 @@
     h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {
       return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-list">' + card(m, t) + "</div></details></li>";
     }).join("") + "</ul>" : '<p class="muted">None yet.</p>');
-    if (h !== lastHtml) { view.innerHTML = h; lastHtml = h; }
+    if (h !== lastHtml) {
+      // Keep each sideways-scrolled table where the reader left it when a new round redraws the page.
+      var sx = Array.prototype.map.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e) { return e.scrollLeft; });
+      view.innerHTML = h; lastHtml = h;
+      Array.prototype.forEach.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e, i) { if (sx[i]) e.scrollLeft = sx[i]; });
+    }
   }
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }

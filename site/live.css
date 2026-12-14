@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lv-card.game.tinted { --tile: var(--tile-d, none); } }
 :root.noemoji .lv-card.game.tinted { --tile: none !important; }
 .lv-card.game.followed-card { outline: 3px solid var(--accent); outline-offset: 2px; }
-.lv-card .lv-head, .lv-card .lv-pl, .lv-card .lv-map { border: var(--pane-w) solid var(--pane-edge); border-radius: 10px; overflow: hidden; margin: 0; }
+.lv-card .lv-head, .lv-card .lv-plwrap, .lv-card .lv-map { border: var(--pane-w) solid var(--pane-edge); border-radius: 10px; overflow: hidden; margin: 0; }
 .lv-card .lv-players { margin: 0; gap: 18px; }
 .lv-card .lv-pl { border-collapse: separate; border-spacing: 0; }
 .lv-card .lv-pl th, .lv-card .lv-pl td { border: 0; border-bottom: 1px solid #d9d9d9; border-left: 1px solid #e4e4e4; }
@@ -98,7 +98,7 @@
 /* Panes take the home tint (as on Idaho); the tables stay white so the agent colours read cleanly. */
 .lv-card.game.tinted { --tpanel: color-mix(in srgb, var(--tint) 10%, #fff); }
 .lv-card.game.tinted .lv-head, .lv-card.game.tinted .lv-map.vr { background: var(--tpanel); }
-.lv-card.game .lv-head, .lv-card.game .lv-pl, .lv-card.game .lv-map { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
+.lv-card.game .lv-head, .lv-card.game .lv-plwrap, .lv-card.game .lv-map { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
 .lv-card .vr-c:not(.atk):not(.def) { background: color-mix(in srgb, #000 12%, var(--tpanel, #efefef)); }
 /* Dark mode: striped and hovered rows take the page dark stripe colour, so their text turns light (the page ink). */
 .lv-card .lv-pl tbody tr:nth-child(even) td:not(.lv-r), .lv-card .lv-pl tbody tr:hover td:not(.lv-r) { color: var(--ink); }
@@ -109,3 +109,9 @@
 .vr-sc.flash-atk { animation: vrFlashAtk .7s ease-out 1; }
 .vr-sc.flash-def { animation: vrFlashDef .7s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .vr-sc.flash-atk, .vr-sc.flash-def { animation-duration: .01s; } }
+/* Phones: the player tables scroll sideways inside their pane (the pane keeps its rounded edge); the card never makes the
+   page wider than the screen. */
+.lv-card .lv-plwrap { overflow-x: auto; background: #fff; }
+.lv-card .lv-pl { width: 100%; min-width: 0; }
+@media (max-width: 720px) { .lv-card .lv-pl td.lv-pn { width: auto; } }
+.lv-card.game, .lv-card.game > *, .lv-players { min-width: 0; }
