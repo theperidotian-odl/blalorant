@@ -4,7 +4,7 @@
 //   calendar.json        the sim calendar (Calendar tab)
 //   rosters.json         each team's players: name, nationality, level, best three agents (no numbers)
 //   data/live.dat        official matches from 3 hours ago to 24 hours ahead, plus the exhibitions (scrambled)
-//   data/results.json    every finished official match (no round-by-round)
+//   data/results.json    every finished official match
 //   data/schedule.json   every match on the Schedule tab
 // Run: npm run build -- <site folder>   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { createHash } from "node:crypto";
@@ -32,10 +32,6 @@ export function rosters(teams: BrandTeam[], league: League) {
   })).filter((t) => t.players.length);
 }
 
-/** A finished match without its round-by-round (the Schedule and Stats pages don't need it). */
-export function resultOf(m: LiveMatch) {
-  return { ...m, m: m.m.map(({ r, ...x }) => x) };
-}
 
 export function exhibitionsEnd(settings: Record<string, string>): number | null {
   const w = parseWhen(settings["exhibitions end"] ?? "");
@@ -51,7 +47,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const clock = clockFrom(settings);
   const { matches: sched, warnings: sw } = await scheduleFromSheet(sheet, teams);
   sw.forEach(warn);
-  const c = parseCalendar(cal);
+  let c: ReturnType<typeof parseCalendar> = { rows: [], warnings: [] };
+  try { c = cal.length ? parseCalendar(cal) : c; } catch (e) { warn(`Calendar tab: ${e instanceof Error ? e.message : String(e)}`); }
   c.warnings.forEach(warn);
 
   const official = officialMatches(sched, league, secret, clock, readFrozen(), now + LIVE_AHEAD * HOUR, warn);
@@ -69,7 +66,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("calendar.json", { rows: c.rows });
   put("rosters.json", { teams: rosters(teams, league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live }) + "\n");
-  put("data/results.json", { built: now, matches: finished.map(resultOf) });
+  put("data/results.json", { built: now, matches: finished });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;

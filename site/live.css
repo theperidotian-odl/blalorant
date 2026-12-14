@@ -1,276 +1,43 @@
 /* Live games */
-.livepage { --live: #e0392b; }
-html.cb .livepage { --live: #d55e00; }
-main h2 { font-size: 1.15rem; margin: 22px 0 8px; }
-.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 18px; padding: 12px; border-radius: 16px; background: var(--stripe); border: 1px solid var(--line); }
-.game.followed-card { outline: 3px solid var(--accent); outline-offset: 1px; }
-@media (min-width: 860px) { .game { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
-.board { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-.board.wide { grid-column: 1 / -1; }
-.board.wide .maps { margin-bottom: 0; }
-.sb { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
-.sbt { font-size: 1.25rem; font-weight: 700; }
+.livepage main { max-width: 1100px; }
+.match { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin: 10px 0 16px; }
+.sb { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; font-size: 1.25rem; font-weight: 700; }
 .sbt.r { text-align: right; }
-.sbt.won .tn::after { content: " W"; font-size: .7em; padding: 1px 6px; margin-left: 6px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); vertical-align: middle; }
-.sbs { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; gap: 10px; align-items: center; }
-.sbs .dash { color: var(--muted); font-weight: 400; }
-.sbmeta { text-align: center; color: var(--muted); font-size: .85rem; margin: 4px 0 10px; }
-.tag-live { color: var(--live); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-.tag-live::before { content: "● "; }
-.final { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink); }
-.maps { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
-.mp { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-size: .82rem; }
-.mp .mn { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; }
-.mp .mm { font-weight: 600; }
-.mp .mw { font-weight: 800; }
-.mp .mw.live { color: var(--live); }
-.mp.now { border-color: var(--live); box-shadow: inset 0 0 0 1px var(--live); }
-.mp.next { border-style: dashed; color: var(--muted); }
-.cur { border-top: 1px solid var(--line); padding-top: 10px; }
-.cur h3 { font-size: 1rem; margin: 0 0 8px; text-align: center; }
-.small { font-size: .82rem; margin: 6px 0 0; }
-.rrow, .bar { display: grid; grid-template-columns: 8.5em 1fr auto; gap: 10px; align-items: center; margin: 6px 0; }
-.rt { font-weight: 700; }
-.atk { font-weight: 600; font-size: .72rem; color: var(--live); text-transform: uppercase; letter-spacing: .05em; }
-.pips { display: inline-flex; gap: 8px; }
-.pip { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); }
-.pip.on { background: var(--ink); border-color: var(--ink); }
-.track { height: 14px; border-radius: 7px; background: var(--hover); border: 1px solid var(--line); overflow: hidden; }
-.fill { display: block; height: 100%; background: var(--accent); }
-.bar.att .fill { background: var(--live); }
-.pct { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3em; text-align: right; }
-.lus { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
-.lu h4 { margin: 0 0 6px; font-size: .92rem; }
-.lu ul { list-style: none; margin: 0; padding: 0; }
-.lu li { padding: 3px 0; font-weight: 600; }
-.lu .role { display: inline-block; width: 6.4em; color: var(--muted); font-size: .8rem; font-weight: 400; }
-.fh { font-size: .95rem; margin: 4px 0 8px; }
-.feed { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.feed li { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: .92rem; }
-.feed li.mapend { font-weight: 700; background: var(--hover); }
-.feed .ft { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; margin-right: 4px; }
-.next { font-weight: 600; }
-.results { list-style: none; padding: 0; margin: 0; }
-.results li { padding: 6px 0; border-bottom: 1px solid var(--line); }
-.rtime { color: var(--muted); display: inline-block; width: 6em; font-size: .85rem; }
-.rs { font-variant-numeric: tabular-nums; margin: 0 6px; }
-.note { color: var(--muted); font-size: .85rem; margin-top: 18px; }
-@media (max-width: 560px) { .lus { grid-template-columns: 1fr; } .sbt { font-size: 1.05rem; } .sbs { font-size: 1.8rem; } }
-.seg { margin: 8px 0 0; font-size: .9rem; }
-.seg b { font-variant-numeric: tabular-nums; }
-.bar.ctl .pips { margin-left: 6px; vertical-align: middle; }
-.bar.ctl .pip { width: 12px; height: 12px; }
-.rrow { display: none; }
-.mp .msc { font-variant-numeric: tabular-nums; font-weight: 400; }
-.mp .msc .b { font-weight: 800; }
-
-/* Home team tint (Team 1, the higher seed): the rim and the panels take the home colour for the whole match, and both teams'
-   emoji sit faintly behind the panels. The data sits on solid tinted panes, so the pattern shows only in the gaps. */
-.game.tinted { --tpanel: color-mix(in srgb, var(--tint) 14%, var(--panel)); --thover: color-mix(in srgb, var(--tint) 24%, var(--panel));
-  background: color-mix(in srgb, var(--tint) 15%, var(--stripe)); border-color: color-mix(in srgb, var(--tint) 28%, var(--line)); }
-.game.tinted { --tile: var(--tile-l, none); }
-/* The whole card takes the home tint (commissioner 2026-12-11): everything inside that used the plain panel or hover colour
-   (stats tables, kill feed, clock, fight bar) uses the tinted ones. */
-.game.tinted { --tstripe: color-mix(in srgb, var(--tint) 20%, var(--panel)); }
-.game.tinted * { --panel: var(--tpanel); --hover: var(--thover); --stripe: var(--tstripe); }
-/* ⚙️ Settings > Emoji background off: no team-emoji pattern, the tint stays. */
-:root.noemoji .game.tinted { --tile: none !important; --tile-l: none; --tile-d: none; }
-:root[data-theme="dark"] .game.tinted { --tile: var(--tile-d, none); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .game.tinted { --tile: var(--tile-d, none); } }
-.game.tinted .board, .game.tinted .feed { background: var(--tile, none) 0 0 / 250px 250px repeat, var(--tpanel); background-color: var(--tpanel);
-  border-color: color-mix(in srgb, var(--tint) 15%, var(--line)); }
-.game.tinted .sb, .game.tinted .sbmeta, .game.tinted .mp, .game.tinted .cur, .game.tinted .lu, .game.tinted .feed li { background: var(--tpanel); }
-.game.tinted .sb, .game.tinted .cur, .game.tinted .lu { padding: 8px 12px; border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
-.game.tinted .sbmeta { width: fit-content; margin: 8px auto 10px; padding: 2px 10px; border-radius: 999px; }
-.game.tinted .cur { border-top: 0; margin-top: 0; }
-.game.tinted .lus { border-top: 0; }
-.game.tinted .feed li.mapend { background: color-mix(in srgb, var(--tint) 14%, var(--panel)); }
-.game.tinted .fh { display: inline-block; background: var(--tpanel); padding: 2px 10px; border-radius: 999px; }
-
-/* Focus view: one match, larger, over a dimmed page */
-.game { position: relative; }
-.focusbtn { position: absolute; top: -10px; right: -10px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
-  font: 700 1.05rem/1 system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
-  box-shadow: 0 2px 0 var(--line), 0 3px 8px rgba(0, 0, 0, .18); display: inline-flex; align-items: center; justify-content: center; }
-.focusbtn:hover { background: var(--hover); }
-.focusbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.focusbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-html.focusmode { font-size: clamp(14px, min(1.3vw, 2.3vh), 30px); overflow: hidden; }
-#view.focusing::before { content: ""; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .6); }
-#view.focusing .game { position: fixed; inset: 2vh 2vw; z-index: 50; margin: 0; overflow: auto; padding: 1.2rem; padding-top: calc(2.4rem + 20px);
-  font-size: 1.05rem; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); background-color: var(--stripe); }
-#view.focusing .game.tinted { background: color-mix(in srgb, var(--tint) 15%, var(--stripe)); }
-#view.focusing .focusbtn { position: fixed; top: calc(2vh + 10px); right: calc(2vw + 10px); width: 2.4rem; height: 2.4rem; font-size: 1.2rem; z-index: 51; }
-#view.focusing .sbt { font-size: 1.8rem; }
-#view.focusing .sbs { font-size: 3rem; }
-@media (min-width: 860px) { #view.focusing .game { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } #view.focusing .feed { max-height: calc(96vh - 9rem); } }
-@media (max-width: 859px) { #view.focusing .game { inset: 0; border-radius: 0; } #view.focusing .focusbtn { top: 10px; right: 10px; } }
-
-/* The in-map tracker (Overwatch-style objective HUD, own shapes) */
-.hud .chip, .hud .flag { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 2px solid; vertical-align: -2px; margin-right: 6px; }
-.ring .rbg { fill: none; stroke: var(--line); stroke-width: 7; }
-.ring .rarc { stroke-linecap: butt; }
-.ring .rl { font: 800 1.15rem system-ui, sans-serif; fill: var(--ink); }
-.ring .tick { stroke: var(--panel); stroke-width: 4; }
-.ring .beat { stroke-width: 2; }
-.ctl-hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; margin: 6px 0; }
-.cside { display: flex; flex-direction: column; gap: 4px; }
-.cside.s1 { align-items: flex-end; text-align: right; }
-.cside.s2 { align-items: flex-start; }
-.cside .cid { font-weight: 800; }
-.cside .big { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
-.cside .pip { width: 14px; height: 14px; }
-.cring { display: flex; }
-.atk-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 4px 0 8px; }
-.atk-top .who { font-weight: 800; }
-.atk-top .clock { font-size: 1.6rem; font-weight: 900; font-variant-numeric: tabular-nums; padding: 2px 14px; border-radius: 10px; background: var(--hover); border: 1px solid var(--line); }
-.atk-top .tobeat { justify-self: end; font-size: .85rem; font-weight: 700; }
-.pts { display: flex; align-items: center; justify-content: center; gap: 0; }
-.pt { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.pt .ptl { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem; }
-.pts .link { flex: 0 1 120px; height: 4px; background: var(--line); margin: 0 10px 22px; border-radius: 2px; }
-.route { display: flex; align-items: center; gap: 10px; }
-.trkwrap { flex: 1; min-width: 0; }
-.trk { position: relative; height: 92px; margin: 0 36px; }
-.trk .tbg, .trk .tfill { position: absolute; left: 0; top: 40px; height: 12px; border-radius: 6px; }
-.trk .tbg { right: 0; background: var(--hover); border: 1px solid var(--line); }
-.trk .tfill { border: 2px solid; box-sizing: border-box; }
-.trk .cpm { position: absolute; top: 37px; width: 16px; height: 16px; margin-left: -8px; transform: rotate(45deg); background: var(--panel); border: 2px solid var(--muted); box-sizing: border-box; }
-.trk .cart { position: absolute; top: 10px; width: 72px; height: 72px; margin-left: -36px; z-index: 1; border-radius: 50%; border: 3px solid; box-sizing: border-box; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; }
-.trk .cart .truck { display: inline-block; font-size: 40px; line-height: 1; transform: scaleX(-1); }
-.trk .bflag { position: absolute; top: 20px; height: 50px; width: 0; border-left: 2px solid var(--be); }
-.trk .bflag::after { content: ""; position: absolute; left: 0; top: 0; width: 18px; height: 12px; background: var(--bf); border: 1.5px solid var(--be); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-@media (max-width: 560px) { .cside .big { font-size: 1.5rem; } .atk-top .clock { font-size: 1.25rem; } }
-.mp .onp { font-weight: 400; color: var(--muted); font-size: .76rem; }
-.mp .mcl { display: block; font-size: .76rem; color: var(--muted); }
-.atk-top .tobeat .tbt { font-weight: 400; color: var(--muted); white-space: nowrap; }
-.atk-top .clock.ot, .cring.ot .rl { color: var(--live); fill: var(--live); }
-.atk-top .clock.paused { border: 2px solid var(--accent); }
-.atk-top .clock.ot { font-size: 1.2rem; letter-spacing: .08em; animation: otpulse 1s ease-in-out infinite alternate; }
-@keyframes otpulse { from { opacity: 1; } to { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .atk-top .clock.ot { animation: none; } }
-.brk { text-align: center; padding: 14px 0; }
-.brk .nm { font-weight: 700; margin: 0; }
-.brk .cd { font-size: 2.6rem; font-weight: 900; font-variant-numeric: tabular-nums; margin: 4px 0; }
-/* Scoreboard (Overwatch style): rolled match stats, ticking up fight by fight. */
-.sbx { margin-top: 12px; display: grid; gap: 10px; }
-.sbtabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.sbtabs button { font: inherit; font-size: .8rem; padding: 3px 10px; min-height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); cursor: pointer; }
-.sbtabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.sbtabs button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.sbtab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; background: var(--panel); border-radius: 10px; overflow: hidden; }
-.game.tinted .sbtab { background: var(--tpanel); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 18%, var(--line)); }
-.sbtab caption { text-align: left; font-weight: 700; padding: 0 0 4px; }
-.sbtab th, .sbtab td { padding: 4px 6px; text-align: right; border-top: 1px solid var(--line); font-size: .88rem; }
-.sbtab thead th { border-top: 0; color: var(--accent-ink); font-weight: 600; font-size: .78rem; }
-.sbtab abbr { text-decoration: none; }
-.sbtab .pl { text-align: left; font-weight: 600; white-space: nowrap; }
-.sbtab .role { display: inline-block; width: 1.4em; }
-/* An eliminated player's whole row turns grey and is struck through, numbers included (commissioner, 2026-12-10). */
-:root { --deadbg: #c9cdd2; --deadink: #3d434a; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --deadbg: #3a4048; --deadink: #b4bcc5; } }
-:root[data-theme="dark"] { --deadbg: #3a4048; --deadink: #b4bcc5; }
-.sbtab tr.dead .pl, .sbtab tr.dead td { background: var(--deadbg); color: var(--deadink); }
-.sbtab tr.dead td, .sbtab tr.dead s { text-decoration: line-through; text-decoration-thickness: 2px; }
-.sbtab .rsp { font-size: .75rem; font-weight: 700; color: var(--muted); margin-left: 2px; }
-.results details summary { cursor: pointer; list-style: revert; }
-.results details[open] { padding-bottom: 8px; }
-@media (max-width: 560px) { .sbtab th, .sbtab td { padding: 3px 3px; font-size: .78rem; } }
-.h2h { margin: 8px 0 0; font-size: .88rem; color: var(--ink); }
-.h2h b { font-weight: 700; }
-.game.tinted .h2h { background: var(--tpanel); padding: 6px 12px; border-radius: 10px; }
-/* Fixed columns: the same widths for both teams, and numbers growing never shift them. */
-.sbtab { table-layout: fixed; }
-.sbtab col.c-pl { width: 34%; }
-.sbtab col.c-n { width: 7%; }
-.sbtab col.c-b { width: 15%; }
-.sbtab .pl { overflow: hidden; text-overflow: ellipsis; }
-
-/* What each team is doing: Pushing / Fighting / Contesting / Regrouping pills, Team 1 left, Team 2 right. */
-.acts { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 10px; flex-wrap: wrap; }
-.act { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: .95rem; font-weight: 700; border: 2px solid var(--line); background: var(--hover); }
-.act b { font-weight: 900; letter-spacing: .02em; }
-.act.push { border-color: #3fb950; }
-.act.fight { border-color: #f0883e; border-style: solid; }
-.act.cont { border-color: #58a6ff; border-style: double; border-width: 4px; padding: 3px 10px; }
-.act.regr { border-color: #8b949e; border-style: dashed; }
-.act.none { opacity: .7; }
-
-/* Players on the objective: Team 1 top left, Team 2 top right of the point ring or the payload. */
-.rw, .cring { position: relative; display: inline-flex; }
-.bub { position: absolute; top: -8px; min-width: 26px; height: 26px; padding: 0 4px; box-sizing: border-box; border-radius: 13px; border: 2px solid; font-weight: 900; font-size: .9rem; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; z-index: 2; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-.bub.b1 { left: -10px; } .bub.b2 { right: -10px; }
-.bub.zero { background: var(--hover); border-color: var(--line); color: var(--muted); box-shadow: none; }
-/* A team with a logo: a bigger round bubble with the logo faint behind the count (commissioner 2026-12-13). The count keeps a
-   halo in the bubble's colour so it stays readable over the logo. */
-.bub.lg { width: 34px; min-width: 34px; height: 34px; border-radius: 50%; padding: 0; line-height: 30px; font-size: 1rem; overflow: hidden; }
-.bub .bublogo { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: contain; opacity: .6; pointer-events: none; }
-.bub .bn { position: relative; text-shadow: 0 0 2px var(--halo, transparent), 0 0 4px var(--halo, transparent), 0 0 6px var(--halo, transparent); }
-.bub.zero .bublogo { opacity: .4; filter: grayscale(1); }
-.bub.zero { --halo: var(--hover); }
-.cring .bub { top: -4px; } .cring .bub.b1 { left: -14px; } .cring .bub.b2 { right: -14px; }
-
-/* Fight progress: who is alive on each side during a fight (tug of war), kills so far; the last fight's result between fights. */
-.fbar { margin: 0 0 10px; }
-.fbl { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
-.fbl .fbt { font-weight: 800; }
-.fbl.small { font-size: .85rem; color: var(--muted); }
-.fbtrack { display: flex; height: 16px; margin: 4px 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
-.fbtrack span { display: block; height: 100%; box-sizing: border-box; border: 2px solid; transition: width .4s ease; }
-.fbtrack span + span { border-left-width: 3px; border-left-color: var(--panel); }
-/* Round each segment's outer end to match the track, so its coloured edge follows the bend instead of being clipped. */
-.fbtrack span:first-child { border-radius: 7px 0 0 7px; }
-.fbtrack span:last-child { border-radius: 0 7px 7px 0; }
-.fbtrack span:only-child { border-radius: 7px; }
-.fightlast { margin: 0 0 10px; font-size: .9rem; }
-@media (prefers-reduced-motion: reduce) { .fbtrack span { transition: none; } }
-
-/* ⚔️ attacking / 🛡️ defending on the team pills. */
-.act .atkdef { font-size: 1.05em; }
-/* The fight display is always there: faded between fights, full during one. */
-.fbar > .fbl:first-child, .fbar .fbtrack { transition: opacity .3s ease; }
-.fbar.idle > .fbl:first-child, .fbar.idle .fbtrack { opacity: .45; } /* the "Last fight" line under it stays readable */
-@media (prefers-reduced-motion: reduce) { .fbar > .fbl:first-child, .fbar .fbtrack { transition: none; } }
-/* Kill feed: newest elimination first. */
-.kfeed { list-style: none; margin: 0 0 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--hover); font-size: .85rem; min-height: 1.6em; }
-.kfeed li { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
-.kfeed .chip { width: 12px; height: 12px; margin-right: 0; }
-.kfeed .kempty { font-size: .8rem; }
-.kfeed .kp { display: inline-flex; align-items: center; gap: 5px; }
-.kfeed .kas { font-size: .8rem; font-weight: 700; }
-.kfeed .kx { padding: 0 2px; }
-/* Payload pause countdown. */
-
-/* Pane outlines (commissioner 2026-12-12): the boxes inside a live card (score header, map tiles, current-map panel) get a
-   thicker outline: black in light mode, light grey in dark mode. 2px, 1.5px on phones. The card's own rim, the home tint and the
-   colorblind stripe are unchanged; the current map tile keeps its red "Now" edge, upcoming maps stay dashed. */
-.livepage { --pane-edge: #000; --pane-w: 2px; }
-:root[data-theme="dark"] .livepage { --pane-edge: #c4c9cf; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .livepage { --pane-edge: #c4c9cf; } }
-@media (max-width: 560px) { .livepage { --pane-w: 1.5px; } }
-.game .sb, .game .cur, .game.tinted .cur { border: var(--pane-w) solid var(--pane-edge); border-radius: 10px; padding: 8px 12px; }
-.game .cur { margin-top: 0; }
-.game .mp { border: var(--pane-w) solid var(--pane-edge); }
-.game .mp.next { border-style: dashed; }
-.game .mp.now { border-color: var(--live); box-shadow: none; }
-.game.tinted .sb, .game.tinted .cur { box-shadow: none; }
-
-/* Flag pattern everywhere on the card (commissioner 2026-12-12): the team-emoji pattern sits on the card itself, so the gaps
-   (beside the This map / Match toggle, under the map panel) show it too. Inside the two boards the
-   band around the inner panes is solid (no flags). */
-.game.tinted, #view.focusing .game.tinted { background: var(--tile, none) 0 0 / 250px 250px repeat, color-mix(in srgb, var(--tint) 15%, var(--stripe));
-  background-color: color-mix(in srgb, var(--tint) 15%, var(--stripe)); }
-.game.tinted .board { background: var(--tpanel); }
-
-/* Meta Heroes bar (commissioner 2026-12-12): one bar across the top; slot groups wrap onto more lines as the screen needs. */
-.metabar { width: calc(100% - 32px); max-width: 1168px; margin: 12px auto 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.metabar .mhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.metabar h2 { font-size: 1rem; margin: 0; }
-.metabar button.hide { font: inherit; font-size: .8rem; padding: 3px 10px; min-height: 28px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); cursor: pointer; }
-.metabar button.hide:hover { background: var(--hover); }
-.metabar button.hide:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.metabar .mbody[hidden] { display: none; }
-.metabar .mbody { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
-.metabar .mslot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.metabar .mlabel { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-right: 2px; white-space: nowrap; }
-.metabar .hero { font-size: .82rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--hover); white-space: nowrap; }
+.sbt.won::after { content: " 🏆"; }
+.sbt.r.won::after { content: ""; } .sbt.r.won::before { content: "🏆 "; }
+.sbs { font-size: 2rem; font-variant-numeric: tabular-nums; display: flex; gap: 6px; }
+.dash { color: var(--muted); }
+.sbmeta { margin: 4px 0 8px; color: var(--muted); font-size: .9rem; text-align: center; }
+.tag-live { background: #d7263d; color: #fff; padding: 1px 8px; border-radius: 999px; font-weight: 700; }
+.final { font-weight: 700; }
+.maps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0; margin: 8px 0; }
+.mp { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; background: var(--stripe); }
+.mp.now { outline: 3px solid var(--accent); }
+.mn { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.mm { font-weight: 700; }
+.mk { font-size: .8rem; color: var(--muted); }
+.mw { font-weight: 700; } .mw.live { color: #d7263d; }
+.cur { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.curmap { margin: 0; text-align: center; }
+.rs { font-size: 2.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; display: flex; justify-content: center; gap: 10px; }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 4px 0 10px; }
+.dot { width: 14px; height: 14px; border-radius: 3px; background: var(--line); border: 1px solid var(--line); font-size: 9px; line-height: 14px; text-align: center; font-weight: 700; }
+.dot.s1 { background: var(--accent); } .dot.s2 { background: var(--muted); }
+.dot.half { margin-right: 8px; }
+.lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.line h4 { margin: 4px 0; }
+.line ul { list-style: none; margin: 0; padding: 0; }
+.line li { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.ag { display: inline-block; min-width: 6.5em; font-weight: 700; }
+.veto { margin: 6px 0; }
+.veto summary { cursor: pointer; font-weight: 700; }
+.veto ol { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; margin: 6px 0; }
+.veto li { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: .9rem; }
+.veto .v-ban { opacity: .7; text-decoration: line-through; }
+.veto .v-pick, .veto .v-decider { background: var(--stripe); }
+.feed { list-style: none; padding: 0; margin: 10px 0 0; max-height: 280px; overflow: auto; border-top: 1px solid var(--line); }
+.feed li { padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.feed time { color: var(--muted); font-variant-numeric: tabular-nums; display: inline-block; min-width: 5.2em; }
+.list { list-style: none; padding: 0; }
+.list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.when { display: inline-block; min-width: 5.5em; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -1,499 +1,118 @@
-// Live games: matches as they "happen". data/live.dat holds every map and event with the moment it happens; this page shows
-// an event only once its time has come on the viewer's clock. The data is scrambled with a simple shift cipher (casual
-// reading only). Shows: matches live now (scoreline, the current map's progress, line-ups, the event feed), the next start,
-// and recent results.
+// Live games: matches as they "happen". data/live.dat holds every map and round with the moment it ends; this page shows a
+// round only once its time has come on the viewer's clock. Shows matches live now (veto, maps, round score, agents, the
+// round feed), what starts next, and recent results. No player stats (the game has none).
 (function () {
   "use strict";
-  var SHIFT = 19; // LIVE_SHIFT in src/live.ts
-  var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  var ROLES = [["⚔️", "Damage"], ["⚔️", "Damage"], ["🛡️", "Tank"], ["🛡️", "Tank"], ["💉", "Support"], ["💉", "Support"]];
-  var B = window.Brand, view = document.getElementById("view");
-  var data = null, lastHtml = "", loadedAt = 0;
-  var NOW = (function () { var m = /[?&]now=(\d+)/.exec(location.search); return m ? +m[1] : 0; })(); // for screenshots: ?now=<ms>
-  var started = Date.now();
-  function now() { return NOW ? NOW + (Date.now() - started) : Date.now(); }
+  var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
+  var data = { matches: [] }, lastHtml = "", loadedAt = 0;
 
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]; }); }
-  function decode(text) {
-    var out = ""; text = text.trim();
-    for (var i = 0; i < text.length; i++) { var k = ALPHABET.indexOf(text.charAt(i)); out += k < 0 ? text.charAt(i) : ALPHABET.charAt((k - SHIFT + 64) % 64); }
-    var bin = atob(out), bytes = new Uint8Array(bin.length);
-    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
-    return JSON.parse(new TextDecoder().decode(bytes));
-  }
-  // Head to head (commissioner, 2026-12-09): the two teams' earlier map results on the current mode and on this very map, from
-  // the Stats data (older matches) plus the finished maps in the live data. Exhibitions no longer count (commissioner 2026-12-12).
-  var EXH_END = Date.UTC(2026, 11, 12, 5), pastMaps = [], statsUntil = 0;
-  function loadPast() {
-    return fetch("data/stats.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (s) { if (s && s.maps && !(now() >= EXH_END && s.label === "Exhibitions")) { pastMaps = s.maps; statsUntil = s.until; } }).catch(function () { /* none yet */ });
-  }
-  function h2h(m, x, t) {
-    var a = m.t1.id, b = m.t2.id, mode = [0, 0], map = [0, 0], wiped = t >= EXH_END;
-    function count(id1, id2, md, mp, w) {
-      if (!w || !((id1 === a && id2 === b) || (id1 === b && id2 === a))) return;
-      var winA = (w === 1 ? id1 : id2) === a ? 0 : 1;
-      if (md === x.mode) mode[winA]++;
-      if (mp === x.map) map[winA]++;
-    }
-    pastMaps.forEach(function (r) { count(r[1], r[2], r[3], r[4], r[5]); });
-    (data.matches || []).forEach(function (mm) {
-      if (mm.s < statsUntil || (wiped && mm.label === "Exhibition")) return;
-      mm.m.forEach(function (y) { if (y.e <= t && y !== x) count(mm.t1.id, mm.t2.id, y.mode, y.map, y.w); });
-    });
-    function rec(v) { return esc(a) + " " + v[0] + "–" + v[1] + " " + esc(b); }
-    return '<p class="h2h"><b>Head to head</b> · ' + esc(x.mode) + ": " + rec(mode) + " · " + esc(x.map) + ": " + rec(map) + "</p>";
-  }
-  function load() {
-    return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.text(); })
-      .then(function (t) { data = decode(t); loadedAt = Date.now(); lastHtml = ""; }).catch(function () { data = data || { matches: [] }; loadedAt = Date.now(); });
-  }
-  function clock(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
-  function clockZ(ms) { return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" }); }
-  function teamOf(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n, emoji: t && t.emoji ? t.emoji : "" }; }
-  // The sim date the match was played on (Calendar tab, via theme.js), so it reads as a moment in the league's history.
-  function simDay(ms) {
-    var sim = window.SimClock ? window.SimClock.at(ms) : null;
-    return sim === null ? "" : ' · <span class="simday">📅 ' + esc(window.SimClock.fmt(sim, false)) + "</span>";
-  }
-  function tname(side) { return B.label(teamOf(side).name); }
+  function team(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n }; }
+  function tl(side) { var t = team(side), mk = B.mark(side.id), code = B.colorblind() ? '<span class="abbr">' + esc(side.id) + "</span> " : ""; return (mk ? mk + " " : "") + code + esc(t.name); }
+  function sideName(m, s) { return s === 1 ? team(m.t1).name : team(m.t2).name; }
 
-  // What is known at time `t`: maps started, the events so far, the map score.
+  // What is known at time t: maps started, finished maps won, the current map and its rounds so far.
   function state(m, t) {
-    var maps = m.m.filter(function (x) { return x.s <= t; }), s1 = 0, s2 = 0;
-    maps.forEach(function (x) { if (x.e <= t) { if (x.w === 1) s1++; else if (x.w === 2) s2++; } });
-    var cur = maps.length && maps[maps.length - 1].e > t ? maps[maps.length - 1] : null;
-    return { maps: maps, cur: cur, s1: s1, s2: s2, done: m.e <= t };
+    var w = [0, 0], cur = null;
+    m.m.forEach(function (x) {
+      if (x.e <= t) w[x.w - 1]++;
+      else if (x.s <= t) cur = x;
+    });
+    return { w: w, cur: cur, veto: t < m.vt, done: m.e <= t };
   }
+  function roundsSoFar(x, t) { return x.r.filter(function (r) { return r[0] <= t; }); }
+  function score(rs) { var s = [0, 0]; rs.forEach(function (r) { s[r[1] - 1]++; }); return s; }
 
-  function scoreboard(m, st) {
-    var a = teamOf(m.t1), b = teamOf(m.t2), live = !st.done;
+  function header(m, st) {
     var w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
-    // Team 1's logo sits on the score side of its name, mirroring Team 2 (commissioner 2026-12-13): "Name 🔵 1 – 1 🔴 Name".
-    var mk1 = B.mark(m.t1.id), n1 = B.colorblind() ? '<span class="abbr">' + esc(m.t1.id) + "</span> " : "";
-    return '<div class="sb"><div class="sbt' + (w1 ? " won" : "") + '"><span class="tn">' + n1 + esc(a.name) + (mk1 ? " " + mk1 : "") + "</span></div>" +
-      '<div class="sbs" aria-label="Maps ' + st.s1 + " to " + st.s2 + '"><span>' + st.s1 + '</span><span class="dash">–</span><span>' + st.s2 + "</span></div>" +
-      '<div class="sbt r' + (w2 ? " won" : "") + '"><span class="tn">' + tname(m.t2) + "</span></div></div>" +
-      '<p class="sbmeta">' + (live ? '<span class="tag-live">Live</span> · ' : '<span class="final">Final</span> · ') + esc(m.label ? m.label + " · " : "") + "First to 3 maps · started " + esc(clock(m.s)) + simDay(m.s) + "</p>";
+    var meta = [m.label || m.comp, m.stage].filter(Boolean).map(esc).join(" · ");
+    return '<div class="sb"><div class="sbt' + (w1 ? " won" : "") + '">' + tl(m.t1) + "</div>" +
+      '<div class="sbs" aria-label="Maps ' + st.w[0] + " to " + st.w[1] + '"><span>' + st.w[0] + '</span><span class="dash">–</span><span>' + st.w[1] + "</span></div>" +
+      '<div class="sbt r' + (w2 ? " won" : "") + '">' + tl(m.t2) + "</div></div>" +
+      '<p class="sbmeta">' + (st.done ? '<span class="final">Final</span>' : '<span class="tag-live">Live</span>') + (meta ? " · " + meta : "") +
+      " · Best of " + m.bo + " · started " + esc(C.clock(m.s)) + "</p>";
   }
-  function mapStrip(m, st, t) {
-    var MODES = ["Control", "Assault", "Hybrid", "Escort", "Control"];
-    var shown = st.maps.length, n = Math.max(shown, st.done ? shown : 5);
-    var h = '<ol class="maps">';
-    for (var i = 0; i < n; i++) {
-      var x = m.m[i] && m.m[i].s <= t ? m.m[i] : null;
-      if (!x) { h += '<li class="mp next"><span class="mn">Map ' + (i + 1) + '</span><span class="mm">' + esc(MODES[i] || "Control") + "</span></li>"; continue; }
-      var sc = "";
-      if (x.sc) { var hi = x.w === 2 ? 1 : 0; sc = '<span class="msc"><span class="' + (x.w ? "b" : "") + '">' + x.sc[hi] + "</span>–<span>" + x.sc[1 - hi] + "</span></span>"; }
-      var res = x.e > t ? '<span class="mw live">Now</span>' : '<span class="mw">' + (x.w ? esc((x.w === 1 ? m.t1 : m.t2).id) + " wins " : "Draw ") + sc + (x.w && x.sc && x.sc[0] === x.sc[1] ? ' <span class="onp">' + (x.by === "t" ? "on time bank" : "on progress") + "</span>" : "") + "</span>";
-      // Who cleared the map and with how much time left (commissioner 2026-12-13; an overtime clear shows 0:00).
-      var clr = x.e > t || !x.cl ? "" : [1, 2].filter(function (s) { return x.cl[s - 1] !== null && x.cl[s - 1] !== undefined; }).map(function (s) { return esc((s === 1 ? m.t1 : m.t2).id) + " cleared, " + mmss(x.cl[s - 1]) + " left"; }).join(" · ");
-      h += '<li class="mp' + (x.e > t ? " now" : "") + '"><span class="mn">Map ' + x.n + (x.tb ? " · Tiebreak" : "") + '</span><span class="mm">' + esc(x.mode) + " · " + esc(x.map) + "</span>" + res + (clr ? '<span class="mcl">' + clr + "</span>" : "") + "</li>";
-    }
+  function veto(m, open) {
+    var items = m.veto.map(function (v) {
+      var who = v[0] ? esc(team(v[0] === 1 ? m.t1 : m.t2).id) + " " + v[1] : "Decider";
+      return '<li class="v-' + v[1] + '"><span>' + who + "</span> <b>" + esc(v[2]) + "</b></li>";
+    }).join("");
+    return '<details class="veto"' + (open ? " open" : "") + "><summary>Map veto</summary><ol>" + items + "</ol></details>";
+  }
+  function strip(m, st, t) {
+    var need = Math.floor(m.bo / 2) + 1, order = m.veto.filter(function (v) { return v[1] !== "ban"; }), h = '<ol class="maps">';
+    order.forEach(function (v, i) {
+      var x = m.m[i], who = v[0] ? "Pick: " + esc(team(v[0] === 1 ? m.t1 : m.t2).id) : "Decider", res = "";
+      if (x && x.e <= t) res = '<span class="mw">' + esc(team(x.w === 1 ? m.t1 : m.t2).id) + " " + Math.max(x.sc[0], x.sc[1]) + "–" + Math.min(x.sc[0], x.sc[1]) + "</span>";
+      else if (x && x.s <= t) res = '<span class="mw live">Now</span>';
+      else if (st.done || st.w[0] >= need || st.w[1] >= need) res = '<span class="mw muted">Not needed</span>';
+      h += '<li class="mp' + (x && x.s <= t && x.e > t ? " now" : "") + '"><span class="mn">Map ' + (i + 1) + '</span><span class="mm">' + esc(v[2]) + '</span><span class="mk">' + who + "</span>" + res + "</li>";
+    });
     return h + "</ol>";
   }
-  // The map's state at time t: the last event's state, moved smoothly toward the next event's state (so bars fill as it happens).
-  function lerp(a, b, f) { return a + (b - a) * f; }
-  function stateAt(x, t) {
-    var prev = null, next = null;
-    for (var i = 0; i < x.ev.length; i++) { if (x.ev[i].t <= t) prev = x.ev[i]; else { next = x.ev[i]; break; } }
-    var st = prev ? JSON.parse(JSON.stringify(prev.st)) : {};
-    if (!prev || !next) return st;
-    var f = Math.max(0, Math.min(1, (t - prev.t) / (next.t - prev.t))), a = prev.st, b = next.st;
-    if (b.cp && a.cp) st.cp = [lerp(a.cp[0], b.cp[0], f), lerp(a.cp[1], b.cp[1], f)];
-    if (a.q && b.q && a.q[0] === b.q[0]) st.q = [a.q[0], lerp(a.q[1], b.q[1], f)];
-    else if (a.q && b.o === a.q[0]) st.q = [a.q[0], lerp(a.q[1], 100, f)];
-    if (b.p && a.p && a.a === b.a) st.p = [lerp(a.p[0], b.p[0], f), lerp(a.p[1], b.p[1], f)];
-    if (b.g && a.a === b.a) {
-      var from = a.g && a.g.n === b.g.n ? a.g.got : 0;
-      st.g = { n: b.g.n, full: b.g.full, got: lerp(from, b.g.got, f) };
-    }
-    return st;
+  function current(m, x, t) {
+    var rs = roundsSoFar(x, t), sc = score(rs), n = rs.length + 1;
+    var last = x.r[rs.length] || x.r[x.r.length - 1], atk = last ? last[2] : 1;
+    var col = [m.t1, m.t2].map(function (s, i) { var b = B.byId(s.id), c = b && /^#[0-9a-f]{6}$/i.test(b.primary || "") ? b.primary : ""; return c && !B.colorblind() ? ' style="background:' + c + '"' : ""; });
+    var dots = rs.map(function (r, i) { return '<span class="dot s' + r[1] + (i === 11 ? " half" : "") + '"' + col[r[1] - 1] + ' title="Round ' + (i + 1) + ": " + esc(sideName(m, r[1])) + '">' + (B.colorblind() ? (r[1] === 1 ? "1" : "2") : "") + "</span>"; }).join("");
+    var lines = [x.l1, x.l2].map(function (l, s) {
+      var side = s === 0 ? m.t1 : m.t2, comp = s === 0 ? x.c1 : x.c2;
+      return '<div class="line"><h4>' + tl(side) + ' <span class="muted">· ' + esc(comp) + (atk === s + 1 ? " · ⚔️ Attack" : " · 🛡️ Defence") + "</span></h4><ul>" +
+        l.map(function (p) { return "<li><span class=\"ag\">" + esc(p[1]) + "</span> " + esc(p[0]) + "</li>"; }).join("") + "</ul></div>";
+    }).join("");
+    return '<div class="cur"><p class="curmap">Map ' + x.n + ": <b>" + esc(x.map) + "</b>" + (rs.length < x.r.length ? " · Round " + n + (n > 24 ? " (overtime)" : "") : "") + "</p>" +
+      '<div class="rs"><span class="s1">' + sc[0] + '</span><span class="dash">–</span><span class="s2">' + sc[1] + "</span></div>" +
+      '<div class="dots" aria-label="Rounds so far">' + dots + "</div><div class=\"lines\">" + lines + "</div></div>";
   }
-  // The in-map tracker, drawn like Overwatch's objective HUD (our own shapes): Control has a capture ring between the two
-  // teams' percentages; Assault has rings for points A and B, split in thirds; Escort has a track with checkpoint markers
-  // and the payload; Hybrid has the point ring, then the track. The home team (Team 1) shows in its own colour, the away
-  // team in its away scheme (white, edged in its colour). While Team 2 attacks, a flag marks how far Team 1 got.
-  function hx(c) { return /^#[0-9a-f]{6}$/i.test(c || "") ? c : ""; }
-  function sideCol(m, s) {
-    var t = B.byId(s === 1 ? m.t1.id : m.t2.id), pr = t && hx(t.primary) && t.primary.toUpperCase() !== "#5F6368" ? t.primary : "";
-    return s === 1 ? { fill: pr || "var(--accent)", edge: pr || "var(--accent)", ink: pr ? B.textOn(pr) : "var(--accent-ink)" }
-      : { fill: "#ffffff", edge: pr || "#8a8f98", ink: "#111111" };
-  }
-  function mmss(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2); }
-  function ring(pct, col, label, size, opts) {
-    opts = opts || {};
-    var r = size / 2 - 5, c = 2 * Math.PI * r, done = pct >= 99.5, f = Math.max(0, Math.min(100, pct)) / 100;
-    var h = '<svg class="ring" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + " " + size + '" aria-hidden="true">' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" class="rbg"' + (done ? ' style="fill:' + col.fill + '"' : "") /* a full point keeps the grey track ring for both teams */ + "/>";
-    // The arc is drawn twice: a wider edge-coloured stroke under the fill, so a white (away) arc still shows on a light page.
-    if (!done && f > 0) [[col.edge, 9], [col.fill, 5]].forEach(function (k) { h += '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + k[0] + '" stroke-width="' + k[1] + '" stroke-dasharray="' + (f * c).toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + " " + size / 2 + ')" class="rarc"/>'; });
-    if (opts.thirds) [0, 1, 2].forEach(function (k) { var ang = (k / 3) * 2 * Math.PI - Math.PI / 2, x1 = size / 2 + Math.cos(ang) * (r - 6), y1 = size / 2 + Math.sin(ang) * (r - 6), x2 = size / 2 + Math.cos(ang) * (r + 5), y2 = size / 2 + Math.sin(ang) * (r + 5); h += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" class="tick"/>'; });
-    if (opts.beat !== undefined && opts.beat > 0 && opts.beat < 100) { var bg = (opts.beat / 100) * 2 * Math.PI - Math.PI / 2; h += '<circle cx="' + (size / 2 + Math.cos(bg) * r).toFixed(1) + '" cy="' + (size / 2 + Math.sin(bg) * r).toFixed(1) + '" r="5" class="beat" style="fill:' + opts.beatCol.fill + ";stroke:" + opts.beatCol.edge + '"/>'; }
-    h += '<text x="50%" y="50%" class="rl" dominant-baseline="central" text-anchor="middle"' + (done ? ' style="fill:' + col.ink + '"' : "") + ">" + esc(label) + "</text></svg>";
-    return h;
-  }
-  // Where a team got to: which phase (point or leg) and how far into it (0-1).
-  function phaseOfName(mode, n) {
-    if (n === "Point A" || n === "The point") return 0;
-    if (n === "Point B") return 1;
-    var k = +(/(\d+)/.exec(n) || [0, 1])[1];
-    return mode === "Hybrid" ? k : k - 1;
-  }
-  function reach(x, side, t) {
-    var best = null;
-    x.ev.forEach(function (e) { if (e.t <= t && e.st.a === side && e.st.g) best = e.st; });
-    if (!best) return null;
-    var g = best.g, ph = phaseOfName(x.mode, g.n);
-    return { ph: ph, f: g.full ? g.got / g.full : g.got / 100 };
-  }
-  // A position along the payload route (0-1) from a phase and how far into it.
-  function routePos(x, r) {
-    var d = x.d || [], tot = d.reduce(function (a, b) { return a + b; }, 0) || 1, legIdx = x.mode === "Hybrid" ? r.ph - 1 : r.ph;
-    if (legIdx < 0) return 0;
-    var before = 0; for (var i = 0; i < legIdx; i++) before += d[i] || 0;
-    return (before + r.f * (d[legIdx] || 0)) / tot;
-  }
-  function track(x, pos, col, beat, beatCol, bub) {
-    var d = x.d || [], tot = d.reduce(function (a, b) { return a + b; }, 0) || 1, run = 0, pc = function (v) { return (Math.max(0, Math.min(1, v)) * 100).toFixed(2) + "%"; };
-    var h = '<div class="trk" aria-hidden="true"><span class="tbg"></span><span class="tfill" style="width:' + pc(pos) + ";background:" + col.fill + ";border-color:" + col.edge + '"></span>';
-    d.forEach(function (len) { run += len; var at = run / tot, hit = pos >= at - 0.001; h += '<span class="cpm' + (hit ? " hit" : "") + '" style="left:' + pc(at) + (hit ? ";background:" + col.fill + ";border-color:" + col.edge : "") + '"></span>'; });
-    if (beat !== null && beat > 0) h += '<span class="bflag" style="left:' + pc(beat) + ";--bf:" + beatCol.fill + ";--be:" + beatCol.edge + '"></span>';
-    // The payload: 🚚, flipped to face the way it is pushed (left to right), on a disc in the attackers' colour.
-    return h + '<span class="cart" style="left:' + pc(pos) + ";background:" + col.fill + ";border-color:" + col.edge + '"><span class="truck">🚚</span>' + (bub || "") + "</span></div>";
-  }
-  // What each team is doing right now, as two pills (Team 1 left, Team 2 right). The icon and word carry the meaning; the
-  // pill's colour only repeats it.
-  var ACTS = { P: ["▶️", "Pushing", "push"], K: ["▶️", "Capturing", "push"], H: ["▶️", "Holding", "push"], F: ["💥", "Fighting", "fight"], C: ["✋", "Contesting", "cont"], R: ["🔄", "Regrouping", "regr"] };
-  function actsRow(m, st, c1, c2) {
-    if (!st.w) return "";
-    var one = function (s) {
-      var a = ACTS[st.w[s - 1]], col = s === 1 ? c1 : c2, side = s === 1 ? m.t1 : m.t2;
-      // Attack modes: ⚔️ on the attacking team, 🛡️ on the defending team.
-      var role = st.a ? (st.a === s ? '<span class="atkdef" title="Attacking">⚔️</span> ' : '<span class="atkdef" title="Defending">🛡️</span> ') : "";
-      return '<span class="act s' + s + (a ? " " + a[2] : " none") + '"><span class="chip" style="background:' + col.fill + ";border-color:" + col.edge + '"></span>' +
-        role + esc(side.id) + " " + (a ? '<span aria-hidden="true">' + a[0] + "</span> <b>" + a[1] + "</b>" : '<span class="muted">–</span>') + "</span>";
-    };
-    return '<div class="acts">' + one(1) + one(2) + "</div>";
-  }
-  // How many of each team's players are on the objective: from the deaths in the live data, a player is off it from the
-  // moment they die until they respawn and walk back (WALK, as in the engine), and a regrouping team has nobody on it. Shown
-  // as two bubbles, Team 1 top left and Team 2 top right of the point or the payload; hidden until both teams are in play.
-  var WALK = 8;
-  function bubbles(x, st, t, c1, c2) {
-    if (!st.w || !st.w[0] || !st.w[1]) return "";
-    var one = function (s) {
-      var n = 0, col = s === 1 ? c1 : c2;
-      if (st.w[s - 1] !== "R") {
-        var down = {};
-        (x.k || []).forEach(function (d) { if (d[0] === s && t >= x.s + d[2] * 1000 && t < x.s + (d[3] + WALK) * 1000) down[d[1]] = 1; });
-        n = 6 - Object.keys(down).length;
-      }
-      var lu = B.logoUrl ? B.logoUrl(bubIds[s - 1]) : "";
-      return '<span class="bub b' + s + (n ? "" : " zero") + (lu ? " lg" : "") + '" title="' + n + ' on the objective"' + (n ? ' style="background:' + col.fill + ";border-color:" + col.edge + ";color:" + col.ink + ";--halo:" + col.fill + '"' : "") + ">" +
-        (lu ? '<img class="bublogo" src="' + esc(lu) + '" alt="" aria-hidden="true">' : "") + '<span class="bn">' + n + "</span></span>";
-    };
-    return one(1) + one(2);
-  }
-  // Fight progress: during a fight, a tug-of-war bar from who is alive on each side, with the kills so far; between fights,
-  // one line on how the last fight went. Only what viewers can already see (deaths, the feed): no odds, since every fight on
-  // a map has the same odds and a percentage would give the hidden ratings away (commissioner, 2026-12-10).
-  // Always shown (commissioner, 2026-12-10): faded between fights with who is up right now, full during a fight.
-  function fightBar(m, x, t, c1, c2) {
-    var cur = (x.f || []).filter(function (f) { return t >= x.s + f[0] * 1000 && t < x.s + f[1] * 1000; })[0];
-    var a = cur ? x.s + cur[0] * 1000 : 0, alive = [6, 6], kills = [0, 0];
-    (x.k || []).forEach(function (d) {
-      var died = x.s + d[2] * 1000, back = x.s + d[3] * 1000;
-      if (t >= died && t < back) alive[d[0] - 1]--;
-      if (cur && died >= a && died <= t) kills[2 - d[0]]++;
-    });
-    var last = null;
-    if (!cur) x.ev.forEach(function (e) { if (e.t <= t && / win the fight \(/.test(e.x || "")) last = e; });
-    var tot = alive[0] + alive[1], w1 = tot ? (alive[0] / tot) * 100 : 50;
-    var label = cur ? "💥 Fight · " + alive[0] + " v " + alive[1] : "No fight · " + alive[0] + " v " + alive[1];
-    var foot = cur ? '<span>' + kills[0] + " kill" + (kills[0] === 1 ? "" : "s") + "</span><span>" + kills[1] + " kill" + (kills[1] === 1 ? "" : "s") + "</span>"
-      : "<span>" + (last ? "Last fight: " + esc(last.x.replace(/\.$/, "")) : "No fights yet") + "</span>";
-    return '<div class="fbar' + (cur ? " on" : " idle") + '" role="img" aria-label="' + esc(label) + '">' +
-      '<div class="fbl"><b>' + esc(m.t1.id) + " " + alive[0] + '</b><span class="fbt">' + label + '</span><b>' + alive[1] + " " + esc(m.t2.id) + "</b></div>" +
-      '<div class="fbtrack"><span style="width:' + w1.toFixed(1) + "%;background:" + c1.fill + ";border-color:" + c1.edge + '"></span><span style="width:' + (100 - w1).toFixed(1) + "%;background:" + c2.fill + ";border-color:" + c2.edge + '"></span></div>' +
-      '<div class="fbl small">' + foot + "</div></div>" + killFeed(m, x, t, c1, c2);
-  }
-  // Kill feed: the last few eliminations on this map (newest first, from the deaths in the live data), each with the
-  // player's team and their respawn countdown, so nobody has to scroll the scoreboard to see who is down.
-  var FEED_N = 5, FEED_MS = 30000;
-  function killFeed(m, x, t, c1, c2) {
-    var ds = (x.k || []).filter(function (d) { var died = x.s + d[2] * 1000; return died <= t && t - died < FEED_MS; })
-      .sort(function (a, b) { return b[2] - a[2]; }).slice(0, FEED_N);
-    var h = '<ol class="kfeed" aria-label="Kill feed">';
-    if (!ds.length) return h + '<li class="kempty muted">No eliminations in the last 30 s</li></ol>';
-    // Overwatch style: killer (with "+N" assists) ⚔ victim. Older data without a killer shows only who died.
-    function who(sd, i) {
-      var col = sd === 1 ? c1 : c2, side = sd === 1 ? m.t1 : m.t2, name = ((sd === 1 ? x.l1 : x.l2) || [])[i] || "?";
-      return '<span class="kp"><span class="chip" style="background:' + col.fill + ";border-color:" + col.edge + '"></span><b>' + esc(side.id) + "</b> " + esc(name) + "</span>";
-    }
-    return h + ds.map(function (d) {
-      var ks = 3 - d[0];
-      if (d.length < 6) return '<li><span class="kx" aria-hidden="true">💀</span>' + who(d[0], d[1]) + "</li>";
-      return '<li>' + who(ks, d[4]) + (d[5] > 0 ? ' <span class="kas muted" aria-label="plus ' + d[5] + " assist" + (d[5] === 1 ? "" : "s") + '">+' + d[5] + "</span>" : "") +
-        ' <span class="kx" role="img" aria-label="eliminated">⚔</span> ' + who(d[0], d[1]) + "</li>";
-    }).join("") + "</ol>";
-  }
-  // The teams whose logos sit faintly behind the player-count bubbles (commissioner 2026-12-13), set for each progress panel.
-  var bubIds = ["", ""];
-  function progress(m, x, t) {
-    var st = stateAt(x, t), c1 = sideCol(m, 1), c2 = sideCol(m, 2);
-    bubIds = [m.t1.id, m.t2.id];
-    var h = '<div class="cur hud"><h3>Map ' + x.n + ": " + esc(x.mode) + " · " + esc(x.map) + "</h3>" + actsRow(m, st, c1, c2) + fightBar(m, x, t, c1, c2);
-    if (x.mode === "Control") {
-      var r = st.r || [0, 0], cp = st.cp || [0, 0], own = st.o || 0, busy = /Contested|Overtime|capturing/.test(st.c || "");
-      var pips = function (s) { return '<span class="pips" aria-label="' + r[s - 1] + ' rounds won">' + [0, 1].map(function (k) { return '<span class="pip' + (k < r[s - 1] ? " on" : "") + '" style="' + (k < r[s - 1] ? "background:" + (s === 1 ? c1 : c2).fill + ";border-color:" + (s === 1 ? c1 : c2).edge : "") + '"></span>'; }).join("") + "</span>"; };
-      var sideBox = function (s) { var col = s === 1 ? c1 : c2, side = s === 1 ? m.t1 : m.t2, pct = Math.floor(cp[s - 1]); return '<div class="cside s' + s + '"><span class="chip" style="background:' + col.fill + ";border-color:" + col.edge + '"></span><span class="cid">' + esc(side.id) + "</span>" + pips(s) + '<span class="big">' + pct + "%</span></div>"; };
-      // The point: in the holder's colour (empty while nobody holds it); crossed swords while it is fought over.
-      var lc = own === 2 ? c2 : c1, mark = st.ot ? "OT" : busy ? "⚔" : "◆";
-      h += '<div class="ctl-hud" role="img" aria-label="' + esc(m.t1.id) + " " + Math.floor(cp[0]) + "%, " + esc(m.t2.id) + " " + Math.floor(cp[1]) + '%">' + sideBox(1) +
-        '<div class="cring' + (st.ot ? " ot" : "") + '">' + (st.q ? ring(Math.min(99, st.q[1]), st.q[0] === 2 ? c2 : c1, Math.floor(Math.min(99, st.q[1])) + "%", 92) : ring(own ? 100 : 0, lc, mark, 92)) + bubbles(x, st, t, c1, c2) + "</div>" + sideBox(2) + "</div>" +
-        (st.c ? '<p class="seg"><b>' + esc(st.c) + "</b></p>" : "");
-    } else {
-      var att = st.a || 1, col = att === 1 ? c1 : c2, side = att === 1 ? m.t1 : m.t2;
-      var ck = st.ck, left = ck ? (ck.e !== undefined ? (ck.e - t) / 1000 : ck.l) : null;
-      var mine = st.g ? { ph: phaseOfName(x.mode, st.g.n), f: st.g.full ? st.g.got / st.g.full : st.g.got / 100 } : reach(x, att, t) || { ph: 0, f: 0 }, other = att === 2 ? reach(x, 1, x.e) : null;
-      h += '<div class="atk-top"><span class="who"><span class="chip" style="background:' + col.fill + ";border-color:" + col.edge + '"></span>' + esc(side.id) + ' <span class="atk">attacking</span></span>' +
-        (st.hu && st.hu > t ? '<span class="clock paused" role="timer" aria-label="Payload paused, moves in ' + mmss((st.hu - t) / 1000) + '">⏸️ ' + mmss((st.hu - t) / 1000) + "</span>" : st.ot ? '<span class="clock ot">OVERTIME</span>' : left !== null && left !== undefined ? '<span class="clock" aria-label="Time left ' + mmss(left) + '">⏱ ' + mmss(left) + "</span>" : '<span class="clock muted">–:––</span>') +
-        (other ? '<span class="tobeat"><span class="flag" style="background:' + c1.fill + ";border-color:" + c1.edge + '"></span>' + esc(m.t1.id) + " to beat" + (x.cl && x.cl[0] !== null && x.cl[0] !== undefined ? ' <span class="tbt">(cleared, ' + mmss(x.cl[0]) + " left)</span>" : "") + "</span>" : "<span></span>") + "</div>";
-      if (x.mode === "Assault") {
-        h += '<div class="pts">' + [0, 1].map(function (k) {
-          var pct = mine.ph > k ? 100 : mine.ph === k ? mine.f * 100 : 0;
-          var bt = other ? (other.ph > k ? 100 : other.ph === k ? other.f * 100 : 0) : undefined;
-          return '<div class="pt">' + '<span class="rw">' + ring(pct, col, k ? "B" : "A", 84, { thirds: true, beat: bt, beatCol: c1 }) + (mine.ph === k ? bubbles(x, st, t, c1, c2) : "") + "</span>" + '<span class="ptl">' + Math.floor(pct) + "%" + (bt !== undefined ? ' <span class="muted">(' + esc(m.t1.id) + " " + Math.floor(bt) + "%)</span>" : "") + "</span></div>";
-        }).join('<span class="link"></span>') + "</div>";
-      } else {
-        var lead0 = "";
-        if (x.mode === "Hybrid") {
-          var pp = mine.ph > 0 ? 100 : mine.f * 100, bp = other ? (other.ph > 0 ? 100 : other.f * 100) : undefined;
-          lead0 = '<div class="pt">' + '<span class="rw">' + ring(pp, col, "A", 72, { thirds: true, beat: bp, beatCol: c1 }) + (mine.ph === 0 ? bubbles(x, st, t, c1, c2) : "") + "</span>" + "</div>";
-        }
-        var pos = x.mode === "Hybrid" && mine.ph === 0 ? 0 : routePos(x, mine), bpos = other ? routePos(x, other) : null;
-        h += '<div class="route">' + lead0 + '<div class="trkwrap">' + track(x, pos, col, bpos, c1, x.mode === "Hybrid" && mine.ph === 0 ? "" : bubbles(x, st, t, c1, c2)) + "</div></div>";
-      }
-      if (st.g) {
-        var g = st.g, txt = g.full ? g.n + ": " + g.got.toFixed(1) + " m of " + g.full.toFixed(1) + " m" : g.n + ": " + Math.floor(g.got) + "% captured";
-        h += '<p class="seg"><b>' + esc(txt) + "</b>" + (st.c ? " · " + esc(st.c) : "") + "</p>";
-      } else if (st.c) h += '<p class="muted small">' + esc(st.c) + "</p>";
-    }
-    return h + "</div>";
-  }
-  // The scoreboard (Overwatch style): each player's rolled match stats, added up fight by fight as the fights happen. Elims,
-  // assists and deaths come in during a fight; damage, healing and mitigation build up from one fight to the next. A player
-  // who is dead has a skull, their name struck through and their respawn countdown. Buttons switch between the maps
-  // played so far and the whole match. Only rolled numbers are here, never the Command Center's lines.
-  var COLS = [["E", "Eliminations"], ["A", "Assists"], ["D", "Deaths"], ["DMG", "Damage"], ["H", "Healing"], ["MIT", "Mitigated"]];
-  var sbMode = {};
-  // A player's numbers only grow while they are alive: within each fight's window, their share comes in over the time they
-  // were up (their respawn waits are skipped), and a death counts the moment it happens.
-  function mapStats(x, t) {
-    var out = [[], []], prev = x.s, dead = [[], []];
-    for (var s = 0; s < 2; s++) for (var i = 0; i < 6; i++) { out[s].push([0, 0, 0, 0, 0, 0]); dead[s].push([]); }
-    (x.k || []).forEach(function (d) { dead[d[0] - 1][d[1]].push([x.s + d[2] * 1000, x.s + d[3] * 1000]); });
-    function up(s, i, from, to) { // time alive between from and to
-      var u = Math.max(0, to - from);
-      dead[s][i].forEach(function (w) { u -= Math.max(0, Math.min(to, w[1]) - Math.max(from, w[0])); });
-      return Math.max(0, u);
-    }
-    function share(s, i, from, to) { // how much of this window's numbers have come in by t
-      if (t >= to) return 1; if (t <= from) return 0;
-      var all = up(s, i, from, to);
-      return all > 0 ? up(s, i, from, t) / all : 0;
-    }
-    // Irregular growth (commissioner, 2026-12-10): numbers come in uneven steps, not a steady climb, so the rate gives
-    // nothing away. Damage, healing and mitigation trickle in (POKE of them) between fights and land in a burst during
-    // the fight; each player's steps are their own, fixed per fight so every viewer sees the same.
-    var POKE = 0.25, STEPS = 7;
-    function rnd(seed) { seed = (seed ^ 0x9e3779b9) >>> 0; return function () { seed = (seed + 0x6d2b79f5) >>> 0; var z = seed; z = Math.imul(z ^ (z >>> 15), z | 1); z ^= z + Math.imul(z ^ (z >>> 7), z | 61); return ((z ^ (z >>> 14)) >>> 0) / 4294967296; }; }
-    function steps(seed, n, zero, pw) { // a jagged curve from 0 to 1 in n steps: some big, some nothing
-      n = n || STEPS; zero = zero === undefined ? 0.3 : zero; pw = pw || 2.2;
-      var r = rnd(seed), w = [], tot = 0, c = [0];
-      for (var j = 0; j < n; j++) { var v = r() < zero ? 0 : Math.pow(r(), pw); w.push(v); tot += v; }
-      if (tot <= 0) { w[n - 1] = 1; tot = 1; }
-      w.forEach(function (v) { c.push(c[c.length - 1] + v / tot); });
-      return function (u) { return u >= 1 ? 1 : c[Math.floor(u * n)]; };
-    }
-    (x.f || []).forEach(function (f, fi) {
-      var a = x.s + f[0] * 1000, b = x.s + f[1] * 1000;
-      if (t > prev) for (var p = 0; p < 12; p++) {
-        var s = p < 6 ? 0 : 1, i = p % 6, seed = (x.s / 1000 | 0) * 131 + fi * 977 + p * 7919;
-        // In a fight (status Contested) the numbers move about every second the player is alive, still unevenly.
-        var n = Math.max(3, Math.round(up(s, i, a, b) / 1000)), fe = steps(seed, n, 0.4, 1.6)(share(s, i, a, b)),
-          fp = steps(seed + 1)(share(s, i, prev, a)), fb = steps(seed + 2, n, 0.1, 1.6)(share(s, i, a, b));
-        var fl = t >= b ? 1 : POKE * fp + (1 - POKE) * fb;
-        for (var k = 0; k < 6; k++) {
-          var v = f[2 + p * 6 + k];
-          if (k === 2) { // deaths: counted when they happen
-            if (t >= b) out[s][i][2] += v;
-            else out[s][i][2] += dead[s][i].filter(function (w) { return w[0] >= a && w[0] <= t; }).length > 0 ? v : 0;
-          } else out[s][i][k] += v * (k < 2 ? fe : fl);
-        }
-      }
-      prev = b;
-    });
-    return out;
-  }
-  function sbView(m, x, t, key, done) {
-    var played = m.m.filter(function (y) { return y.s <= t; });
-    var mode = sbMode[key] !== undefined ? sbMode[key] : done ? "match" : "map";
-    if (mode !== "match" && mode !== "map" && !played.some(function (y) { return "m" + y.n === mode; })) mode = "map";
-    var shownMap = mode === "map" ? x : mode === "match" ? null : played.filter(function (y) { return "m" + y.n === mode; })[0];
-    var rows = [[], []];
-    function addRows(y, st) {
-      [y.l1, y.l2].forEach(function (names, s) {
-        names.forEach(function (n, i) {
-          var r = rows[s].filter(function (q) { return q.n === n; })[0];
-          if (!r) { r = { n: n, role: ROLES[i], v: [0, 0, 0, 0, 0, 0], dead: null }; rows[s].push(r); }
-          for (var k = 0; k < 6; k++) r.v[k] += st[s][i][k];
-        });
+  function feed(m, t) {
+    var ev = [];
+    if (m.s <= t) ev.push([m.s, "Map veto: " + m.veto.map(function (v) { return v[0] ? team(v[0] === 1 ? m.t1 : m.t2).id + " " + v[1] + " " + v[2] : v[2] + " is the decider"; }).join(", ") + "."]);
+    var w = [0, 0];
+    m.m.forEach(function (x) {
+      if (x.s > t) return;
+      ev.push([x.s, "Map " + x.n + ": " + x.map + ". " + team(x.r[0][2] === 1 ? m.t1 : m.t2).name + " start on attack."]);
+      var s = [0, 0];
+      x.r.forEach(function (r, i) {
+        if (r[0] > t) return;
+        s[r[1] - 1]++;
+        var txt = "Round " + (i + 1) + ": " + sideName(m, r[1]) + " win" + (r[2] === r[1] ? " on attack" : " on defence") + ". " + s[0] + "–" + s[1] + ".";
+        if (i === 11) txt += " Halftime: sides swap.";
+        if (i === 23 && s[0] === 12 && s[1] === 12) txt = "Round 24: " + sideName(m, r[1]) + " win. 12–12: overtime!";
+        ev.push([r[0], txt]);
       });
-    }
-    (shownMap ? [shownMap] : played).forEach(function (y) { addRows(y, mapStats(y, t)); });
-    if (shownMap && shownMap.e > t) (shownMap.k || []).forEach(function (d) {
-      var d2 = shownMap.s + d[2] * 1000, d3 = shownMap.s + d[3] * 1000; if (d2 <= t && t < d3) { var r = rows[d[0] - 1].filter(function (q) { return q.n === shownMap["l" + d[0]][d[1]]; })[0]; if (r) r.dead = Math.ceil((d3 - t) / 1000); }
+      if (x.e <= t) { w[x.w - 1]++; ev.push([x.e + 1, sideName(m, x.w) + " take " + x.map + " " + Math.max(x.sc[0], x.sc[1]) + "–" + Math.min(x.sc[0], x.sc[1]) + ". Maps: " + w[0] + "–" + w[1] + "."]); }
     });
-    var fmt = function (v, k) { v = Math.floor(v + 1e-6); return k < 3 ? String(v) : v.toLocaleString(); };
-    var btns = (done ? [] : [["map", "This map"]]).concat(played.length > 1 || done ? played.map(function (y) { return ["m" + y.n, "Map " + y.n]; }) : []).concat([["match", "Match"]]);
-    var h = '<div class="sbx"><div class="sbtabs" role="group" aria-label="Scoreboard">' + btns.map(function (b) {
-      return '<button type="button" data-sb="' + esc(key) + '" data-mode="' + b[0] + '" aria-pressed="' + String(mode === b[0]) + '">' + esc(b[1]) + "</button>";
-    }).join("") + "</div>";
-    [m.t1, m.t2].forEach(function (side, s) {
-      h += '<table class="sbtab"><caption>' + tname(side) + '</caption><colgroup><col class="c-pl"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-b"><col class="c-b"><col class="c-b"></colgroup><thead><tr><th scope="col" class="pl">Player</th>' +
-        COLS.map(function (c) { return '<th scope="col"><abbr title="' + c[1] + '">' + c[0] + "</abbr></th>"; }).join("") + "</tr></thead><tbody>" +
-        rows[s].map(function (r) {
-          return '<tr' + (r.dead !== null ? ' class="dead"' : "") + '><th scope="row" class="pl"><span class="role" title="' + r.role[1] + '" aria-hidden="true">' + r.role[0] + "</span> " +
-            (r.dead !== null ? '<span class="skull" role="img" aria-label="dead, back in ' + r.dead + ' seconds">💀</span> <s>' + esc(r.n) + '</s> <span class="rsp">' + r.dead + "</span>" : esc(r.n)) + "</th>" +
-            r.v.map(function (v, k) { return "<td>" + fmt(v, k) + "</td>"; }).join("") + "</tr>";
-        }).join("") + "</tbody></table>";
-    });
-    return h + "</div>";
+    if (m.e <= t) ev.push([m.e + 2, "🏆 " + sideName(m, m.w) + " win the match " + Math.max(m.wins[0], m.wins[1]) + "–" + Math.min(m.wins[0], m.wins[1]) + "."]);
+    ev.sort(function (a, b) { return b[0] - a[0]; });
+    return '<ol class="feed">' + ev.slice(0, 60).map(function (e) { return "<li><time>" + esc(C.clock(e[0])) + "</time> " + esc(e[1]) + "</li>"; }).join("") + "</ol>";
   }
-  // The card is tinted with the home team's colour (Team 1: the higher seed, listed first) for the whole match, and both
-  // teams' emoji sit faintly behind the panels in an askew grey checkerboard (the Blaseball site's pattern: a square lattice
-  // tilted about 18 degrees, steps (3,1) and (-1,3) x 25px, so it repeats seamlessly on a 250px tile).
-  var U = 25, P = 10 * U, CELLS = [], tileCache = {};
-  for (var ci = -4; ci <= 4; ci++) for (var cj = -4; cj <= 4; cj++) {
-    var px = ((3 * ci - cj) * U % P + P) % P, py = ((ci + 3 * cj) * U % P + P) % P;
-    if (!CELLS.some(function (c) { return c[0] === px && c[1] === py; })) CELLS.push([px, py, ((ci + cj) % 2 + 2) % 2]);
+  function card(m, t) {
+    var st = state(m, t), fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
+    return '<article class="match' + (f ? " followed-card" : "") + '">' + header(m, st) +
+      (st.veto ? veto(m, true) : strip(m, st, t)) + (st.cur ? current(m, st.cur, t) : "") +
+      (!st.veto ? veto(m, false) : "") + feed(m, t) + "</article>";
   }
-  function glyph(e, x, y, r, z) { return '<text x="' + x + '" y="' + y + '" font-size="' + z + '" transform="rotate(' + r + " " + x + " " + y + ')">' + e + "</text>"; }
-  // A team with a logo (commissioner 2026-12-13) draws its logo in the pattern instead of its emoji: defined once, then reused.
-  function logoMark(id, x, y, r) { return '<use href="#' + id + '" transform="rotate(' + r + " " + x + " " + y + ") translate(" + (x - 18) + " " + (y - 18) + ')"/>'; }
-  function tileOf(e1, e2, op, l1, l2) {
-    var body = "", defs = "";
-    if (l1) defs += '<image id="a" width="36" height="36" href="' + l1 + '"/>';
-    if (l2) defs += '<image id="b" width="36" height="36" href="' + l2 + '"/>';
-    CELLS.forEach(function (c) {
-      var one = c[2] ? (e1 || l1 ? 1 : 2) : (e2 || l2 ? 2 : 1), e = one === 1 ? e1 : e2, l = one === 1 ? l1 : l2;
-      for (var dx = -P; dx <= P; dx += P) for (var dy = -P; dy <= P; dy += P) {
-        var x = c[0] + dx + U / 2, y = c[1] + dy + U / 2, r = c[2] ? -18 : 14;
-        body += l ? logoMark(one === 1 ? "a" : "b", x, y, r) : e ? glyph(e, x, y, r, 44) : "";
-      }
-    });
-    return "url(&quot;data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + P + '" height="' + P + '"><defs>' + defs + '</defs><filter id="g"><feColorMatrix type="saturate" values="0"/></filter>' +
-      '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
+  function small(m, t) {
+    var done = m.e <= t, sc = done ? " <b>" + m.wins[0] + "–" + m.wins[1] + "</b> " : " vs ";
+    return '<li><span class="when">' + esc(C.clock(m.s)) + "</span> " + tl(m.t1) + sc + tl(m.t2) + (m.label ? ' <span class="muted">· ' + esc(m.label) + "</span>" : "") + "</li>";
   }
-  function tintStyle(m) {
-    var key = m.t1.id + "|" + m.t2.id;
-    if (tileCache[key] !== undefined) return tileCache[key];
-    var home = B.byId(m.t1.id), away = B.byId(m.t2.id), eh = home && home.emoji, ea = away && away.emoji, st = "";
-    if (home) {
-      // A team with no colour in the Command Center yet takes the page's accent colour.
-      st = "--tint:" + (home.primary ? esc(home.primary) : "var(--accent)");
-      var lh = B.logoData ? B.logoData(m.t1.id) : "", la = B.logoData ? B.logoData(m.t2.id) : "";
-      if (eh || ea || lh || la) st += ";--tile-l:" + tileOf(eh, ea, 0.2, lh, la) + ";--tile-d:" + tileOf(eh, ea, 0.08, lh, la);
+  function render() {
+    var t = C.now(), ms = data.matches || [];
+    var liveNow = ms.filter(function (m) { return m.s <= t && m.e > t; });
+    var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
+    var recent = ms.filter(function (m) { return m.e <= t; }).slice(-8).reverse();
+    var h = "<h2>Live now</h2>" + (liveNow.length ? liveNow.map(function (m) { return card(m, t); }).join("") : '<p class="muted">No match is being played right now.</p>');
+    h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return small(m, t); }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
+    h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) { return small(m, t); }).join("") + "</ul>" : '<p class="muted">None yet.</p>');
+    if (h !== lastHtml) {
+      var open = Array.prototype.map.call(view.querySelectorAll("details.veto"), function (d) { return d.open; });
+      view.innerHTML = h; lastHtml = h;
+      Array.prototype.forEach.call(view.querySelectorAll("details.veto"), function (d, i) { if (open[i] !== undefined) d.open = open[i]; });
     }
-    return (tileCache[key] = st);
   }
-
-  // Between maps: a 1-minute countdown to the next one.
-  function breakBox(m, t) {
-    var nx = m.m.filter(function (x) { return x.s > t; })[0];
-    if (!nx) {
-      // A finished match stays on the page until the next games start: show who won and when the next games begin.
-      var w = m.w === 1 ? m.t1 : m.t2, s1 = m.m.filter(function (y) { return y.w === 1; }).length, s2 = m.m.filter(function (y) { return y.w === 2; }).length;
-      var up = (data.matches || []).filter(function (y) { return y.s > t; }).sort(function (a, b) { return a.s - b.s; })[0];
-      return '<div class="cur brk"><p class="nm">Final: ' + esc(teamOf(w).name) + " win " + Math.max(s1, s2) + "–" + Math.min(s1, s2) + "</p>" +
-        (up ? '<p class="muted small">Next games start at ' + esc(clockZ(up.s)) + "</p>" : "") + "</div>";
-    }
-    return '<div class="cur brk"><p class="nm">Next: Map ' + nx.n + (nx.tb ? " (tiebreak)" : "") + " · " + esc(nx.mode) + " · " + esc(nx.map) + '</p><p class="cd" aria-label="Starts in ' + mmss((nx.s - t) / 1000) + '">' + mmss((nx.s - t) / 1000) + '</p><p class="muted small">Break between maps</p></div>';
-  }
-  function liveGame(m, t) {
-    var st = state(m, t), x = st.cur || st.maps[st.maps.length - 1];
-    var mine = B.isFollowed(m.t1.id) || B.isFollowed(m.t2.id), tint = tintStyle(m), k = m.s + "-" + m.t1.id + "-" + m.t2.id;
-    return '<section class="game' + (mine ? " followed-card" : "") + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + ' aria-label="' + esc(teamOf(m.t1).name + " vs " + teamOf(m.t2).name) + '">' +
-      '<button type="button" class="focusbtn" data-focus="' + esc(k) + '" aria-pressed="' + String(focusK === k) + '" title="' + (focusK === k ? "Show all matches" : "Show only this match") + '">' + (focusK === k ? "✕" : "⛶") + "</button>" +
-      // Score and map results span the card (commissioner 2026-12-10); the action and the player stats sit side by side below.
-      '<div class="board wide">' + scoreboard(m, st) + mapStrip(m, st, t) + '</div><div class="board">' +
-      (st.cur ? progress(m, st.cur, t) + h2h(m, st.cur, t) : breakBox(m, t)) +
-      // The match feed is gone (commissioner 2026-12-10: the card shows enough); the player scoreboard takes its column.
-      '</div>' + (x ? '<div class="plays">' + sbView(m, x, t, k, m.e <= t) + "</div>" : "") + "</section>";
-  }
-  var openRes = {};
-  function resultRow(m, t) {
-    var st = state(m, t), k = m.s + "-" + m.t1.id + "-" + m.t2.id, last = m.m[m.m.length - 1];
-    return '<li><details data-res="' + esc(k) + '"' + (openRes[k] ? " open" : "") + '><summary><span class="rtime">' + esc(clock(m.s)) + "</span> " + tname(m.t1) + ' <b class="rs">' + st.s1 + "–" + st.s2 + "</b> " + tname(m.t2) + ' <span class="muted small">Scoreboard</span></summary>' +
-      (openRes[k] ? sbView(m, last, t, k, true) : "") + "</details></li>";
-  }
-
-  function draw() {
-    if (!data) return;
-    var t = now(), ms = data.matches || [];
-    // Finished matches stay on the page until the next games start (commissioner 2026-12-10): a finished match is kept
-    // while no other match has started after it.
-    var lastStart = ms.reduce(function (a, m) { return m.s <= t && m.s > a ? m.s : a; }, -Infinity);
-    var live = ms.filter(function (m) { return m.s <= t && (m.e > t || m.s === lastStart); });
-    var next = ms.filter(function (m) { return m.s > t; }).sort(function (a, b) { return a.s - b.s; })[0];
-    var done = ms.filter(function (m) { return m.e <= t && live.indexOf(m) < 0; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 5);
-    function key(m) { return m.s + "-" + m.t1.id + "-" + m.t2.id; }
-    if (focusK !== null && !live.some(function (m) { return key(m) === focusK; })) focusK = null; // that match has left the page
-    view.classList.toggle("focusing", focusK !== null);
-    document.documentElement.classList.toggle("focusmode", focusK !== null);
-    var shown = focusK !== null ? live.filter(function (m) { return key(m) === focusK; }) : live;
-    var h = "<h2>Live now</h2>" + (shown.length ? shown.sort(function (a, b) { return a.s - b.s || (a.k < b.k ? -1 : 1); }) /* matches carried over from an earlier slot stay on top (commissioner 2026-12-10) */.map(function (m) { return liveGame(m, t); }).join("") : '<p class="muted">No match is being played right now.</p>');
-    if (next) h += '<h2>Up next</h2><p class="next">' + tname(next.t1) + " vs " + tname(next.t2) + " · " + esc(clockZ(next.s)) + "</p>";
-    if (done.length) h += '<h2>Recent results</h2><ul class="results">' + done.map(function (m) { return resultRow(m, t); }).join("") + "</ul>";
-    h += '<p class="note">Times are in your time zone. Map progress is how much of the map a team got through on attack. A match can run past the hour, so two may be live at once.</p>';
-    if (h !== lastHtml) { var sc = keepScroll(); view.innerHTML = h; lastHtml = h; sc(); }
-  }
-  // Redrawing replaces the cards, which would throw any scrolled box (the focus view, the event feed, a wide scoreboard)
-  // back to the top or left on every tick. Remember each scrolled box by its class and position among boxes of that
-  // class, and put it back after the redraw.
-  function keepScroll() {
-    var saved = [], all = view.querySelectorAll("*"), seen = {};
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i], k = el.tagName + "." + el.className;
-      seen[k] = (seen[k] || 0) + 1;
-      if (el.scrollTop || el.scrollLeft) saved.push([k, seen[k], el.scrollTop, el.scrollLeft]);
-    }
-    return function () {
-      if (!saved.length) return;
-      var now2 = view.querySelectorAll("*"), cnt = {}, map = {};
-      for (var j = 0; j < now2.length; j++) { var e2 = now2[j], k2 = e2.tagName + "." + e2.className; cnt[k2] = (cnt[k2] || 0) + 1; map[k2 + "#" + cnt[k2]] = e2; }
-      saved.forEach(function (s) { var el2 = map[s[0] + "#" + s[1]]; if (el2) { el2.scrollTop = s[2]; el2.scrollLeft = s[3]; } });
-    };
-  }
-
-  // Focus view: the ⛶ button blows one match up to fill the window; ✕, Esc or a click on the dimmed area goes back.
-  var focusK = null;
-  function setFocus(k) { focusK = k; lastHtml = ""; draw(); window.scrollTo(0, 0); var b = view.querySelector(".focusbtn"); if (b) b.focus(); }
-  view.addEventListener("click", function (e) {
-    if (focusK !== null && e.target === view) { setFocus(null); return; }
-    var sb = e.target.closest && e.target.closest("button[data-sb]");
-    if (sb) { sbMode[sb.getAttribute("data-sb")] = sb.getAttribute("data-mode"); lastHtml = ""; draw(); var nb = view.querySelector('button[data-sb="' + sb.getAttribute("data-sb") + '"][data-mode="' + sb.getAttribute("data-mode") + '"]'); if (nb) nb.focus(); return; }
-    var b = e.target.closest && e.target.closest(".focusbtn");
-    if (b) setFocus(focusK === b.getAttribute("data-focus") ? null : b.getAttribute("data-focus"));
-  });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && focusK !== null) setFocus(null); });
-  view.addEventListener("toggle", function (e) { var d = e.target; if (d.dataset && d.dataset.res) { var was = !!openRes[d.dataset.res]; openRes[d.dataset.res] = d.open; if (was !== d.open) { lastHtml = ""; draw(); } } }, true);
-  window.addEventListener("prefs", function () { lastHtml = ""; tileCache = {}; draw(); });
-  window.addEventListener("logos", function () { lastHtml = ""; tileCache = {}; draw(); });
-  Promise.all([load(), loadPast()]).then(function () { return B.ready; }).then(function () {
-    draw();
-    setInterval(function () { if (Date.now() - loadedAt > 10 * 60000) load().then(draw); else draw(); }, 1000);
+  function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
+  B.ready.then(load).then(function () {
+    render();
+    setInterval(function () { if (Date.now() - loadedAt > 5 * 60 * 1000) load().then(render); else render(); }, 1000);
+    window.addEventListener("prefs", function () { lastHtml = ""; render(); });
   });
 })();

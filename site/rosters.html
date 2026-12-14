@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team Rosters · Blalorant</title>
-<meta name="description" content="Every team's roster in Blalorant: Overwatch League, Contenders and Olympics.">
+<meta name="description" content="Blalorant: a simulated Valorant league.">
 <link rel="stylesheet" href="style.css?v=20261213b">
 <script src="theme.js"></script>
-<link rel="stylesheet" href="rosters.css">
+
+<link rel="stylesheet" href="rosters.css?v=1">
 </head>
 <body>
 <header class="top">
@@ -16,12 +17,12 @@
 </header>
 <main id="view" tabindex="-1">
   <h2>Team Rosters</h2>
-  <p class="muted">Roles: <span aria-hidden="true">🛡️</span> Tank, <span aria-hidden="true">⚔️</span> Damage, <span aria-hidden="true">💉</span> Support.</p>
-  <nav class="jump" aria-label="Competitions"><a href="#contenders">Contenders</a></nav>
+  <p class="muted">Each player's nationality, level and three best agents.</p>
   <div id="rosters"><p class="muted">Loading…</p></div>
   <noscript><p>The rosters need JavaScript.</p></noscript>
 </main>
-<script src="branding.js?v=20261213b" defer></script>
-<script src="rosters.js?v=20261213b" defer></script>
+<script src="common.js?v=1" defer></script>
+<script src="branding.js?v=1" defer></script>
+ <script src="rosters.js?v=1" defer></script>
 </body>
 </html>

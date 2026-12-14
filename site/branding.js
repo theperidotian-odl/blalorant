@@ -27,9 +27,7 @@
     var top = document.querySelector("header.top");
     if (!top || !window.Prefs || document.getElementById("prefs")) return;
     // One row per team: byId also holds each renamed team's old codes, which point at the same team.
-    // The Overwatch League teams are left out of the menu for now (commissioner 2026-12-12: still placeholders), and so are
-    // the Olympics teams (commissioner 2026-12-13, with their rosters hidden).
-    var teams = Object.keys(byId).filter(function (k) { return byId[k].id === k && byId[k].competition !== "OWL" && byId[k].competition !== "Olympics"; }).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+    var teams = Object.keys(byId).filter(function (k) { return byId[k].id === k; }).map(function (k) { return byId[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
     var bar = document.createElement("div");
     bar.id = "prefs";
     bar.className = "prefs";
@@ -54,7 +52,6 @@
     var h1 = top.querySelector("h1");
     top.insertBefore(strip, top.firstChild);
     if (h1) strip.appendChild(h1);
-    // (Idaho has no time-of-day tracker bar; the colours still follow the time of day.)
     strip.appendChild(bar);
     if (window.Prefs && window.Prefs.tick) window.Prefs.tick();
     var btn = bar.querySelector("#followbtn"), menu = bar.querySelector("#followmenu"), sbtn = bar.querySelector("#setbtn"), smenu = bar.querySelector("#setmenu");

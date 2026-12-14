@@ -94,6 +94,6 @@ const frozenBefore = readFileSync("data/results/FINAL.json", "utf8");
 await build(new MemorySheets({ ...Object.fromEntries(await Promise.all(["Teams", "Comps", "Settings", "Schedule", "Calendar"].map(async (t) => [t, await sheet.getValues(t)]))),
   Players: players.map((row, i) => (i === 0 ? row : [...row.slice(0, 6), ...row.slice(6).map(() => "9")])) }), "secret", out, after);
 assert.equal(readFileSync("data/results/FINAL.json", "utf8"), frozenBefore);
-const res = JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) as { matches: { k: string; m: { r?: unknown }[] }[] };
-assert.equal(res.matches.length, 2); assert.ok(res.matches[0]!.m.every((x) => x.r === undefined));
+const res = JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) as { matches: { k: string }[] };
+assert.equal(res.matches.length, 2);
 console.log("engine, schedule, job and build OK");
