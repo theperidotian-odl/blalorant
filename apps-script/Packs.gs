@@ -1,0 +1,208 @@
+/**
+ * Blalorant packs (Apps Script, bound to the Command Center, next to Managers.gs).
+ *
+ * The commissioner gives packs from the Packs menu: one pack to every team on the Managers tab, or one pack to one team.
+ * Either can be a single-country pack. A pack is five fresh rolls of the PGPv2 tab (a copy of the ODL sheet's player
+ * generator: name, nationality, role and agent growth rates, Valley, Peak). No rarities, no items, no skins.
+ *
+ * Each pulled player is written to the Pack Players tab, which the site's build reads together with the Players tab:
+ *   - A team's first five players join it straight away (while it has fewer than 5 signed).
+ *   - Anyone pulled after that goes to Free Agents. Any manager with an open spot can ask to sign a free agent from the
+ *     My Team page; the request waits on the Pending tab for the commissioner's approval (see Managers.gs).
+ *   - The team that pulled a player gets scouting information on them (the 🪪 report) even when they are a free agent.
+ *
+ * Every pack opening is posted to Discord (name, nation, top 3 growth-rate agents, ties broken by how many comps use the
+ * agent, then alphabetically). The text is also saved on the Pack Log tab, so it can be copied by hand if Discord is down
+ * or the webhook isn't set. The webhook lives in the script's properties, never on the sheet.
+ */
+
+var PACK_SIZE = 5, ROSTER_MAX = 5, FREE_AGENT = "Free Agent";
+
+function packsMenu(ui) {
+  ui.createMenu("Packs")
+    .addItem("Give a pack to every manager…", "givePacksAll")
+    .addItem("Give a pack to one team…", "givePackOne")
+    .addSeparator()
+    .addItem("Set the Discord webhook…", "setPackWebhook")
+    .addToUi();
+}
+
+// ---------- menu actions ----------
+
+function givePacksAll() {
+  var ui = SpreadsheetApp.getUi(), teams = sheetRows("Managers").slice(1).map(function (r) { return String(r[0]).trim().toUpperCase(); }).filter(String);
+  if (!teams.length) { ui.alert("There are no teams on the Managers tab yet."); return; }
+  var country = askCountry(ui); if (country === null) return;
+  var ok = ui.alert("Give packs", "Give one " + (country ? country + " " : "") + "pack to each of " + teams.length + " teams (" + teams.join(", ") + ")?", ui.ButtonSet.OK_CANCEL);
+  if (ok !== ui.Button.OK) return;
+  var done = teams.map(function (t) { var r = openPack(t, country); Utilities.sleep(1200); return r; });
+  ui.alert("Packs opened", done.map(function (d) { return d.team + ": " + d.posted; }).join("\n"), ui.ButtonSet.OK);
+}
+
+function givePackOne() {
+  var ui = SpreadsheetApp.getUi(), r = ui.prompt("Give a pack", "Team code (for example GHA):", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var team = r.getResponseText().trim().toUpperCase();
+  if (!teamRow(team)) { ui.alert("No team with the code " + team + " on the Teams tab."); return; }
+  var country = askCountry(ui); if (country === null) return;
+  var d = openPack(team, country);
+  ui.alert("Pack opened for " + team, d.text + "\n\nDiscord: " + d.posted, ui.ButtonSet.OK);
+}
+
+/** "" for an ordinary pack, a country name for a single-country pack, null if cancelled. */
+function askCountry(ui) {
+  var r = ui.prompt("Pack type", "Leave blank for an ordinary pack, or type a country for a single-country pack (for example Brazil):", ui.ButtonSet.OK_CANCEL);
+  return r.getSelectedButton() === ui.Button.OK ? r.getResponseText().trim() : null;
+}
+
+function setPackWebhook() {
+  var ui = SpreadsheetApp.getUi(), r = ui.prompt("Discord webhook", "Paste the webhook URL for pack posts (it is kept in the script's properties, not on the sheet). Leave blank to stop posting:", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var u = r.getResponseText().trim(), props = PropertiesService.getScriptProperties();
+  if (!u) { props.deleteProperty("PACK_WEBHOOK"); ui.alert("Pack posts are off. The text still goes on the Pack Log tab."); return; }
+  if (!/^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//.test(u)) { ui.alert("That doesn't look like a Discord webhook URL."); return; }
+  props.setProperty("PACK_WEBHOOK", u); ui.alert("Saved. Pack openings will be posted there.");
+}
+
+// ---------- opening a pack ----------
+
+/** Rolls five players for a team, writes them to Pack Players, logs and posts the summary. */
+function openPack(team, country) {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var ss = SpreadsheetApp.getActive(), t = teamRow(team), teamName = String(t[1]);
+    var gen = ss.getSheetByName("PGPv2"); if (!gen) throw new Error("The PGPv2 tab is missing.");
+    var head = gen.getRange("A3:AW3").getValues()[0].map(String);
+    var pp = packPlayersSheet(head), taken = takenNames(), signed = rosterCount(teamName);
+    var packId = team + "-" + Utilities.formatDate(new Date(), TZ, "yyyyMMdd-HHmmss"), now = new Date(), rows = [], pulled = [];
+    for (var k = 0; k < PACK_SIZE; k++) {
+      var p = rollPlayer(gen, head, taken); taken[p.name] = true;
+      if (country) p.nation = country;
+      var joins = signed < ROSTER_MAX; if (joins) signed++;
+      p.team = joins ? teamName : FREE_AGENT;
+      rows.push(packRow(p, head, team, packId, now)); pulled.push(p);
+    }
+    gen.getRange("A1").clearContent();
+    pp.getRange(pp.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+    var text = packText(teamName, country, pulled), posted = postPack(text);
+    var log = ensure(ss, "Pack Log", ["Opened (ET)", "Team", "Pack", "Discord text", "Posted"]);
+    log.appendRow([now, team, packId, text, posted]);
+    return { team: team, text: text, posted: posted };
+  } finally { lock.releaseLock(); }
+}
+
+/** One fresh PGPv2 roll: writing to A1 makes every RANDBETWEEN on the tab roll again, then row 2 is read. */
+function rollPlayer(gen, head, taken) {
+  for (var tries = 0; tries < 20; tries++) {
+    gen.getRange("A1").setValue(Math.random()); SpreadsheetApp.flush();
+    var v = gen.getRange("A2:AW2").getValues()[0], name = String(v[0]).trim();
+    if (!name || taken[name]) continue;
+    var p = { name: name, nation: String(v[1]).trim(), roles: {}, growth: {}, base: {}, valley: Number(v[head.indexOf("Valley")]), peak: Number(v[head.indexOf("Peak")]) };
+    head.forEach(function (h, i) {
+      if (i < 2 || h === "Valley" || h === "Peak" || !h) return;
+      if (AGENT_LIST.indexOf(h) >= 0) p.growth[h] = Number(v[i]) || 0; else p.roles[h] = Number(v[i]) || 0;
+    });
+    // Base stat on each agent, as PGPv2 rows 18-22 roll it: 1 + one point for each of 9 rolls of 1-100 under the growth rate.
+    AGENT_LIST.forEach(function (a) { var s = 1; for (var j = 0; j < 9; j++) if (1 + Math.floor(Math.random() * 100) < p.growth[a]) s++; p.base[a] = s; });
+    return p;
+  }
+  throw new Error("PGPv2 kept rolling names that are already taken.");
+}
+
+var AGENT_LIST = ["Jett", "Raze", "Waylay", "Neon", "Hush", "Reyna", "Phoenix", "Iso", "Yoru", "Sova", "Fade", "Breach", "Kayo", "Tejo",
+  "Skye", "Gekko", "Brimstone", "Astra", "Mikz", "Omen", "Clove", "Harbor", "Viper", "Cypher", "Killjoy", "Deadlock", "Sage",
+  "Vyse", "Chamber", "Veto"];
+var START_XP = 1000;
+
+function packHeader(head) {
+  var roles = head.slice(2).filter(function (h) { return h && h !== "Valley" && h !== "Peak" && AGENT_LIST.indexOf(h) < 0; });
+  return ["Player", "Team", "Nationality", "Level", "XP", "Valley", "Peak", "Equipped item", "Pulled by", "Pack", "Pulled (ET)"]
+    .concat(AGENT_LIST).concat(AGENT_LIST.map(function (a) { return "GR " + a; })).concat(roles.map(function (r) { return "Role " + r; }));
+}
+
+function packPlayersSheet(head) { return ensure(SpreadsheetApp.getActive(), "Pack Players", packHeader(head)); }
+
+/** Level is XP / 100 and caps the Current Stat on every agent. */
+function packRow(p, head, team, packId, now) {
+  var level = Math.floor(START_XP / 100), roles = packHeader(head).slice(11 + 2 * AGENT_LIST.length).map(function (h) { return p.roles[h.slice(5)] || 0; });
+  return [p.name, p.team, p.nation, level, START_XP, p.valley, p.peak, "", team, packId, now]
+    .concat(AGENT_LIST.map(function (a) { return Math.min(p.base[a], level); }))
+    .concat(AGENT_LIST.map(function (a) { return p.growth[a]; })).concat(roles);
+}
+
+function takenNames() {
+  var out = {};
+  ["Players", "Pack Players"].forEach(function (n) { sheetRows(n).slice(1).forEach(function (r) { if (r[0]) out[String(r[0]).trim()] = true; }); });
+  return out;
+}
+
+/** Players signed to a team: its rows on the Players tab plus its rows on Pack Players. */
+function rosterCount(teamName) {
+  var n = 0;
+  ["Players", "Pack Players"].forEach(function (tab) {
+    var rows = sheetRows(tab); if (!rows.length) return;
+    var c = rows[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf("team"); if (c < 0) return;
+    rows.slice(1).forEach(function (r) { if (r[0] && String(r[c]).trim() === teamName) n++; });
+  });
+  return n;
+}
+
+/** How many comps use each agent (meta relevance, for breaking ties). */
+function compCounts() {
+  var n = {}; sheetRows("Comps").slice(1).forEach(function (r) { r.slice(2, 7).forEach(function (a) { if (a) n[String(a)] = (n[String(a)] || 0) + 1; }); });
+  return n;
+}
+
+function topAgents(growth, counts, k) {
+  return AGENT_LIST.slice().sort(function (a, b) {
+    return (growth[b] - growth[a]) || ((counts[b] || 0) - (counts[a] || 0)) || a.localeCompare(b);
+  }).slice(0, k);
+}
+
+function packText(teamName, country, pulled) {
+  var counts = compCounts();
+  var lines = pulled.map(function (p) {
+    return "**" + p.name + "** · " + p.nation + " · " + topAgents(p.growth, counts, 3).join(", ") + (p.team === FREE_AGENT ? " · *free agent*" : "");
+  });
+  return "📦 **" + teamName + "** opened a" + (country ? " " + country : "") + " pack!\n" + lines.join("\n");
+}
+
+/** Posts to the pack webhook. Returns what happened, for the Pack Log. */
+function postPack(text) {
+  var u = PropertiesService.getScriptProperties().getProperty("PACK_WEBHOOK");
+  if (!u) return "Not posted (no webhook set)";
+  try {
+    var r = UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ content: text.slice(0, 1990), allowed_mentions: { parse: [] } }) });
+    return r.getResponseCode() < 300 ? "Posted" : "Discord said " + r.getResponseCode();
+  } catch (e) { return "Not posted (" + e.message + ")"; }
+}
+
+// ---------- free agents and scouting (used by Managers.gs) ----------
+
+/** Pack Players rows as objects: {n, team, nat, lvl, pulledBy, prof: {agent: n}, growth: {agent: n}}. */
+function packPlayers() {
+  var rows = sheetRows("Pack Players"); if (rows.length < 2) return [];
+  var h = rows[0].map(String), col = function (n) { return h.indexOf(n); };
+  return rows.slice(1).filter(function (r) { return r[0]; }).map(function (r) {
+    var prof = {}, growth = {};
+    AGENT_LIST.forEach(function (a) { var i = col(a), g = col("GR " + a); if (i >= 0) prof[a] = Number(r[i]) || 0; if (g >= 0) growth[a] = Number(r[g]) || 0; });
+    return { n: String(r[0]).trim(), team: String(r[col("Team")]).trim(), nat: String(r[col("Nationality")]), lvl: Number(r[col("Level")]) || 0,
+      pulledBy: String(r[col("Pulled by")]).trim().toUpperCase(), prof: prof, growth: growth, row: 0 };
+  });
+}
+
+/** Signs a free agent to a team (after the commissioner approves). Returns the status for the Pending tab. */
+function signFreeAgent(teamCode, player) {
+  var t = teamRow(teamCode); if (!t) return "No such team";
+  var teamName = String(t[1]);
+  if (rosterCount(teamName) >= ROSTER_MAX) return "No room: the roster has " + ROSTER_MAX + " players";
+  var sh = SpreadsheetApp.getActive().getSheetByName("Pack Players"); if (!sh) return "No such free agent";
+  var rows = sh.getDataRange().getValues(), c = rows[0].map(String).indexOf("Team");
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === player) {
+    if (String(rows[i][c]).trim() !== FREE_AGENT) return "Already signed by " + rows[i][c];
+    sh.getRange(i + 1, c + 1).setValue(teamName);
+    return "Signed";
+  }
+  return "No such free agent";
+}

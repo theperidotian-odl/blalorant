@@ -7,7 +7,8 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 ## Set up (once, about 10 minutes)
 
 1. Open the Command Center, then **Extensions > Apps Script**.
-2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. In **Project Settings**, tick
+2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. Add a second script file (**+ > Script**) called
+   `Packs` and paste `Packs.gs` into it. In **Project Settings**, tick
    "Show appsscript.json", then replace that file with `appsscript.json` from this folder. Save.
 3. Reload the Command Center. A **Managers** menu appears. Choose **Managers > Set up manager tabs** and allow access.
    This adds the Managers, Items and Pending tabs (it never changes the other tabs).
@@ -34,3 +35,23 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 Their own players only: combined growth rates (ODL Player Stats), proficiency on off-meta agents (agents in no comp on the Comps tab;
 the public Rosters page shows only meta agents), their balance, the shop, and their own requests.
+
+## Packs
+
+The **Packs** menu gives packs. There is no shop for packs yet: only the commissioner gives them.
+
+- **Packs > Give a pack to every manager…** gives one pack to each team on the Managers tab. **Give a pack to one team…**
+  gives one to a single team. Both ask for a country: leave it blank for an ordinary pack, or type one (for example
+  `Brazil`) for a single-country pack.
+- A pack is five fresh rolls of the **PGPv2** tab (a copy of the ODL sheet's generator, so the ODL sheet is never touched).
+  No rarities, items or skins.
+- Pulled players go on the **Pack Players** tab with their Team, Level and XP (1000, so level 10), Valley/Peak (private),
+  Current Stat on each agent, growth rates (`GR <agent>`) and role growth. The site reads this tab with the Players tab.
+- A team's first five players join it straight away. After that, pulls go to **Free Agent**. Managers can ask to sign a
+  free agent from My Team if they have room (max 5); the request shows up on the Pending tab as **Sign**, and approving
+  it moves the player (the hourly job, never on a match day). Managers can't release players for now.
+- The team that pulled a player keeps scouting information (🪪) on them, wherever they end up.
+- **Discord:** **Packs > Set the Discord webhook…** once (the URL stays in the script's properties). Each pack posts
+  "📦 Team opened a pack!" with each player's name, nation and top three growth-rate agents (ties go to the agent in
+  more comps, then alphabetical). The same text is saved on the **Pack Log** tab, so you can copy it by hand if a post
+  fails or no webhook is set.

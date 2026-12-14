@@ -116,5 +116,16 @@
     if (b) { e.preventDefault(); openReport(b.getAttribute("data-player")); }
   });
 
-  window.Common = { playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  // Scouting information sent by the manager web app (their own players and the players they pulled from packs):
+  // fills in the full report for those names, so the 🪪 pop-up works for them even when the public file has no reports.
+  function scout(list) {
+    (list || []).forEach(function (x) {
+      if (!x || !x.n || !x.prof) return;
+      if (!rep.agents || !rep.agents.length) rep.agents = Object.keys(x.prof);
+      var c = cards[x.n] || (cards[x.n] = { n: x.n, t: "", nat: x.nat || "", lvl: x.lvl || "", xp: "", item: "" });
+      c.prof = rep.agents.map(function (a) { return x.prof[a] != null ? x.prof[a] : 0; });
+      c.gr = rep.agents.map(function (a) { return x.growth && x.growth[a] != null ? x.growth[a] : null; });
+    });
+  }
+  window.Common = { scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

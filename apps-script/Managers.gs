@@ -13,6 +13,8 @@
  *   Managers  Team (code from Teams) | Code hash | Balance
  *   Items     Item | Price | Description
  *   Pending   Requested (ET) | Team | Action | Item | Qty | Note | Approve | Reject | Status | Done (ET)
+ *             Action is Buy, Use or Sign (Item is then the free agent's name).
+ * Packs.gs adds Pack Players and Pack Log, and the Packs menu.
  * Growth rates come from the ODL Valorant Project sheet, Player Stats tab: the "Combined Growth Rate" column in each agent's
  * block (the agent's name is in row 1 above its block, headers in row 2, players from row 3). Settings "Growth sheet ID"
  * can point somewhere else.
@@ -22,12 +24,14 @@
 var TZ = "America/New_York";
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu("Managers")
+  var ui = SpreadsheetApp.getUi();
+  ui.createMenu("Managers")
     .addItem("Set up manager tabs", "setupTabs")
     .addItem("New code for a team…", "newCodeDialog")
     .addItem("Apply approved requests now", "applyApproved")
     .addItem("Turn on the hourly job", "installTriggers")
     .addToUi();
+  packsMenu(ui); // Packs.gs
 }
 
 // ---------- setup ----------
@@ -91,6 +95,7 @@ function doPost(e) {
     if (!team) out = { ok: false, error: "That code doesn't match any team." };
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
+    else if (req.action === "sign") out = askSign(team, req);
     else out = { ok: false, error: "Unknown action." };
   } catch (err) { out = { ok: false, error: "Something went wrong. Try again in a minute." }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -118,17 +123,29 @@ function privateTeam(code) {
   var agentCols = []; ph.forEach(function (h, i) { if (i > 5 && h) agentCols.push(i); });
   var offMeta = agentCols.filter(function (i) { return !meta[ph[i]]; });
   var g = growthRates(), growth = g.byPlayer;
+  var details = detailsGrowth();
   var players = pr.slice(1).filter(function (r) { return String(r[cTeam]) === name; }).map(function (r) {
-    var n = String(r[cName]), off = {};
+    var n = String(r[cName]), off = {}, prof = {};
     offMeta.forEach(function (i) { off[ph[i]] = Number(r[i]) || 0; });
-    return { n: n, off: off, growth: growth[n] || {} };
+    agentCols.forEach(function (i) { prof[ph[i]] = Number(r[i]) || 0; });
+    return { n: n, off: off, prof: prof, growth: growth[n] || details[n] || {} };
   });
+  // Players from packs (Packs.gs): signed ones are on the team; the team also has scouting on every player it pulled.
+  var packs = packPlayers(), offNames = offMeta.map(function (i) { return ph[i]; }), scouted = [];
+  packs.forEach(function (p) {
+    if (p.team === name) {
+      var off = {}; offNames.forEach(function (a) { off[a] = p.prof[a] || 0; });
+      players.push({ n: p.n, off: off, prof: p.prof, growth: p.growth });
+    } else if (p.pulledBy === code) scouted.push({ n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth });
+  });
+  if (!g.agents.length && (packs.length || Object.keys(details).length)) g.agents = AGENT_LIST.slice();
+  var free = packs.filter(function (p) { return p.team === FREE_AGENT; }).map(function (p) { return { n: p.n, nat: p.nat, lvl: p.lvl }; });
   var bal = 0; sheetRows("Managers").slice(1).forEach(function (r) { if (String(r[0]).toUpperCase() === code) bal = Number(r[2]) || 0; });
   var items = sheetRows("Items").slice(1).filter(function (r) { return r[0]; }).map(function (r) { return { item: String(r[0]), price: Number(r[1]) || 0, desc: String(r[2] || "") }; });
   var reqs = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code; }).map(function (r) {
     return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), status: String(r[8] || "Pending") };
   }).reverse().slice(0, 30);
-  return { id: code, name: name, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
+  return { id: code, name: name, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
 }
 
 var ODL_SHEET_ID = "17pkOeTa_zspTg2f8NMRxVq6ibZ5RkUdNy74JeA8aGOA";
@@ -160,6 +177,18 @@ function growthRates() {
   return out;
 }
 
+/** Growth rates typed on the Command Center's Player Details tab (Player | ... | GR <agent>), used where the ODL sheet has none. */
+function detailsGrowth() {
+  var rows = sheetRows("Player Details"), out = {}; if (rows.length < 2) return out;
+  var h = rows[0].map(String);
+  rows.slice(1).forEach(function (r) {
+    var n = String(r[0] || "").trim(); if (!n) return;
+    var o = {}; h.forEach(function (x, i) { var m = /^GR\s+(.+)$/.exec(x.trim()); if (m && r[i] !== "") o[m[1]] = Number(r[i]); });
+    out[n] = o;
+  });
+  return out;
+}
+
 function fmt(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, "EEE M/d h:mm a") : String(d || ""); }
 
 /** Buy or use: only adds a Pending row for the commissioner. Checks the item exists and, for a buy, the balance. */
@@ -175,6 +204,23 @@ function request(code, req) {
   try {
     var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
     sh.appendRow([new Date(), code, action, String(item[0]), qty, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
+    sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
+  } finally { lock.releaseLock(); }
+  return { ok: true, team: privateTeam(code) };
+}
+
+/** Asking to sign a free agent: checks there is room (counting the team's other pending signings) and adds a Pending row. */
+function askSign(code, req) {
+  var player = String(req.player || "").trim(), t = teamRow(code), name = String(t[1]);
+  var fa = packPlayers().filter(function (p) { return p.n === player && p.team === FREE_AGENT; })[0];
+  if (!fa) return { ok: false, error: "That player isn't a free agent any more." };
+  var waiting = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code && r[2] === "Sign" && /^Pending|waiting/.test(String(r[8] || "Pending")); });
+  if (waiting.some(function (r) { return String(r[3]) === player; })) return { ok: false, error: "You've already asked to sign " + player + "." };
+  if (rosterCount(name) + waiting.length >= ROSTER_MAX) return { ok: false, error: "Your roster is full (" + ROSTER_MAX + " players, counting signings waiting for approval)." };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
+    sh.appendRow([new Date(), code, "Sign", player, 1, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
     sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
   } finally { lock.releaseLock(); }
   return { ok: true, team: privateTeam(code) };
@@ -213,6 +259,8 @@ function applyApproved() {
         sh.getRange(i + 1, 9, 1, 2).setValues([["Bought", now]]); done = true; break;
       }
       if (!done) sh.getRange(i + 1, 9, 1, 2).setValues([["No such team on Managers", now]]);
+    } else if (r[2] === "Sign") {
+      sh.getRange(i + 1, 9, 1, 2).setValues([[signFreeAgent(String(r[1]).toUpperCase(), String(r[3]).trim()), now]]);
     } else {
       sh.getRange(i + 1, 9, 1, 2).setValues([["Approved: carry out", now]]);
     }

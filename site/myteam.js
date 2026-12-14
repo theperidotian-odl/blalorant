@@ -34,7 +34,7 @@
     if (!agents.length) return '<h4>' + esc(title) + '</h4><p class="muted pad">' + esc(sub) + "</p>";
     var head = '<tr><th class="rowh">Player</th>' + agents.map(function (a) { return '<th class="agh" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
     return "<h4>" + esc(title) + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
-      rows.map(function (r) { return '<tr><th class="rowh">' + esc(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
   }
 
@@ -49,13 +49,21 @@
         return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +
           '<td class="acts"><button type="button" class="pill" data-kind="buy" data-i="' + i + '"' + (busy ? " disabled" : "") + '>Buy</button> <button type="button" class="pill" data-kind="use" data-i="' + i + '"' + (busy ? " disabled" : "") + ">Use</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">The shop is empty for now.</p>';
+    var full = (t.signed || 0) >= (t.rosterMax || 5);
+    var fa = (t.freeAgents || []).length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th></th></tr></thead><tbody>' +
+      t.freeAgents.map(function (p, i) {
+        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + '</td><td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || full ? " disabled" : "") + ">Ask to sign</button></td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="muted pad">No free agents right now.</p>';
+    var sc = (t.scouted || []).length ? '<p class="pad">' + t.scouted.map(function (p) { return C.pname(p.n) + ' <span class="muted small">(' + esc(p.team) + ")</span>"; }).join(" · ") + "</p>" : '<p class="muted pad">Players you pull from packs who end up elsewhere show here.</p>';
     var reqs = t.requests.length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Asked</th><th>Request</th><th>Status</th></tr></thead><tbody>' +
-      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
+      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" : '<p class="muted pad">No requests yet.</p>';
     return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
-      '<p class="bal">Balance: <b>' + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
+      '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       growth + off +
+      "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
+      "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
       '<div class="pad"><label class="note">Note for the commissioner (optional) <input id="mgrnote" maxlength="200" placeholder="For example: use on Map 2 player BRA-101"></label></div>' + shop +
       "<h4>Your requests</h4>" + reqs + "</section></div>";
@@ -73,6 +81,9 @@
     });
     var out = document.getElementById("mgrout");
     if (out) out.addEventListener("click", forget);
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-sign]"), function (b) {
+      b.addEventListener("click", function () { sign(team.freeAgents[Number(b.getAttribute("data-sign"))].n); });
+    });
     Array.prototype.forEach.call(box.querySelectorAll("button[data-kind]"), function (b) {
       b.addEventListener("click", function () {
         var i = Number(b.getAttribute("data-i")), it = team.items[i], q = box.querySelector('input.qty[data-i="' + i + '"]'), note = document.getElementById("mgrnote");
@@ -85,7 +96,7 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok) { code = c; team = r.team; save(c, remember); }
+      if (r.ok) { code = c; team = r.team; scoutAll(); save(c, remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });
@@ -95,13 +106,25 @@
     busy = true; msg = ""; render();
     call({ action: "request", code: code, kind: kind, item: item, qty: qty, note: note }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; msg = (kind === "buy" ? "Buy" : "Use") + " request sent: it waits for the commissioner's approval."; }
+      if (r.ok) { team = r.team; scoutAll(); msg = (kind === "buy" ? "Buy" : "Use") + " request sent: it waits for the commissioner's approval."; }
       else msg = r.error || "The request didn't go through.";
       render();
     });
   }
 
-  B.ready.then(function () { return C.getJson("site.json"); }).then(function (s) {
+  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [])); }
+
+  function sign(player) {
+    busy = true; msg = ""; render();
+    call({ action: "sign", code: code, player: player }).then(function (r) {
+      busy = false;
+      if (r.ok) { team = r.team; scoutAll(); msg = "Asked to sign " + player + ": it waits for the commissioner's approval."; }
+      else msg = r.error || "The request didn't go through.";
+      render();
+    });
+  }
+
+  B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("site.json"); }).then(function (s) {
     url = (s && s.managerUrl) || "";
     var c = saved();
     if (url && c) open(c, false); else render();
