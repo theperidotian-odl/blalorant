@@ -100,3 +100,5 @@
 .lv-card.game.tinted .lv-head, .lv-card.game.tinted .lv-map.vr { background: var(--tpanel); }
 .lv-card.game .lv-head, .lv-card.game .lv-pl, .lv-card.game .lv-map { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
 .lv-card .vr-c:not(.atk):not(.def) { background: color-mix(in srgb, #000 12%, var(--tpanel, #efefef)); }
+/* Dark mode: striped and hovered rows take the page dark stripe colour, so their text turns light (the page ink). */
+.lv-card .lv-pl tbody tr:nth-child(even) td:not(.lv-r), .lv-card .lv-pl tbody tr:hover td:not(.lv-r) { color: var(--ink); }
