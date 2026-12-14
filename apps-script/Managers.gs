@@ -13,7 +13,9 @@
  *   Managers  Team (code from Teams) | Code hash | Balance
  *   Items     Item | Price | Description
  *   Pending   Requested (ET) | Team | Action | Item | Qty | Note | Approve | Reject | Status | Done (ET)
- *   Growth    Player | <agent> ... (growth rate per agent; optional)
+ * Growth rates come from the ODL Valorant Project sheet, Player Stats tab: the "Combined Growth Rate" column in each agent's
+ * block (the agent's name is in row 1 above its block, headers in row 2, players from row 3). Settings "Growth sheet ID"
+ * can point somewhere else.
  * It reads Teams, Players, Comps and Schedule as the site does.
  */
 
@@ -36,7 +38,6 @@ function setupTabs() {
   ensure(ss, "Items", ["Item", "Price", "Description"]);
   var p = ensure(ss, "Pending", ["Requested (ET)", "Team", "Action", "Item", "Qty", "Note", "Approve", "Reject", "Status", "Done (ET)"]);
   p.getRange("G2:H1000").insertCheckboxes();
-  ensure(ss, "Growth", ["Player"]);
   salt(); // makes the salt the first time
   SpreadsheetApp.getUi().alert("Manager tabs are ready. Use Managers > New code for a team… to make a code.");
 }
@@ -116,8 +117,7 @@ function privateTeam(code) {
   var cName = col("player") >= 0 ? col("player") : col("name"), cTeam = col("team");
   var agentCols = []; ph.forEach(function (h, i) { if (i > 5 && h) agentCols.push(i); });
   var offMeta = agentCols.filter(function (i) { return !meta[ph[i]]; });
-  var gr = sheetRows("Growth"), gh = gr.length ? gr[0].map(String) : [], growth = {};
-  gr.slice(1).forEach(function (r) { var o = {}; gh.forEach(function (h, i) { if (i > 0 && h && r[i] !== "") o[h] = Number(r[i]); }); growth[String(r[0])] = o; });
+  var g = growthRates(), growth = g.byPlayer;
   var players = pr.slice(1).filter(function (r) { return String(r[cTeam]) === name; }).map(function (r) {
     var n = String(r[cName]), off = {};
     offMeta.forEach(function (i) { off[ph[i]] = Number(r[i]) || 0; });
@@ -128,7 +128,36 @@ function privateTeam(code) {
   var reqs = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code; }).map(function (r) {
     return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), status: String(r[8] || "Pending") };
   }).reverse().slice(0, 30);
-  return { id: code, name: name, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: gh.slice(1).filter(String), players: players, items: items, requests: reqs };
+  return { id: code, name: name, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
+}
+
+var ODL_SHEET_ID = "17pkOeTa_zspTg2f8NMRxVq6ibZ5RkUdNy74JeA8aGOA";
+
+/** {agents, byPlayer: {player: {agent: combined growth rate}}} from Player Stats. Cached for 10 minutes. */
+function growthRates() {
+  var cache = CacheService.getScriptCache(), hit = cache.get("growth");
+  if (hit) return JSON.parse(hit);
+  var id = ODL_SHEET_ID;
+  sheetRows("Settings").forEach(function (r) { if (String(r[0]).trim().toLowerCase() === "growth sheet id" && r[1]) id = String(r[1]).trim(); });
+  var out = { agents: [], byPlayer: {} };
+  try {
+    var sh = SpreadsheetApp.openById(id).getSheetByName("Player Stats");
+    if (sh) {
+      var v = sh.getDataRange().getValues(), top = v[0] || [], head = v[1] || [], cols = [], agent = "";
+      for (var c = 0; c < head.length; c++) {
+        if (String(top[c] || "").trim()) agent = String(top[c]).trim();
+        if (agent && String(head[c]).trim().toLowerCase() === "combined growth rate") cols.push([agent, c]);
+      }
+      out.agents = cols.map(function (x) { return x[0]; });
+      v.slice(2).forEach(function (r) {
+        var n = String(r[0] || "").trim(); if (!n) return;
+        var o = {}; cols.forEach(function (x) { if (r[x[1]] !== "" && r[x[1]] !== null) o[x[0]] = Number(r[x[1]]); });
+        out.byPlayer[n] = o;
+      });
+    }
+  } catch (e) { /* no access or no sheet: managers just see no growth rates */ }
+  try { cache.put("growth", JSON.stringify(out), 600); } catch (e) {}
+  return out;
 }
 
 function fmt(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, "EEE M/d h:mm a") : String(d || ""); }

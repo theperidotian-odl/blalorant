@@ -10,7 +10,7 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. In **Project Settings**, tick
    "Show appsscript.json", then replace that file with `appsscript.json` from this folder. Save.
 3. Reload the Command Center. A **Managers** menu appears. Choose **Managers > Set up manager tabs** and allow access.
-   This adds the Managers, Items, Pending and Growth tabs (it never changes the other tabs).
+   This adds the Managers, Items and Pending tabs (it never changes the other tabs).
 4. In Apps Script, **Deploy > New deployment > Web app**: execute as *Me*, access *Anyone*. Copy the web app URL
    (it starts with `https://script.google.com/macros/s/`).
 5. In the Command Center's **Settings** tab, add a row: `Manager app URL` | the URL from step 4.
@@ -23,7 +23,8 @@ holds the team code, a salted hash of the manager's code, and the team's balance
   send it to the manager privately. Making a new code replaces the old one.
 - **Currency:** the Balance column on the Managers tab. Change it by hand whenever you like.
 - **Shop:** the Items tab (Item, Price, Description).
-- **Growth rates:** the Growth tab: Player in column A, then one column per agent.
+- **Growth rates:** read from the ODL Valorant Project sheet's Player Stats tab (the Combined Growth Rate column in each
+  agent's block), refreshed every 10 minutes. To read another sheet, add `Growth sheet ID` to Settings.
 - **Requests:** managers' Buy and Use requests land on the Pending tab. Tick **Approve** or **Reject**. The hourly job
   (or Managers > Apply approved requests now) takes the price off the balance for a buy, and marks a use
   "Approved: carry out" for you to apply. If the Schedule tab has a match today (Eastern time), approved requests wait
@@ -31,5 +32,5 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 ## What managers see
 
-Their own players only: growth rates (Growth tab), proficiency on off-meta agents (agents in no comp on the Comps tab;
+Their own players only: combined growth rates (ODL Player Stats), proficiency on off-meta agents (agents in no comp on the Comps tab;
 the public Rosters page shows only meta agents), their balance, the shop, and their own requests.
