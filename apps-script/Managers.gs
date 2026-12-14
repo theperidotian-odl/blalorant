@@ -281,7 +281,7 @@ function pingCommish(text) {
   try { UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(body) }); } catch (e) { /* a failed ping never blocks a request */ }
 }
 
-function teamLabel(code) { var t = teamRow(code); return t ? String(t[1]) + " (" + code + ")" : code; }
+function teamLabel(code) { var t = teamRow(code); return t ? (t[2] ? String(t[2]).trim() + " " : "") + String(t[1]) + " (" + code + ")" : code; }
 
 // ---------- approvals ----------
 

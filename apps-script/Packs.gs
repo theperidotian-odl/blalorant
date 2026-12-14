@@ -186,12 +186,24 @@ function topAgents(growth, counts, k) {
   }).slice(0, k);
 }
 
+/** A nation's flag: the Emoji column of the Teams row with that name (national teams), else a few extras, else none. */
+var EXTRA_FLAGS = { "Peru": "🇵🇪", "Mexico": "🇲🇽", "Portugal": "🇵🇹", "Scotland": "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "Wales": "🏴󠁧󠁢󠁷󠁬󠁳󠁿", "Sweden": "🇸🇪", "Norway": "🇳🇴", "Denmark": "🇩🇰",
+  "Poland": "🇵🇱", "Ukraine": "🇺🇦", "Philippines": "🇵🇭", "Thailand": "🇹🇭", "Vietnam": "🇻🇳", "Indonesia": "🇮🇩", "Chile": "🇨🇱", "South Africa": "🇿🇦", "Morocco": "🇲🇦", "Saudi Arabia": "🇸🇦" };
+function flagFor(nation) {
+  var n = String(nation || "").trim().toLowerCase(), hit = "";
+  sheetRows("Teams").slice(1).forEach(function (r) { if (!hit && String(r[1]).trim().toLowerCase() === n && r[2]) hit = String(r[2]).trim(); });
+  if (hit) return hit;
+  for (var k in EXTRA_FLAGS) if (k.toLowerCase() === n) return EXTRA_FLAGS[k];
+  return "";
+}
+function withFlag(nation) { var f = flagFor(nation); return (f ? f + " " : "") + nation; }
+
 function packText(teamName, country, pulled) {
-  var counts = compCounts();
+  var counts = compCounts(), tf = flagFor(teamName);
   var lines = pulled.map(function (p) {
-    return "**" + p.name + "** · " + p.nation + " · " + topAgents(p.growth, counts, 3).join(", ") ;
+    return "**" + p.name + "** · " + withFlag(p.nation) + " · " + topAgents(p.growth, counts, 3).join(", ");
   });
-  return "📦 **" + teamName + "** opened a" + (country ? " " + country : "") + " pack!\n" + lines.join("\n");
+  return "📦 " + (tf ? tf + " " : "") + "**" + teamName + "** opened a" + (country ? " " + withFlag(country) : "") + " pack!\n" + lines.join("\n");
 }
 
 /** Posts to the pack webhook. Returns what happened, for the Pack Log. */
