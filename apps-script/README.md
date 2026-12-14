@@ -48,9 +48,12 @@ the public Rosters page shows only meta agents), their balance, the shop, and th
 
 The **Packs** menu gives packs. There is no shop for packs yet: only the commissioner gives them.
 
-- **Packs > Give a pack to every manager…** gives one pack to each team on the Managers tab. **Give a pack to one team…**
-  gives one to a single team. Both ask for a country: leave it blank for an ordinary pack, or type one (for example
-  `Brazil`) for a single-country pack.
+- **Packs > Give a pack to every manager…** or **Give a pack to one team…** hands out packs. Both ask for a country:
+  leave it blank for an ordinary pack, or type one (for example `Brazil`) for a single-country pack. Given packs wait on
+  the **Unopened Packs** tab.
+- The manager presses **Open** on My Team. That pings you on the commissioner channel and adds an "Open pack" row to
+  Pending. Run **Packs > Open the packs managers asked to open** to roll them (tick Reject on a row first to refuse one).
+  **Open a pack for one team right now…** rolls one straight away without a request.
 - A pack is five fresh rolls of the **PGPv2** tab (a copy of the ODL sheet's generator, so the ODL sheet is never touched).
   No rarities, items or skins.
 - Pulled players go on the **Pack Players** tab with their Team, Level and XP (1000, so level 10), Valley/Peak (private),

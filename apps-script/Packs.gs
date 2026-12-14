@@ -1,8 +1,9 @@
 /**
  * Blalorant packs (Apps Script, bound to the Command Center, next to Managers.gs).
  *
- * The commissioner gives packs from the Packs menu: one pack to every team on the Managers tab, or one pack to one team.
- * Either can be a single-country pack. A pack is five fresh rolls of the PGPv2 tab (a copy of the ODL sheet's player
+ * The commissioner gives packs from the Packs menu (to every team on the Managers tab, or to one team; either can be a
+ * single-country pack). Given packs wait on the Unopened Packs tab. The manager presses Open on My Team, which pings the
+ * commissioner (Managers.gs); the commissioner then opens them with Packs > Open the packs managers asked to open. A pack is five fresh rolls of the PGPv2 tab (a copy of the ODL sheet's player
  * generator: name, nationality, role and agent growth rates, Valley, Peak). No rarities, no items, no skins.
  *
  * Each pulled player is written to the Pack Players tab, which the site's build reads together with the Players tab:
@@ -23,27 +24,67 @@ function packsMenu(ui) {
     .addItem("Give a pack to every manager…", "givePacksAll")
     .addItem("Give a pack to one team…", "givePackOne")
     .addSeparator()
+    .addItem("Open the packs managers asked to open", "openWaitingPacks")
+    .addItem("Open a pack for one team right now…", "openPackNow")
+    .addSeparator()
     .addItem("Set the Discord webhook…", "setPackWebhook")
     .addToUi();
 }
 
-// ---------- menu actions ----------
+// ---------- giving packs (they wait unopened until the manager opens them) ----------
+
+var UNOPENED = ["Team", "Pack type", "Given (ET)", "Status", "Opened (ET)", "Pack"];
+function unopenedSheet() { return ensure(SpreadsheetApp.getActive(), "Unopened Packs", UNOPENED); }
+
+function grantPack(team, country) { unopenedSheet().appendRow([team, country || "", new Date(), "Unopened", "", ""]); }
 
 function givePacksAll() {
   var ui = SpreadsheetApp.getUi(), teams = sheetRows("Managers").slice(1).map(function (r) { return String(r[0]).trim().toUpperCase(); }).filter(String);
   if (!teams.length) { ui.alert("There are no teams on the Managers tab yet."); return; }
   var country = askCountry(ui); if (country === null) return;
-  var ok = ui.alert("Give packs", "Give one " + (country ? country + " " : "") + "pack to each of " + teams.length + " teams (" + teams.join(", ") + ")?", ui.ButtonSet.OK_CANCEL);
+  var ok = ui.alert("Give packs", "Give one " + (country ? country + " " : "") + "pack to each of " + teams.length + " teams (" + teams.join(", ") + ")? They wait unopened until each manager opens theirs.", ui.ButtonSet.OK_CANCEL);
   if (ok !== ui.Button.OK) return;
-  var done = teams.map(function (t) { var r = openPack(t, country); Utilities.sleep(1200); return r; });
-  ui.alert("Packs opened", done.map(function (d) { return d.team + ": " + d.posted; }).join("\n"), ui.ButtonSet.OK);
+  teams.forEach(function (t) { grantPack(t, country); });
+  ui.alert("Done. " + teams.length + " packs are waiting on the Unopened Packs tab.");
 }
 
 function givePackOne() {
-  var ui = SpreadsheetApp.getUi(), r = ui.prompt("Give a pack", "Team code (for example GHA):", ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var ui = SpreadsheetApp.getUi(), team = askTeam(ui, "Give a pack"); if (!team) return;
+  var country = askCountry(ui); if (country === null) return;
+  grantPack(team, country);
+  ui.alert("Done. " + team + " has a" + (country ? " " + country : "") + " pack waiting to be opened.");
+}
+
+function askTeam(ui, title) {
+  var r = ui.prompt(title, "Team code (for example GHA):", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return null;
   var team = r.getResponseText().trim().toUpperCase();
-  if (!teamRow(team)) { ui.alert("No team with the code " + team + " on the Teams tab."); return; }
+  if (!teamRow(team)) { ui.alert("No team with the code " + team + " on the Teams tab."); return null; }
+  return team;
+}
+
+// ---------- opening packs (the commissioner does it, after a manager asks) ----------
+
+/** A manager pressed Open on My Team (Managers.gs askOpen): the pack is marked Requested, a Pending row "Open pack" is
+ *  added and the commissioner is pinged. This menu item opens every requested pack: rolls, Pack Players, Discord. */
+function openWaitingPacks() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), pend = ss.getSheetByName("Pending"), up = unopenedSheet();
+  var prows = pend ? pend.getDataRange().getValues() : [], urows = up.getDataRange().getValues(), done = [];
+  for (var i = 1; i < prows.length; i++) {
+    var r = prows[i]; if (r[2] !== "Open pack" || String(r[8] || "Pending") !== "Pending") continue;
+    if (r[7] === true) { pend.getRange(i + 1, 9, 1, 2).setValues([["Rejected", new Date()]]); continue; }
+    var team = String(r[1]).toUpperCase(), uRow = Number(r[4]) || 0, country = uRow > 1 && urows[uRow - 1] ? String(urows[uRow - 1][1] || "") : "";
+    var d = openPack(team, country);
+    pend.getRange(i + 1, 9, 1, 2).setValues([["Opened", new Date()]]);
+    if (uRow > 1) up.getRange(uRow, 4, 1, 3).setValues([["Opened", new Date(), d.packId]]);
+    done.push(team + ": " + d.posted); Utilities.sleep(1200);
+  }
+  ui.alert(done.length ? "Opened " + done.length + " pack(s):\n" + done.join("\n") : "No packs are waiting to be opened.");
+}
+
+/** Opens a pack straight away for one team (no Unopened Packs row needed). */
+function openPackNow() {
+  var ui = SpreadsheetApp.getUi(), team = askTeam(ui, "Open a pack now"); if (!team) return;
   var country = askCountry(ui); if (country === null) return;
   var d = openPack(team, country);
   ui.alert("Pack opened for " + team, d.text + "\n\nDiscord: " + d.posted, ui.ButtonSet.OK);
@@ -87,7 +128,7 @@ function openPack(team, country) {
     var text = packText(teamName, country, pulled), posted = postPack(text);
     var log = ensure(ss, "Pack Log", ["Opened (ET)", "Team", "Pack", "Discord text", "Posted"]);
     log.appendRow([now, team, packId, text, posted]);
-    return { team: team, text: text, posted: posted };
+    return { team: team, text: text, posted: posted, packId: packId };
   } finally { lock.releaseLock(); }
 }
 

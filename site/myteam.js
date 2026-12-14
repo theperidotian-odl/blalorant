@@ -55,12 +55,18 @@
         return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + '</td><td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || full ? " disabled" : "") + ">Ask to sign</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">No free agents right now.</p>';
     var sc = (t.scouted || []).length ? '<p class="pad">' + t.scouted.map(function (p) { return C.pname(p.n) + ' <span class="muted small">(' + esc(p.team) + ")</span>"; }).join(" · ") + "</p>" : '<p class="muted pad">Players you pull from packs who end up elsewhere show here.</p>';
+    var packs = (t.packs || []).length ? '<div class="pad packs">' + t.packs.map(function (p) {
+      var label = (p.type ? p.type + " pack" : "Pack");
+      return p.status === "Requested" ? '<span class="pill" aria-disabled="true">📦 ' + esc(label) + " · opening…</span>"
+        : '<button type="button" class="pill" data-open="' + esc(p.id) + '"' + (busy ? " disabled" : "") + ">📦 Open " + esc(label.toLowerCase()) + "</button>";
+    }).join(" ") + "</div>" : '<p class="muted pad">No packs waiting. The commissioner hands them out.</p>';
     var reqs = t.requests.length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Asked</th><th>Request</th><th>Status</th></tr></thead><tbody>' +
-      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
+      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item : r.action === "Open pack" ? "Open " + r.item.toLowerCase() : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" : '<p class="muted pad">No requests yet.</p>';
     return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
+      "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack tells the commissioner, who opens it for you. The five players then show up on your team (while you have fewer than 5) or as free agents, and on Discord.</p>' + packs +
       growth + off +
       "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
@@ -81,6 +87,9 @@
     });
     var out = document.getElementById("mgrout");
     if (out) out.addEventListener("click", forget);
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-open]"), function (b) {
+      b.addEventListener("click", function () { openPack(Number(b.getAttribute("data-open"))); });
+    });
     Array.prototype.forEach.call(box.querySelectorAll("button[data-sign]"), function (b) {
       b.addEventListener("click", function () { sign(team.freeAgents[Number(b.getAttribute("data-sign"))].n); });
     });
@@ -113,6 +122,16 @@
   }
 
   function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [])); }
+
+  function openPack(id) {
+    busy = true; msg = ""; render();
+    call({ action: "open", code: code, pack: id }).then(function (r) {
+      busy = false;
+      if (r.ok) { team = r.team; scoutAll(); msg = "Pack sent to the commissioner to open. Your players will show up soon."; }
+      else msg = r.error || "That didn't go through.";
+      render();
+    });
+  }
 
   function sign(player) {
     busy = true; msg = ""; render();

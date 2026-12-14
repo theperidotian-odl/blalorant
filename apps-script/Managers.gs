@@ -97,6 +97,7 @@ function doPost(e) {
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
     else if (req.action === "sign") out = askSign(team, req);
+    else if (req.action === "open") out = askOpen(team, req);
     else out = { ok: false, error: "Unknown action." };
   } catch (err) { out = { ok: false, error: "Something went wrong. Try again in a minute." }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -146,7 +147,10 @@ function privateTeam(code) {
   var reqs = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code; }).map(function (r) {
     return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), status: String(r[8] || "Pending") };
   }).reverse().slice(0, 30);
-  return { id: code, name: name, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
+  var packsHeld = sheetRows("Unopened Packs").map(function (r, i) { return { row: i + 1, team: String(r[0]).toUpperCase(), type: String(r[1] || ""), status: String(r[3] || "") }; })
+    .filter(function (p) { return p.row > 1 && p.team === code && (p.status === "Unopened" || p.status === "Requested"); })
+    .map(function (p) { return { id: p.row, type: p.type, status: p.status }; });
+  return { id: code, name: name, packs: packsHeld, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
 }
 
 var ODL_SHEET_ID = "17pkOeTa_zspTg2f8NMRxVq6ibZ5RkUdNy74JeA8aGOA";
@@ -230,6 +234,24 @@ function askSign(code, req) {
   return { ok: true, team: privateTeam(code) };
 }
 
+/** Opening a pack: marks it Requested, adds a Pending "Open pack" row (Qty column holds the pack's row) and pings the
+ *  commissioner, who opens it from the Packs menu. */
+function askOpen(code, req) {
+  var lock = LockService.getScriptLock(), type = ""; lock.waitLock(10000);
+  try {
+    var up = SpreadsheetApp.getActive().getSheetByName("Unopened Packs"), row = Math.floor(Number(req.pack) || 0);
+    var r = up && row > 1 && row <= up.getLastRow() ? up.getRange(row, 1, 1, 4).getValues()[0] : null;
+    if (!r || String(r[0]).toUpperCase() !== code || String(r[3]) !== "Unopened") return { ok: false, error: "That pack isn't waiting to be opened." };
+    type = String(r[1] || "");
+    up.getRange(row, 4).setValue("Requested");
+    var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
+    sh.appendRow([new Date(), code, "Open pack", type ? type + " pack" : "Pack", row, "", false, false, "Pending", ""]);
+    sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
+  } finally { lock.releaseLock(); }
+  pingCommish("📦 **" + teamLabel(code) + "** opened a" + (type ? " " + type : "") + " pack. Run Packs > Open the packs managers asked to open.");
+  return { ok: true, team: privateTeam(code) };
+}
+
 // ---------- commissioner pings ----------
 
 /** A private Discord channel for the commissioner: new requests (buy, use, sign) and finished buys and signings.
@@ -277,6 +299,7 @@ function applyApproved() {
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i], status = String(r[8] || "Pending");
     if (status !== "Pending" && status !== "Approved, waiting for match day to end") continue;
+    if (r[2] === "Open pack") continue; // opened from the Packs menu
     if (r[7] === true) { sh.getRange(i + 1, 9, 1, 2).setValues([["Rejected", now]]); continue; }
     if (r[6] !== true) continue;
     if (held) { if (status !== "Approved, waiting for match day to end") sh.getRange(i + 1, 9).setValue("Approved, waiting for match day to end"); continue; }
