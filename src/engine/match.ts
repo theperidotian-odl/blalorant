@@ -89,7 +89,11 @@ export interface MapResult {
   str1: number[]; str2: number[];
   rounds: Round[]; score: [number, number]; winner: 1 | 2;
 }
-export interface MatchResult { team1: string; team2: string; bestOf: number; veto: VetoStep[]; maps: MapResult[]; wins: [number, number]; winner: 1 | 2 }
+export interface MatchResult {
+  team1: string; team2: string; bestOf: number; veto: VetoStep[]; maps: MapResult[]; wins: [number, number]; winner: 1 | 2;
+  /** Both teams' line-ups on every picked map and the decider, in veto order, played or not. (Older frozen results lack it.) */
+  lineups?: { map: string; plan1: Plan; plan2: Plan }[];
+}
 
 /** Each player's strength on this map: stat x Valley-Peak roll + RANDBETWEEN(-50,60)/100. */
 export function mapStrength(plan: Plan, league: League, rng: Rng): number[] {
@@ -139,5 +143,6 @@ export function playMatch(team1: string, team2: string, league: League, rng: Rng
     const res = playMap(maps.length + 1, s.map, s.team, plans.get(s.map)!, league, rng, firstAtk);
     maps.push(res); if (res.winner === 1) wins[0]++; else wins[1]++;
   }
-  return { team1, team2, bestOf, veto: steps, maps, wins, winner: wins[0] > wins[1] ? 1 : 2 };
+  const lineups = order.map((s) => ({ map: s.map, plan1: plans.get(s.map)![0], plan2: plans.get(s.map)![1] }));
+  return { team1, team2, bestOf, veto: steps, maps, wins, winner: wins[0] > wins[1] ? 1 : 2, lineups };
 }

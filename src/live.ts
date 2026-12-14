@@ -38,7 +38,10 @@ export interface LiveMatch {
   /** The veto: [team 0/1/2, "ban" | "pick" | "decider", map]; shown from s until vt. */
   veto: [number, string, string][]; vt: number;
   m: LiveMap[];
+  /** Line-ups for every picked map and the decider, in veto order, played or not: [map, comp1, comp2, l1, l2]. */
+  lu: [string, string, string, Lineup, Lineup][];
 }
+type Lineup = [string, string, number][];
 
 /** Lays one played match out on the clock from `start` (ms since 1970). */
 export function liveMatch(key: string, m: MatchResult, ids: [string, string], start: number, clock: Clock, info: { label?: string; comp?: string; stage?: string } = {}): LiveMatch {
@@ -55,8 +58,11 @@ export function liveMatch(key: string, m: MatchResult, ids: [string, string], st
       p1: x.str1.map((v) => Math.round(v * 10) / 10), p2: x.str2.map((v) => Math.round(v * 10) / 10),
     };
   });
+  const lineup = (p: MatchResult["maps"][number]["plan1"]): Lineup => p.picks.map((q) => [q.player, q.agent, q.stat ?? 0] as [string, string, number]);
+  const lu: LiveMatch["lu"] = (m.lineups ?? m.maps.map((x) => ({ map: x.map, plan1: x.plan1, plan2: x.plan2 })))
+    .map((x) => [x.map, x.plan1.comp, x.plan2.comp, lineup(x.plan1), lineup(x.plan2)]);
   return {
-    k: key, label: info.label ?? "", comp: info.comp ?? "", stage: info.stage ?? "",
+    k: key, lu, label: info.label ?? "", comp: info.comp ?? "", stage: info.stage ?? "",
     t1: { id: ids[0], n: m.team1 }, t2: { id: ids[1], n: m.team2 }, s: start, e: ms(t), bo: m.bestOf, w: m.winner, wins: m.wins,
     veto: m.veto.map((v) => [v.team, v.action, v.map]), vt: ms(clock.vetoSec), m: maps,
   };

@@ -46,24 +46,27 @@
 
   // One table per team: a row per player, a column per map. A cell shows the agent, and the rating once the map is over.
   function players(m, t) {
-    var played = m.m.filter(function (x) { return x.s <= t; });
-    if (!played.length) return "";
-    var all = []; played.forEach(function (x) { if (x.e <= t) all = all.concat(x.p1 || [], x.p2 || []); });
+    // Every picked map and the decider, in veto order, with both line-ups (filled in before the map is played).
+    var cols = (m.lu && m.lu.length ? m.lu : m.m.map(function (x) { return [x.map, x.c1, x.c2, x.l1, x.l2]; })).map(function (c) {
+      return { map: c[0], l: [c[3], c[4]], x: m.m.filter(function (x) { return x.map === c[0]; })[0] };
+    });
+    if (!cols.length) return "";
+    var all = []; cols.forEach(function (c) { if (c.x && c.x.e <= t) all = all.concat(c.x.p1 || [], c.x.p2 || []); });
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
     function table(side, s) {
       var names = [];
-      played.forEach(function (x) { (s ? x.l2 : x.l1).forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
+      cols.forEach(function (c) { c.l[s].forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
       var h = '<table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
-        played.map(function (x) { return "<th>" + esc(x.map) + "</th>"; }).join("") + "</tr></thead><tbody>";
+        cols.map(function (c) { var st = !c.x ? " (not played)" : ""; return '<th class="' + (c.x && c.x.s <= t && c.x.e > t ? "now" : "") + '">' + esc(c.map) + (st ? '<span class="lv-np">' + st + "</span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
       names.forEach(function (n) {
         h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + esc(n) + "</td>";
-        played.forEach(function (x) {
-          var l = s ? x.l2 : x.l1, ps = (s ? x.p2 : x.p1) || [], i = -1;
+        cols.forEach(function (c) {
+          var l = c.l[s], i = -1;
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
-          if (i < 0) { h += "<td></td>"; return; }
-          var done = x.e <= t && ps[i] !== undefined;
+          if (i < 0) { h += '<td class="lv-bench">bench</td>'; return; }
+          var ps = c.x ? ((s ? c.x.p2 : c.x.p1) || []) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
           h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-ag">' + esc(l[i][1]) + (l[i][2] != null ? ' <span class="lv-pv" title="Proficiency">' + esc(l[i][2]) + "</span>" : "") + "</span>" +
-            '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="Map rating">' + (done ? ps[i].toFixed(1) : "–") + "</span></td>";
+            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="Map rating">' + (done ? ps[i].toFixed(1) : "–") + "</span>" : "") + "</td>";
         });
         h += "</tr>";
       });
