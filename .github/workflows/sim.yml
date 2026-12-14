@@ -1,35 +1,24 @@
 name: Daily sim
 
-# Every 5 minutes during the hours the games run (the shortest interval GitHub allows), so finished games reach the site and
-# Discord soon after they end. Before: every hour, on match days (Monday to Thursday, Eastern time). GitHub's cron is in UTC and
-# the league clock is Eastern time with daylight saving, so the schedule covers both. The first run of a match day should be
-# at 5am Eastern, before the 6am games: that is 09:00 UTC in summer and 10:00 UTC in winter. So the schedule starts at 09:00
-# UTC, and the "gate" job below skips any scheduled run that comes before 5am on the New York clock (the 09:xx UTC runs in
-# winter). The last playoff game ends about 7pm Eastern (23:00 UTC in summer, 00:00 UTC in winter).
-# Runs on hours with nothing to do change nothing and finish in under a minute. The job itself decides what is due.
-# The schedule is switched off until the match job exists (build step 5). Until then this workflow only publishes the site
-# when site/ changes on main. To switch it on, remove the # in front of the four lines below.
+# Freezes finished official matches (data/results), rebuilds the site's data from the Command Center and publishes the site,
+# then posts finished matches to Discord. The Ticker starts this every 5 minutes on match days; the schedule below is the
+# backup, plus a rebuild every 6 hours so the live page always has the next day of exhibitions (each build covers 24 hours).
 on:
-  # schedule:
-  #   - cron: "2-57/5 9-23 * * 1-4"
-  #   - cron: "2-57/5 0-1 * * 2-5"
-  # Approved match days outside Monday-Thursday get their own dated cron lines here (none yet).
-  # The hourly exhibition (USA vs Korea, see LIVE_TEST below): rebuild the live page's data every 6 hours (it covers 24 hours).
   schedule:
+    - cron: "2-57/5 * * * 3,4"
+    - cron: "2-57/5 * 22,23,24 12 *"
     - cron: "41 */6 * * *"
   workflow_dispatch:
     inputs:
       announce_baseline:
-        description: "Mark every match waiting for Discord as already posted, and send nothing (run once before going live if needed)"
+        description: "Mark every match waiting for Discord as already posted, and send nothing"
         type: boolean
         default: false
-  # A change to the website's files is published right away (the job is safe to run at any time; before 5am Eastern the gate
-  # below still holds it back, and the next scheduled run publishes the change).
   push:
     branches: [main]
-    paths: ["site/**", "src/teams.ts", "src/rosters.ts", "src/schedule.ts", "src/contenders.ts", "src/live.ts", "src/livetest.ts", "src/meta.ts", "src/logos.ts", "src/stats.ts", "src/engine/**", ".github/workflows/sim.yml"]
+    paths: ["site/**", "src/**", ".github/workflows/sim.yml"]
 
-# One run at a time: a run never starts while another is still working on the same sheet and data.
+# One run at a time: a run never starts while another is still working on the same data.
 concurrency:
   group: sim
   cancel-in-progress: false
@@ -37,29 +26,10 @@ concurrency:
 permissions:
   contents: write
 
-# The hourly exhibition match on the live page (United States vs Korea, a new match every hour). "off" switches it off.
-env:
-  LIVE_TEST: "on"
-
 jobs:
-  gate:
-    runs-on: ubuntu-latest
-    outputs:
-      go: ${{ steps.clock.outputs.go }}
-    steps:
-      - id: clock
-        run: |
-          hour=$(TZ=America/New_York date +%-H)
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$hour" -ge 5 ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; echo "Before 5am Eastern: nothing to do yet"; fi
-
   sim:
-    needs: gate
-    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    outputs:
-      changed: ${{ steps.job.outputs.changed }}
-      live: ${{ steps.job.outputs.live }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -67,21 +37,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Run the sim
+      - name: Freeze finished matches
         id: job
-        # Until the match job exists there is nothing to simulate: report "no change" and only publish the site.
-        run: |
-          if [ -f src/jobcli.ts ]; then npm run job; else echo "No match job yet"; echo "changed=false" >> "$GITHUB_OUTPUT"; echo "live=$([ "$LIVE_TEST" = on ] && echo true || echo false)" >> "$GITHUB_OUTPUT"; fi
+        run: npm run -s job
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           COMMAND_CENTER_SHEET_ID: ${{ secrets.COMMAND_CENTER_SHEET_ID }}
       - name: Commit the new results
-        if: always() && steps.job.outputs.changed == 'true'
+        if: steps.job.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
-          git commit -m "Update results"
+          git commit -m "Record finished matches"
           for attempt in 1 2 3 4; do
             git push && exit 0
             git pull --rebase origin "${GITHUB_REF_NAME}"
@@ -89,39 +57,18 @@ jobs:
           done
           exit 1
       - name: Build the site
+        run: |
+          mkdir -p _site && cp -r site/. _site/
+          npm run -s build -- _site
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           COMMAND_CENTER_SHEET_ID: ${{ secrets.COMMAND_CENTER_SHEET_ID }}
-        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
-        run: |
-          cp -r site/. _site/
-          # The team list comes from the Command Center's Teams tab. If the sheet can't be read, the site keeps site/branding.json.
-          npm run -s teams -- _site/branding.json || echo "::warning::Could not read the Teams tab; the site keeps its previous team list"
-          # Team rosters (name, role, nation, club and Olympics team only) from the Players tab.
-          npm run -s rosters -- _site/rosters.json || echo "::warning::Could not read the Players tab; the rosters page shows no players"
-          # The Meta Heroes bar on the Live Games page (Hero meta tab: heroes per slot, no numbers).
-          npm run -s meta -- _site/meta.json || echo "::warning::Could not read the Hero meta tab; the Live Games page shows no meta bar"
-          # The simulation calendar (Calendar tab): the sim date in the header, on live cards, and for player ages.
-          npm run -s calendar -- _site/calendar.json || echo "::warning::Could not read the Calendar tab; the header shows no sim date"
-          # Map line-ups: tests any team not yet tested for a map (written to the Line-ups tab) and the public line-ups.
-          npm run -s lineups -- _site/lineups.json || echo "::warning::Could not test or read the line-ups; matches use the Line-ups tab as it is"
-          # Team logos (Drive "Team logos" folder, CODE.png): logos/ + logos.json. Without them every team keeps its emoji.
-          npm run -s logos -- _site || echo "::warning::Could not read the Team logos folder; teams show their emoji"
-          # The schedule (Contenders groups from the Groups tab, laid out on the event dates).
-          npm run -s schedule -- _site/data/schedule.json || echo "::warning::Could not build the schedule; the schedule page says it is not published yet"
-          # The hourly exhibition for the live page (next 24 hours), unless LIVE_TEST is "off".
-          if [ "$LIVE_TEST" = on ]; then npm run -s livetest -- _site/data/live.dat || echo "::warning::Could not build the exhibition matches"; fi
-          npm run -s stats -- _site/data/stats.json || echo "::warning::Could not build the stats; the Stats page shows only the newest matches"
-          # The saved play-by-play of finished games (committed in data/plays), for the game pages the standings grid links to.
-          if [ -d data/plays ]; then mkdir -p _site/data && cp -r data/plays _site/data/; fi
       - uses: actions/upload-pages-artifact@v3
-        if: always() && (steps.job.outputs.changed == 'true' || steps.job.outputs.live == 'true' || github.event_name == 'push')
         with:
           path: _site
 
   deploy:
     needs: sim
-    if: always() && (needs.sim.outputs.changed == 'true' || needs.sim.outputs.live == 'true' || github.event_name == 'push')
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -133,13 +80,10 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # Posts finished games to Discord, only after the site is published (so every link in a post works). A problem here never
-  # fails the sim or the deploy: it only shows up as a warning on the run, and the unposted games are tried again next run.
+  # Posts finished official matches to Discord, only after the site is published (so every link works). A problem here never
+  # fails the sim or the deploy; unposted matches are tried again next run.
   announce:
     needs: [sim, deploy]
-    # Runs after every successful sim run (it is quick when nothing is waiting), so the 4:20 PM standings go out even when no
-    # match ended in that run. Only official matches are ever queued (by the match job); exhibitions never are.
-    if: always() && needs.sim.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -152,16 +96,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Post the finished games
+      - name: Post the finished matches
         run: npm run -s announce -- ${{ inputs.announce_baseline && '--baseline' || '' }}
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       - name: Record what was posted
-        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          [ -f data/announce.json ] || exit 0   # nothing has been recorded yet
+          [ -f data/announce.json ] || exit 0
           git add data/announce.json
           git diff --cached --quiet && exit 0
           git commit -m "Record Discord posts"
