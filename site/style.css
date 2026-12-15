@@ -209,3 +209,8 @@ dialog.recap-dialog .lv-list { padding: 0; }
 .pr-key summary::-webkit-details-marker { display: none; }
 .pr-key p { margin: 8px 0 0; line-height: 1.5; }
 .pr-sw { display: inline-block; padding: 0 6px; border-radius: 4px; font-weight: 700; }
+/* Proficiency vs growth rate marks */
+.pm { font-size: .8em; font-weight: 800; }
+.pm.up { color: #0a8a1f; }
+.pm.down { color: #c0182b; }
+.pm.even { color: #111; }

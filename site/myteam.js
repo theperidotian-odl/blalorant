@@ -28,18 +28,18 @@
       '<p class="muted small">Don\'t have a code? Ask the commissioner. Codes are private: no names or emails are kept.</p>';
   }
 
-  function table(title, sub, agents, rows, style) {
+  function table(title, sub, agents, rows, style, mark) {
     if (!agents.length) return '<h4>' + esc(title) + '</h4><p class="muted pad">' + esc(sub) + "</p>";
     var head = '<tr><th class="rowh">Player</th>' + agents.map(function (a) { return '<th class="agh" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
     return "<h4>" + esc(title) + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
-      rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v, a, r) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v, a, r) + '">' + esc(v) + (mark ? mark(v, a, r) : "") + "</td>"; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
   }
 
   function view() {
     var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
     var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
-    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
+    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
     var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
       t.items.map(function (it, i) {
         return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +

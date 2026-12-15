@@ -85,18 +85,28 @@
   // Expected proficiency at a level for a growth rate: 1 to start, then each level after the first adds 1 with a
   // growth-rate % chance (PGPv2 rolls levels 2-10 that way; LevelUp.gs rolls each later level the same way). Never above level.
   function expected(level, gr) { return Math.min(level, 1 + (level - 1) * gr / 100); }
-  // Proficiency: red at 1, yellow at the expected value for this agent's growth rate, vibrant green at the player's level (the cap).
-  function profStyle(v, level, gr) {
-    var L = Math.max(2, Number(level) || 10), e = gr === null || gr === undefined || gr === "" ? (1 + L) / 2 : expected(L, Number(gr));
-    e = Math.min(L - 0.01, Math.max(1.01, e));
-    return blend([[1, 0, 85, 72], [e, 55, 95, 66], [L, 120, 80, 48]], Number(v));
+  // Proficiency (Peridot 12/15): a fixed scale per player, red at 1, yellow halfway, vibrant green at the player's level
+  // (the cap), so the colour shows the player's real strengths. The growth rate is compared separately by profMark().
+  function profStyle(v, level) {
+    var L = Math.max(2, Number(level) || 10);
+    return blend([[1, 0, 85, 72], [(1 + L) / 2, 55, 95, 66], [L, 120, 80, 48]], Number(v));
+  }
+  // Against the growth rate's expected value: green up arrow if above it rounded up, red down arrow if below it rounded
+  // down, black dash if it is the expected value rounded either way.
+  function profMark(v, level, gr) {
+    if (gr === null || gr === undefined || gr === "") return "";
+    var e = expected(Math.max(1, Number(level) || 10), Number(gr)), x = Number(v);
+    if (x > Math.ceil(e)) return ' <span class="pm up" title="Better than its growth rate suggests">▲</span>';
+    if (x < Math.floor(e)) return ' <span class="pm down" title="Worse than its growth rate suggests">▼</span>';
+    return ' <span class="pm even" title="About what its growth rate suggests">–</span>';
   }
   // Growth rate, fixed scale (Peridot 12/15): red at 15 (lowest), yellow at 49.5 (median), green at 84 (highest).
   function grStyle(v) { return blend([[15, 0, 85, 72], [49.5, 55, 95, 66], [84, 120, 80, 48]], Number(v)); }
   // Proficiency style for a player by name (level and growth rate from players.json).
-  function profStyleFor(n, agent, v) {
+  function profStyleFor(n, agent, v) { var c = cards[n]; return profStyle(v, c ? c.lvl : 10); }
+  function profMarkFor(n, agent, v) {
     var c = cards[n], i = (rep.agents || []).indexOf(agent);
-    return profStyle(v, c ? c.lvl : 10, c && c.gr && i >= 0 ? c.gr[i] : null);
+    return profMark(v, c ? c.lvl : 10, c && c.gr && i >= 0 ? c.gr[i] : null);
   }
   function report(n) {
     var c = cards[n]; if (!c) return "";
@@ -113,15 +123,16 @@
     var sw = function (st, t) { return '<span class="pr-sw" style="' + st + '">' + t + "</span>"; }, L = Number(c.lvl) || 10;
     h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors mean?</summary>' +
       "<p><b>Proficiency</b> is how good the player is on that agent right now. It can never go above their level (" + esc(L) + "). " +
-      sw(profStyle(1, L, 49.5), "red") + " is 1, " + sw(profStyle(L, L, 49.5), "green") + " is their level, and " + sw(profStyle(expected(L, 49.5), L, 49.5), "yellow") +
-      " is about what you would expect for that agent's growth rate at this level. Greener than yellow means better than expected.</p>" +
+      sw(profStyle(1, L), "red") + " is 1, " + sw(profStyle((1 + L) / 2, L), "yellow") + " is halfway, and " + sw(profStyle(L, L), "green") + " is their level, so the colors show the player's real strengths.</p>" +
+      "<p>The mark next to it compares that with the agent's growth rate (what you would expect at this level): " +
+      '<span class="pm up">▲</span> better than expected, <span class="pm even">–</span> about as expected, <span class="pm down">▼</span> worse than expected.</p>' +
       "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "red") + " is the lowest (15), " +
       sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "green") + " the highest (84).</p></details>";
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
       order.map(function (a) {
         var i = idx[a], pv = c.prof[i], g = c.gr[i], off = meta.indexOf(a) < 0;
         return "<tr" + (off ? ' class="off"' : "") + '><td><span class="agent-chip" style="' + agentStyle(a) + '">' + esc(a) + "</span>" + (off ? ' <span class="pr-tag">off-meta</span>' : "") + "</td>" +
-          '<td class="num" style="' + profStyle(pv, c.lvl, g) + '">' + esc(pv) + "</td>" +
+          '<td class="num" style="' + profStyle(pv, c.lvl) + '">' + esc(pv) + profMark(pv, c.lvl, g) + "</td>" +
           (g === null || g === undefined ? "<td>–</td>" : '<td class="num" style="' + grStyle(g) + '">' + esc(g) + "</td>") + "</tr>";
       }).join("") + "</tbody></table></div>" +
       '<p class="muted pr-note">Meta agents (used in the comps) first, most-used first; then off-meta agents.</p>';
@@ -165,5 +176,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  window.Common = { prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();
