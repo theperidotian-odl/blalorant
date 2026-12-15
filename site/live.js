@@ -65,7 +65,7 @@
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += '<td class="lv-bench">bench</td>'; return; }
           var ps = c.x ? ((s ? c.x.p2 : c.x.p1) || []) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
-          h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-ag">' + esc(l[i][1]) + (l[i][2] != null ? ' <span class="lv-pv" title="Proficiency">' + esc(l[i][2]) + "</span>" : "") + "</span>" +
+          h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-ag">' + esc(l[i][1]) + (C.prof(l[i][0], l[i][1], l[i][2]) != null ? ' <span class="lv-pv" title="Proficiency">' + esc(C.prof(l[i][0], l[i][1], l[i][2])) + "</span>" : "") + "</span>" +
             (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="Map rating">' + (done ? ps[i].toFixed(1) : "–") + "</span>" : "") + "</td>";
         });
         h += "</tr>";

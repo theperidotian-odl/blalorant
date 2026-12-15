@@ -24,7 +24,7 @@ export interface LiveMap {
   /** Who picked the map: 1 or 2, 0 = the decider. */
   pk: 0 | 1 | 2;
   /** Each team's comp name and line-up: [player, agent, proficiency (Current Stat on that agent)]. */
-  c1: string; c2: string; l1: [string, string, number][]; l2: [string, string, number][];
+  c1: string; c2: string; l1: [string, string, number | null][]; l2: [string, string, number | null][];
   s: number; e: number; w: 1 | 2; sc: [number, number];
   /** Each player's map rating (rolled strength, 1 decimal), same order as l1 / l2. The page shows it once the map ends. */
   p1: number[]; p2: number[];
@@ -41,7 +41,14 @@ export interface LiveMatch {
   /** Line-ups for every picked map and the decider, in veto order, played or not: [map, comp1, comp2, l1, l2]. */
   lu: [string, string, string, Lineup, Lineup][];
 }
-type Lineup = [string, string, number][];
+type Lineup = [string, string, number | null][];
+
+/** A copy without proficiency (Current Stat) in the line-ups: proficiency is shown only to someone who has scouted the
+ *  player (🪪), so it is left out of public files unless "Scouting for everyone" is on, and never frozen into history. */
+export function hideStats(m: LiveMatch): LiveMatch {
+  const strip = (l: Lineup): Lineup => l.map(([p, a]) => [p, a, null]);
+  return { ...m, m: m.m.map((x) => ({ ...x, l1: strip(x.l1), l2: strip(x.l2) })), lu: m.lu.map(([map, c1, c2, l1, l2]) => [map, c1, c2, strip(l1), strip(l2)]) };
+}
 
 /** Lays one played match out on the clock from `start` (ms since 1970). */
 export function liveMatch(key: string, m: MatchResult, ids: [string, string], start: number, clock: Clock, info: { label?: string; comp?: string; stage?: string } = {}): LiveMatch {

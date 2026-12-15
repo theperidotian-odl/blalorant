@@ -81,6 +81,10 @@ assert.equal((JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) a
 // Nothing in the published data gives away a player's stats.
 const pub = readFileSync(join(out, "rosters.json"), "utf8") + JSON.stringify(live);
 assert.ok(!/valley|peak|"stats"/i.test(pub));
+// Scouting off: no proficiency anywhere public (shown only to someone who scouted the player).
+assert.ok(!/"prof"|"best"/.test(pub));
+assert.ok(live.matches.every((m) => (m as unknown as { lu: [string, string, string, unknown[][], unknown[][]][] }).lu.every((x) => [...x[3], ...x[4]].every((q) => q[2] === null))));
+assert.ok((JSON.parse(readFileSync(join(out, "rosters.json"), "utf8")) as { teams: { comps: { picks: unknown[][] }[] }[] }).teams.every((t) => t.comps.every((c) => c.picks.every((q) => q[2] === null))));
 // players.json: public cards only unless Scouting for everyone is On; never Valley or Peak.
 const cards = readFileSync(join(out, "players.json"), "utf8");
 assert.ok(!/valley|peak/i.test(cards)); assert.ok(!/"prof"|"gr"/.test(cards));
