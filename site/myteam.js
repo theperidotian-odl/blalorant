@@ -36,6 +36,24 @@
       "</tbody></table></div>";
   }
 
+  // The team's comps on every map, as on Rosters (from rosters.json, loaded once).
+  var rosterData = null;
+  C.getJson("rosters.json").then(function (d) { rosterData = d; if (team) render(); });
+  function compTable(id) {
+    var rt = rosterData && (rosterData.teams || []).filter(function (x) { return x.id === id; })[0];
+    if (!rosterData) return "<h4>Comps by map</h4><p class=\"muted pad\">Loading…</p>";
+    var maps = rt ? rt.comps || [] : [];
+    if (!maps.length) return '<h4>Comps by map</h4><p class="muted pad">' + (rt && rt.players.length ? "Your team needs five players for its comps." : "No players yet.") + "</p>";
+    var head = '<tr><th class="rowh">Map</th>' + rt.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
+    var rows = maps.map(function (c) {
+      return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + rt.players.map(function (p) {
+        var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
+        return pick ? '<td class="ag" style="' + C.agentStyle(pick[1]) + '">' + esc(pick[1]) + (C.prof(pick[0], pick[1], pick[2]) != null ? '<span class="pv" title="Proficiency">' + esc(C.prof(pick[0], pick[1], pick[2])) + "</span>" : "") + "</td>" : '<td class="ag bench">bench</td>';
+      }).join("") + "</tr>";
+    }).join("");
+    return '<h4>Comps by map</h4><div class="scroll"><table class="comps"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
+  }
+
   function view() {
     var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
     var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
@@ -68,7 +86,7 @@
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
-      growth + onMeta + off +
+      compTable(t.id) + growth + onMeta + off +
       "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
