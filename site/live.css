@@ -102,12 +102,12 @@
 .lv-card .vr-c:not(.atk):not(.def) { background: color-mix(in srgb, #000 12%, var(--tpanel, #efefef)); }
 /* Dark mode: striped and hovered rows take the page dark stripe colour, so their text turns light (the page ink). */
 .lv-card .lv-pl tbody tr:nth-child(even) td:not(.lv-r), .lv-card .lv-pl tbody tr:hover td:not(.lv-r) { color: var(--ink); }
-/* A round just won: the map total flashes once in the side's colour. */
+/* A round just won: the map total flashes three times in the side's colour. */
 @keyframes vrFlashAtk { 0% { background: #e05b5b; color: #fff; } 100% { background: transparent; } }
 @keyframes vrFlashDef { 0% { background: #2fae95; color: #fff; } 100% { background: transparent; } }
 .vr-sc { border-radius: 8px; padding: 0 6px; }
-.vr-sc.flash-atk { animation: vrFlashAtk .7s ease-out 1; }
-.vr-sc.flash-def { animation: vrFlashDef .7s ease-out 1; }
+.vr-sc.flash-atk { animation: vrFlashAtk .7s ease-out 3; }
+.vr-sc.flash-def { animation: vrFlashDef .7s ease-out 3; }
 @media (prefers-reduced-motion: reduce) { .vr-sc.flash-atk, .vr-sc.flash-def { animation-duration: .01s; } }
 /* Phones: the player tables scroll sideways inside their pane (the pane keeps its rounded edge); the card never makes the
    page wider than the screen. */

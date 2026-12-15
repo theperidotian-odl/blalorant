@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {}, prevRounds = {};
+  var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {}, prevRounds = {}, flashUntil = {};
 
   function team(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n }; }
   function flag(side, cls) { return B.mark(side.id, cls) || ""; }
@@ -85,7 +85,10 @@
     r.forEach(function (q) { ad[q[1] - 1][q[2] === q[1] ? 0 : 1]++; });
     var who = veto ? (veto[0] ? team(veto[0] === 1 ? m.t1 : m.t2).name + " pick" : "Decider") : "";
     var now = x && x.s <= t && !over, side = now ? (x.r[r.length] || x.r[x.r.length - 1])[2] : 0;
-    var key = m.k + "|" + i, prev = prevRounds[key], flash = prev !== undefined && r.length > prev;
+    // A new round keeps its flash class for the whole animation (three flashes), so redraws in between don't cut it short.
+    var key = m.k + "|" + i, prev = prevRounds[key];
+    if (prev !== undefined && r.length > prev) flashUntil[key] = Date.now() + 2300;
+    var flash = Date.now() < (flashUntil[key] || 0);
     prevRounds[key] = r.length;
     function sideBlock(s) {
       var won = over && x.w === s + 1, sd = s ? m.t2 : m.t1;
