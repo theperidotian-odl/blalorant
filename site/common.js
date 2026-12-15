@@ -91,15 +91,8 @@
     var L = Math.max(2, Number(level) || 10);
     return blend([[1, 0, 85, 72], [(1 + L) / 2, 55, 95, 66], [L, 120, 80, 48]], Number(v));
   }
-  // Against the growth rate's expected value: green up arrow if above it rounded up, red down arrow if below it rounded
-  // down, black dash if it is the expected value rounded either way.
-  function profMark(v, level, gr) {
-    if (gr === null || gr === undefined || gr === "") return "";
-    var e = expected(Math.max(1, Number(level) || 10), Number(gr)), x = Number(v);
-    if (x > Math.ceil(e)) return ' <span class="pm up" title="Better than its growth rate suggests">▲</span>';
-    if (x < Math.floor(e)) return ' <span class="pm down" title="Worse than its growth rate suggests">▼</span>';
-    return ' <span class="pm even" title="About what its growth rate suggests">–</span>';
-  }
+  // Marks vs growth rate removed (Peridot 12/15): kept as a no-op so callers stay simple.
+  function profMark() { return ""; }
   // Growth rate, fixed scale (Peridot 12/15): red at 15 (lowest), yellow at 49.5 (median), green at 84 (highest).
   function grStyle(v) { return blend([[15, 0, 85, 72], [49.5, 55, 95, 66], [84, 120, 80, 48]], Number(v)); }
   // Proficiency style for a player by name (level and growth rate from players.json).
@@ -121,13 +114,10 @@
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
     var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
     var sw = function (st, t) { return '<span class="pr-sw" style="' + st + '">' + t + "</span>"; }, L = Number(c.lvl) || 10;
-    h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors and symbols mean?</summary>' +
+    h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors mean?</summary>' +
       "<p><b>Proficiency</b> is how good the player is on that agent right now. It can never go above their level (" + esc(L) + "). " +
       sw(profStyle(1, L), "red") + " is 1, " + sw(profStyle((1 + L) / 2, L), "yellow") + " is halfway, and " + sw(profStyle(L, L), "green") + " is their level, so the colors show the player's real strengths.</p>" +
-      "<p>The symbol next to each proficiency compares it with what the agent's growth rate would give at this level " +
-      "(1 + (level − 1) × growth rate ÷ 100, the average): " +
-      '<span class="pm up">▲</span> better than expected, <span class="pm even">–</span> as expected (the average rounded down or up), <span class="pm down">▼</span> worse than expected.</p>' +
-      "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "red") + " is the lowest (15), " +
+            "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "red") + " is the lowest (15), " +
       sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "green") + " the highest (84).</p></details>";
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
       order.map(function (a) {
