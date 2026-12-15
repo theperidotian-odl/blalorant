@@ -161,3 +161,8 @@ dialog.fv-dialog .pr-head h2 { font-size: 1.1rem; }
   .fv-agents { column-gap: 24px; }
   .fv-pl { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
 }
+/* Agent, proficiency and rating stay on one line, however long the agent's name. */
+.lv-cw { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lv-cw .lv-ag { white-space: nowrap; }
+.lv-cw .lv-rt { float: none; margin-left: auto; flex: none; }
+.lv-card .lv-pl td.lv-r { width: 172px; min-width: 172px; }
