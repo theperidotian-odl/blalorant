@@ -121,11 +121,12 @@
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
     var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
     var sw = function (st, t) { return '<span class="pr-sw" style="' + st + '">' + t + "</span>"; }, L = Number(c.lvl) || 10;
-    h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors mean?</summary>' +
+    h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors and symbols mean?</summary>' +
       "<p><b>Proficiency</b> is how good the player is on that agent right now. It can never go above their level (" + esc(L) + "). " +
       sw(profStyle(1, L), "red") + " is 1, " + sw(profStyle((1 + L) / 2, L), "yellow") + " is halfway, and " + sw(profStyle(L, L), "green") + " is their level, so the colors show the player's real strengths.</p>" +
-      "<p>The mark next to it compares that with the agent's growth rate (what you would expect at this level): " +
-      '<span class="pm up">▲</span> better than expected, <span class="pm even">–</span> about as expected, <span class="pm down">▼</span> worse than expected.</p>' +
+      "<p>The symbol next to each proficiency compares it with what the agent's growth rate would give at this level " +
+      "(1 + (level − 1) × growth rate ÷ 100, the average): " +
+      '<span class="pm up">▲</span> better than expected, <span class="pm even">–</span> as expected (the average rounded down or up), <span class="pm down">▼</span> worse than expected.</p>' +
       "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "red") + " is the lowest (15), " +
       sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "green") + " the highest (84).</p></details>";
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
