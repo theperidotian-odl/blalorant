@@ -42,7 +42,7 @@ function setupTabs() {
   ensure(ss, "Managers", ["Team", "Code hash", "Balance"]);
   ensure(ss, "Items", ["Item", "Price", "Description"]);
   var p = ensure(ss, "Pending", ["Requested (ET)", "Team", "Action", "Item", "Qty", "Note", "Approve", "Reject", "Status", "Done (ET)"]);
-  p.getRange("G2:H1000").insertCheckboxes();
+  // No checkboxes are pre-filled: each request row gets its own (pre-filled empty rows would make appendRow write below them).
   salt(); // makes the salt the first time
   SpreadsheetApp.getUi().alert("Manager tabs are ready. Use Managers > New code for a team… to make a code.");
 }
