@@ -218,8 +218,16 @@
       '<span class="fv-sc"><span class="fv-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + "</span><b>" + st.w[0] + " : " + st.w[1] + '</b><span class="fv-bo">Bo' + m.bo + "</span></span>" +
       '<span class="fv-t r">' + esc(team(m.t2).name) + " " + flag(m.t2) + "</span></div>" +
       '<div class="fv-sub">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + "</div>" +
-      (t < m.vt ? '<p class="muted small">Map veto in progress…</p>' : '<ul class="fv-maps">' + maps + "</ul>" +
+      (t < m.vt ? '<p class="muted small">Map veto in progress…</p>' : '<ul class="fv-maps">' + maps + "</ul>" + progress(m, t, st, need, curName) +
         '<div class="fv-agents"><div class="fv-on">Agents on ' + esc(curName) + "</div>" + side(0) + side(1) + "</div>") + "</article>";
+  }
+  // The full round-by-round block (as on Live) for the map on show; desktop only (hidden on phones by CSS).
+  function progress(m, t, st, need, curName) {
+    var i = -1; m.m.forEach(function (x, j) { if (x.map === curName) i = j; });
+    if (i < 0) return "";
+    var key = m.k + "|" + i, saved = prevRounds[key], h = mapBlock(m, m.m[i], i, t, need, st);
+    prevRounds[key] = saved; // the Live page's own redraw decides when a new round flashes
+    return '<div class="fv-prog">' + h + "</div>";
   }
   function focusRender(liveNow, t) {
     if (!focusDlg || !focusDlg.open) return;

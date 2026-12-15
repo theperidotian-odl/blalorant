@@ -147,3 +147,10 @@ dialog.fv-dialog::backdrop { background: rgba(0,0,0,.55); }
 .fv-pl li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: .8rem; }
 .fv-pl .agent-chip { flex: none; min-width: 5.5em; text-align: center; }
 .fv-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-prog { margin: 4px 0 10px; }
+.fv-prog > * { margin: 0; }
+@media (max-width: 899px) { .fv-prog { display: none; } }
+@media (min-width: 900px) {
+  .fv-grid { grid-template-columns: repeat(auto-fill, minmax(min(960px, 100%), 1fr)); }
+  .fv-agents { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+}
