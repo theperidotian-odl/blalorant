@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { easternToMs, parseWhen } from "./calendar.js";
 import { playMatch, rosterOf } from "./engine/match.js";
 import type { Clock, League } from "./engine/types.js";
-import { liveMatch, type LiveMatch } from "./live.js";
+import { hideStats, liveMatch, type LiveMatch } from "./live.js";
 import { makeRng } from "./rng.js";
 import type { SheetsApi } from "./sheet/api.js";
 import type { BrandTeam } from "./teams.js";
@@ -63,7 +63,7 @@ export function readFrozen(dir = RESULTS_DIR): Map<string, LiveMatch> {
 
 export function freeze(m: LiveMatch, dir = RESULTS_DIR): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, `${m.k}.json`), JSON.stringify(m) + "\n");
+  writeFileSync(join(dir, `${m.k}.json`), JSON.stringify(hideStats(m)) + "\n");
 }
 
 /** Every official match that has started by `until`: the frozen copy if there is one, otherwise played now. A match whose

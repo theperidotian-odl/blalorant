@@ -116,5 +116,13 @@
     if (b) { e.preventDefault(); openReport(b.getAttribute("data-player")); }
   });
 
-  window.Common = { playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  /** Proficiency (Current Stat) of a scouted player on an agent; null when the player isn't scouted (🪪). `shown` is a
+   *  value published with the page (only there when scouting is on for everyone): used first, so a finished map keeps
+   *  the value it was played with. */
+  function prof(n, agent, shown) {
+    var c = cards[n]; if (!c || !c.prof) return null;
+    if (shown !== undefined && shown !== null) return shown;
+    var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
+  }
+  window.Common = { prof: prof, scouted: scouted, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

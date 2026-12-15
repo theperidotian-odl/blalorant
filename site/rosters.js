@@ -12,23 +12,26 @@
     var rows = maps.map(function (c) {
       return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + t.players.map(function (p) {
         var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
-        return pick ? '<td class="ag" style="' + C.agentStyle(pick[1]) + '">' + esc(pick[1]) + (pick[2] != null ? '<span class="pv" title="Proficiency">' + esc(pick[2]) + "</span>" : "") + "</td>" : '<td class="ag bench">bench</td>';
+        return pick ? '<td class="ag" style="' + C.agentStyle(pick[1]) + '">' + esc(pick[1]) + (C.prof(pick[0], pick[1], pick[2]) != null ? '<span class="pv" title="Proficiency">' + esc(C.prof(pick[0], pick[1], pick[2])) + "</span>" : "") + "</td>" : '<td class="ag bench">bench</td>';
       }).join("") + "</tr>";
     }).join("");
     return '<h4>Comps by map</h4><div class="scroll"><table class="comps"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
   function heat(v) { var f = Math.max(0, Math.min(1, (v - 1) / 8)); return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
   function profTable(t, meta) {
-    if (!meta.length || !t.players.length || !t.players[0].prof) return "";
+    // Only players you have scouted (🪪) show their proficiency.
+    var seen = t.players.filter(function (p) { return C.scouted(p.n); });
+    if (!meta.length || !t.players.length) return "";
+    if (!seen.length) return '<h4>Proficiency on meta agents</h4><p class="muted pad">Shown only for players you have scouted 🪪.</p>';
     var head = '<tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th><th>Item</th>' + meta.map(function (m) {
       return '<th class="agh" style="' + C.agentStyle(m[0]) + '" title="In ' + m[1] + ' of the comps">' + esc(m[0]) + '<span class="cnt">' + m[1] + "</span></th>";
     }).join("") + "</tr>";
-    var rows = t.players.map(function (p) {
+    var rows = seen.map(function (p) {
       var cd = C.card(p.n) || {};
       return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) : '<span class="muted">–</span>') + "</td>" +
-        p.prof.map(function (v) { return '<td class="num" style="' + heat(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
+        meta.map(function (m) { var v = C.prof(p.n, m[0]); return v == null ? "<td>–</td>" : '<td class="num" style="' + heat(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
     }).join("");
-    return '<h4>Proficiency on meta agents <span class="muted">(most-used in the comps first; the small number is how many comps use the agent)</span></h4>' +
+    return '<h4>Proficiency on meta agents <span class="muted">(players you have scouted 🪪 only; most-used agents first; the small number is how many comps use the agent)</span></h4>' +
       '<div class="scroll"><table class="prof"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
   function faTable(fa) {
