@@ -46,7 +46,10 @@
   function render(r) {
     var teams = (r && r.teams) || [], meta = (r && r.meta) || [], fol = B.followed && B.followed();
     if (!teams.length) { box.innerHTML = '<p class="muted">No rosters yet.</p>'; return; }
-    teams.sort(function (a, b) { var x = B.byId(a.id), y = B.byId(b.id); return (x ? x.name : a.id).localeCompare(y ? y.name : b.id); });
+    var mine = ""; try { mine = sessionStorage.getItem("blalorant.mgrteam") || localStorage.getItem("blalorant.mgrteam") || ""; } catch (e) {}
+    // The browser's team goes first: the followed team, else the team a manager is logged in as on My Team.
+    var top = fol || mine;
+    teams.sort(function (a, b) { if ((a.id === top) !== (b.id === top)) return a.id === top ? -1 : 1; var x = B.byId(a.id), y = B.byId(b.id); return (x ? x.name : a.id).localeCompare(y ? y.name : b.id); });
     box.innerHTML = '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +

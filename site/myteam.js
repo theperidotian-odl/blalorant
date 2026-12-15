@@ -5,11 +5,11 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("myteam");
-  var KEY = "blalorant.mgrcode", url = "", code = "", team = null, busy = false, msg = "";
+  var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", url = "", code = "", team = null, busy = false, msg = "";
 
   function saved() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   function save(c, remember) { try { sessionStorage.setItem(KEY, c); if (remember) localStorage.setItem(KEY, c); else localStorage.removeItem(KEY); } catch (e) {} }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch (e) {} code = ""; team = null; msg = ""; render(); }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); } catch (e) {} code = ""; team = null; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -105,7 +105,7 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok) { code = c; team = r.team; scoutAll(); save(c, remember); }
+      if (r.ok) { code = c; team = r.team; scoutAll(); save(c, remember); try { sessionStorage.setItem(KEY_T, team.id); if (remember) localStorage.setItem(KEY_T, team.id); else localStorage.removeItem(KEY_T); } catch (e) {} }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });
