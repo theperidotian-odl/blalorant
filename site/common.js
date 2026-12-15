@@ -92,7 +92,13 @@
     return blend([[1, 0, 85, 72], [e, 55, 95, 66], [L, 120, 80, 48]], Number(v));
   }
   // Growth rate, fixed scale: cyan at 15 (lowest), yellow at 49.5 (median), magenta at 84 (highest).
-  function grStyle(v) { return blend([[15, 185, 85, 62], [49.5, 55, 95, 66], [84, -60, 80, 70]], Number(v)); }
+  // Blended as RGB (not around the colour wheel), so the in-between values are mixes of the two ends, not green or orange.
+  function grStyle(v) {
+    var st = [[15, 80, 220, 235], [49.5, 245, 235, 90], [84, 235, 110, 235]], x = Math.max(15, Math.min(84, Number(v)));
+    var a = x <= 49.5 ? st[0] : st[1], b = x <= 49.5 ? st[1] : st[2], f = (x - a[0]) / (b[0] - a[0]);
+    var c = [1, 2, 3].map(function (k) { return Math.round(a[k] + (b[k] - a[k]) * f); });
+    return "background:rgb(" + c.join(",") + ");color:#111";
+  }
   // Proficiency style for a player by name (level and growth rate from players.json).
   function profStyleFor(n, agent, v) {
     var c = cards[n], i = (rep.agents || []).indexOf(agent);
