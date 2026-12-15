@@ -188,6 +188,9 @@
       Array.prototype.forEach.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e, i) { if (sx[i]) e.scrollLeft = sx[i]; });
     }
   }
+  // The Schedule page borrows the match card for its recaps.
+  window.LiveCard = { card: card };
+  if (!document.body.classList.contains("livepage")) return;
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
   B.ready.then(function () { return C.playersReady; }).then(load).then(function () {

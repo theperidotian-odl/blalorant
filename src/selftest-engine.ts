@@ -93,6 +93,16 @@ const pr = playerReports([], { players: [{ name: "A", team: "X", nation: "N", le
 assert.equal(JSON.stringify(pr).includes("0.8"), false);
 assert.equal((pr.players[0] as { gr: (number | null)[] }).gr[0], 17); assert.equal((pr.players[0] as { item: string }).item, "Energy Drink");
 assert.ok(live.matches.every((m) => (m.m as { p1: number[] }[]).every((x) => x.p1.length === 5)));
+// Ratings: exhibitions are counted once each as they finish; ratings.json merges them with official results.
+{
+  const { addExhibitions, ratingsFile } = await import("./ratings.js");
+  const ex = live.matches.filter((m) => m.label === "Exhibition") as unknown as import("./live.js").LiveMatch[];
+  const r = { upTo: 0, p: {} }, late = Math.max(...ex.map((m) => m.e)) + 1;
+  assert.equal(addExhibitions(r, ex, late), ex.length); assert.equal(addExhibitions(r, ex, late), 0);
+  const f = ratingsFile([], r, () => "GHA"), maps = ex.reduce((s, m) => s + m.m.length, 0);
+  const total = f.players.reduce((s, p) => s + Object.values(p.r).reduce((t, byA) => t + Object.values(byA).reduce((u, c) => u + c[1], 0), 0), 0);
+  assert.equal(total, maps * 10); assert.ok(!/valley|peak/i.test(JSON.stringify(f)));
+}
 // Pack Players: pulled players join the league; free agents get the fa flag and their growth rates from the same tab.
 const packRows = [["Player", "Team", "Nationality", "Level", "XP", "Valley", "Peak", "Equipped item", "Pulled by", ...AGENTS, ...AGENTS.map((a) => "GR " + a)],
   ["PACK-01", "Free Agent", "Peru", "10", "1000", "0.7", "1.3", "", "GHA", ...AGENTS.map(() => "4"), ...AGENTS.map(() => "12")]];
