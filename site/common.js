@@ -73,7 +73,31 @@
     if (!cards[n]) return esc(n);
     return '<button type="button" class="pname" data-player="' + esc(n) + '" title="Player report">' + esc(n) + (scouted(n) ? ' <span class="idcard" aria-label="(scouted)">🪪</span>' : "") + "</button>";
   }
-  function pheat(v, lo, hi) { var f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5; return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
+  // ---- Cell shading (Peridot 12/15) ----
+  // Colour stops [value, hue, saturation %, lightness %]; values between stops blend. Hue can go below 0 (magenta = -60).
+  function blend(stops, v) {
+    var a = stops[0], b = stops[stops.length - 1];
+    if (v <= a[0]) b = a; else if (v >= b[0]) a = b;
+    else for (var i = 1; i < stops.length; i++) if (v <= stops[i][0]) { a = stops[i - 1]; b = stops[i]; break; }
+    var f = b[0] > a[0] ? (v - a[0]) / (b[0] - a[0]) : 0, m = function (k) { return a[k] + (b[k] - a[k]) * f; };
+    return "background:hsl(" + Math.round((m(1) + 360) % 360) + "," + Math.round(m(2)) + "%," + Math.round(m(3)) + "%);color:#111";
+  }
+  // Expected proficiency at a level for a growth rate: 1 to start, then each level after the first adds 1 with a
+  // growth-rate % chance (PGPv2 rolls levels 2-10 that way; LevelUp.gs rolls each later level the same way). Never above level.
+  function expected(level, gr) { return Math.min(level, 1 + (level - 1) * gr / 100); }
+  // Proficiency: red at 1, yellow at the expected value for this agent's growth rate, vibrant green at the player's level (the cap).
+  function profStyle(v, level, gr) {
+    var L = Math.max(2, Number(level) || 10), e = gr === null || gr === undefined || gr === "" ? (1 + L) / 2 : expected(L, Number(gr));
+    e = Math.min(L - 0.01, Math.max(1.01, e));
+    return blend([[1, 0, 85, 72], [e, 55, 95, 66], [L, 120, 80, 48]], Number(v));
+  }
+  // Growth rate, fixed scale: cyan at 15 (lowest), yellow at 49.5 (median), magenta at 84 (highest).
+  function grStyle(v) { return blend([[15, 185, 85, 62], [49.5, 55, 95, 66], [84, -60, 80, 70]], Number(v)); }
+  // Proficiency style for a player by name (level and growth rate from players.json).
+  function profStyleFor(n, agent, v) {
+    var c = cards[n], i = (rep.agents || []).indexOf(agent);
+    return profStyle(v, c ? c.lvl : 10, c && c.gr && i >= 0 ? c.gr[i] : null);
+  }
   function report(n) {
     var c = cards[n]; if (!c) return "";
     var B = window.Brand, t = B && B.byId ? B.byId(c.t) : null, mk = B && B.mark ? B.mark(c.t) : "";
@@ -86,13 +110,12 @@
     if (!scouted(n)) return h + '<p class="muted">No scouting information on this player.</p>';
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
     var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
-    var gs = c.gr.filter(function (v) { return v !== null; }), glo = Math.min.apply(null, gs.length ? gs : [5]), ghi = Math.max.apply(null, gs.length ? gs : [28]);
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
       order.map(function (a) {
         var i = idx[a], pv = c.prof[i], g = c.gr[i], off = meta.indexOf(a) < 0;
         return "<tr" + (off ? ' class="off"' : "") + '><td><span class="agent-chip" style="' + agentStyle(a) + '">' + esc(a) + "</span>" + (off ? ' <span class="pr-tag">off-meta</span>' : "") + "</td>" +
-          '<td class="num" style="' + pheat(pv, 1, 9) + '">' + esc(pv) + "</td>" +
-          (g === null || g === undefined ? "<td>–</td>" : '<td class="num" style="' + pheat(g, glo, ghi) + '">' + esc(g) + "</td>") + "</tr>";
+          '<td class="num" style="' + profStyle(pv, c.lvl, g) + '">' + esc(pv) + "</td>" +
+          (g === null || g === undefined ? "<td>–</td>" : '<td class="num" style="' + grStyle(g) + '">' + esc(g) + "</td>") + "</tr>";
       }).join("") + "</tbody></table></div>" +
       '<p class="muted pr-note">Meta agents (used in the comps) first, most-used first; then off-meta agents.</p>';
     return h;
@@ -135,5 +158,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { prof: prof, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  window.Common = { prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

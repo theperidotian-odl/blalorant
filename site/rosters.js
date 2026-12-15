@@ -17,7 +17,6 @@
     }).join("");
     return '<h4>Comps by map</h4><div class="scroll"><table class="comps"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
-  function heat(v) { var f = Math.max(0, Math.min(1, (v - 1) / 8)); return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
   function profTable(t, meta) {
     // Only players you have scouted (🪪) show their proficiency.
     var seen = t.players.filter(function (p) { return C.scouted(p.n); });
@@ -29,7 +28,7 @@
     var rows = seen.map(function (p) {
       var cd = C.card(p.n) || {};
       return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) : '<span class="muted">–</span>') + "</td>" +
-        meta.map(function (m) { var v = C.prof(p.n, m[0]); return v == null ? "<td>–</td>" : '<td class="num" style="' + heat(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
+        meta.map(function (m) { var v = C.prof(p.n, m[0]); return v == null ? "<td>–</td>" : '<td class="num" style="' + C.profStyleFor(p.n, m[0], v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>";
     }).join("");
     return '<h4>Proficiency on meta agents <span class="muted">(players you have scouted 🪪 only; most-used agents first; the small number is how many comps use the agent)</span></h4>' +
       '<div class="scroll"><table class="prof"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";

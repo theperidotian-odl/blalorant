@@ -18,8 +18,6 @@
       .catch(function () { return { ok: false, error: "Couldn't reach the manager service. Try again in a minute." }; });
   }
 
-  function heat(v) { var f = Math.max(0, Math.min(1, (v - 1) / 8)); return "background:hsl(" + Math.round(f * 120) + ",70%," + (92 - f * 22) + "%);color:#111"; }
-  function gheat(v, lo, hi) { var f = hi > lo ? (v - lo) / (hi - lo) : .5; return "background:hsl(" + Math.round(f * 120) + ",65%," + (90 - f * 20) + "%);color:#111"; }
 
   function login() {
     return '<form class="mgr-login" id="mgrform"><label for="mgrcode">Manager code</label>' +
@@ -34,16 +32,14 @@
     if (!agents.length) return '<h4>' + esc(title) + '</h4><p class="muted pad">' + esc(sub) + "</p>";
     var head = '<tr><th class="rowh">Player</th>' + agents.map(function (a) { return '<th class="agh" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
     return "<h4>" + esc(title) + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
-      rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
+      rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v, a, r) + '">' + esc(v) + "</td>"; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
   }
 
   function view() {
     var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
-    var all = []; t.players.forEach(function (p) { Object.keys(p.growth).forEach(function (a) { all.push(p.growth[a]); }); });
-    var lo = Math.min.apply(null, all.length ? all : [0]), hi = Math.max.apply(null, all.length ? all : [1]);
-    var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return gheat(v, lo, hi); });
-    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off }; }), heat);
+    var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
+    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
     var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
       t.items.map(function (it, i) {
         return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +
