@@ -66,7 +66,7 @@
     return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
-      "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack tells the commissioner, who opens it for you. The five players then show up on your team (while you have fewer than 5) or as free agents, and on Discord.</p>' + packs +
+      "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
       growth + off +
       "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
