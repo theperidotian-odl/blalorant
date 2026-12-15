@@ -146,7 +146,7 @@
   function fetchTeams() {
     return fetch("branding.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { teams: [] }; }).catch(function () { return { teams: [] }; }).then(function (b) {
       (b.teams || []).forEach(function (t) {
-        var team = { id: t.id, code: t.code || t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "", competition: t.competition || "" };
+        var team = { id: t.id, code: t.code || t.id, name: t.name, emoji: t.emoji || "", primary: HEX.test(t.primary || "") ? t.primary : "", secondary: HEX.test(t.secondary || "") ? t.secondary : "", competition: t.competition || "", manager: t.manager || "" };
         byId[t.id] = team; byName[t.name] = team;
         // A renamed team is still found by its old code and name (old links, and a team followed before the rename).
         (t.formerly || []).forEach(function (old) { byId[old] = byId[old] || team; byName[old] = byName[old] || team; if (window.Prefs && window.Prefs.followed() === old) window.Prefs.setFollowed(t.id); });
