@@ -54,7 +54,7 @@ export function rosters(teams: BrandTeam[], league: League, showProf = true) {
       prof: metaAgents(league).map(([a]) => p.stats[a] ?? 0) } : {}),
     })),
     };
-  }).filter((t) => t.players.length);
+  }).filter((t, i) => t.players.length || teams[i]!.manager); // managed teams show even before they have players
 }
 
 

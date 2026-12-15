@@ -7,7 +7,7 @@
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("rosters");
   function compTable(t) {
     var maps = t.comps || [];
-    if (!maps.length) return '<p class="muted pad">This team needs five players for its comps.</p>';
+    if (!maps.length) return '<p class="muted pad">' + (t.players.length ? "This team needs five players for its comps." : "No players yet.") + "</p>";
     var head = '<tr><th class="rowh">Map</th>' + t.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
     var rows = maps.map(function (c) {
       return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + t.players.map(function (p) {
