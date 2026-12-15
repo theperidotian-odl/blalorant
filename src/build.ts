@@ -150,6 +150,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   }
   put("calendar.json", { rows: c.rows });
   put("players.json", playerReports(teams, league, details, scoutAll, packs));
+  // Meta page: every comp on every map (public, as on the Comps tab).
+  put("meta.json", { maps: league.maps, comps: league.comps.map((c) => ({ map: c.map, name: c.name, agents: c.agents })), agents: metaAgents(league).map(([a]) => a) });
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map(pub) });
