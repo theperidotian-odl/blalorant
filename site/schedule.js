@@ -29,7 +29,7 @@
     return "<h2>Completed</h2><ul class=\"sched done\">" + list.map(function (m) {
       var w1 = m.w === 1, w2 = m.w === 2;
       return '<li><span class="when">' + esc(C.day(m.e).split(",")[0] + " " + C.clock(m.s)) + '</span><span class="stg">' + esc(m.label === "Exhibition" ? "Exhibition" : [m.comp, m.stage].filter(Boolean).join(" · ")) + "</span>" +
-        '<span class="tm' + (w1 ? " won" : "") + '">' + tl(m.t1.id) + '</span><span class="vs"><b>' + m.wins[0] + "–" + m.wins[1] + '</b></span><span class="tm' + (w2 ? " won" : "") + '">' + tl(m.t2.id) + "</span>" +
+        '<span class="tm t1' + (w1 ? " won" : "") + '">' + tl(m.t1.id) + '</span><span class="vs"><b>' + m.wins[0] + "–" + m.wins[1] + '</b></span><span class="tm' + (w2 ? " won" : "") + '">' + tl(m.t2.id) + "</span>" +
         '<span class="res"><button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button></span></li>';
     }).join("") + "</ul>";
   }
@@ -50,7 +50,7 @@
           : m.s <= C.now() ? '<a class="res" href="live.html">Live now</a>' : '<span class="res muted">Best of ' + m.bo + "</span>";
         var w1 = r && r.w === 1, w2 = r && r.w === 2;
         return '<li class="' + (f ? "followed-card" : "") + '"><span class="when">' + esc(C.clock(m.s)) + '</span><span class="stg">' + esc([m.comp, m.stage].filter(Boolean).join(" · ")) + "</span>" +
-          '<span class="tm' + (w1 ? " won" : "") + '">' + tl(m.t1) + '</span><span class="vs">vs</span><span class="tm' + (w2 ? " won" : "") + '">' + tl(m.t2) + "</span>" + res + "</li>";
+          '<span class="tm t1' + (w1 ? " won" : "") + '">' + tl(m.t1) + '</span><span class="vs">vs</span><span class="tm' + (w2 ? " won" : "") + '">' + tl(m.t2) + "</span>" + res + "</li>";
       }).join("") + "</ul></section>";
     }).join("");
   }
