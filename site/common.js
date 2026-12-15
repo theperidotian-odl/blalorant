@@ -91,14 +91,8 @@
     e = Math.min(L - 0.01, Math.max(1.01, e));
     return blend([[1, 0, 85, 72], [e, 55, 95, 66], [L, 120, 80, 48]], Number(v));
   }
-  // Growth rate, fixed scale: cyan at 15 (lowest), yellow at 49.5 (median), magenta at 84 (highest).
-  // Blended as RGB (not around the colour wheel), so the in-between values are mixes of the two ends, not green or orange.
-  function grStyle(v) {
-    var st = [[15, 80, 220, 235], [49.5, 245, 235, 90], [84, 235, 110, 235]], x = Math.max(15, Math.min(84, Number(v)));
-    var a = x <= 49.5 ? st[0] : st[1], b = x <= 49.5 ? st[1] : st[2], f = (x - a[0]) / (b[0] - a[0]);
-    var c = [1, 2, 3].map(function (k) { return Math.round(a[k] + (b[k] - a[k]) * f); });
-    return "background:rgb(" + c.join(",") + ");color:#111";
-  }
+  // Growth rate, fixed scale (Peridot 12/15): red at 15 (lowest), yellow at 49.5 (median), green at 84 (highest).
+  function grStyle(v) { return blend([[15, 0, 85, 72], [49.5, 55, 95, 66], [84, 120, 80, 48]], Number(v)); }
   // Proficiency style for a player by name (level and growth rate from players.json).
   function profStyleFor(n, agent, v) {
     var c = cards[n], i = (rep.agents || []).indexOf(agent);
@@ -121,8 +115,8 @@
       "<p><b>Proficiency</b> is how good the player is on that agent right now. It can never go above their level (" + esc(L) + "). " +
       sw(profStyle(1, L, 49.5), "red") + " is 1, " + sw(profStyle(L, L, 49.5), "green") + " is their level, and " + sw(profStyle(expected(L, 49.5), L, 49.5), "yellow") +
       " is about what you would expect for that agent's growth rate at this level. Greener than yellow means better than expected.</p>" +
-      "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "cyan") + " is the lowest (15), " +
-      sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "magenta") + " the highest (84).</p></details>";
+      "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "red") + " is the lowest (15), " +
+      sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "green") + " the highest (84).</p></details>";
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
       order.map(function (a) {
         var i = idx[a], pv = c.prof[i], g = c.gr[i], off = meta.indexOf(a) < 0;
