@@ -44,9 +44,12 @@
     if (!rosterData) return "<h4>Comps by map</h4><p class=\"muted pad\">Loading…</p>";
     var maps = rt ? rt.comps || [] : [];
     if (!maps.length) return '<h4>Comps by map</h4><p class="muted pad">' + (rt && rt.players.length ? "Your team needs five players for its comps." : "No players yet.") + "</p>";
-    var head = '<tr><th class="rowh">Map</th>' + rt.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
+    var head = '<tr><th class="rowh">Map</th><th class="msc" title="Sum of the five players\' proficiency on their agents for that map">Map score</th>' + rt.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
     var rows = maps.map(function (c) {
-      return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + rt.players.map(function (p) {
+      // Map score: the five players' proficiency summed; "?" if any of it is hidden (players you haven't scouted).
+      var sum = 0, known = c.picks.length > 0;
+      c.picks.forEach(function (x) { var v = C.prof(x[0], x[1], x[2]); if (v == null) known = false; else sum += Number(v); });
+      return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + '</span></th><td class="msc">' + (known ? sum : '<span class="muted" title="Scout every player to see it">?</span>') + "</td>" + rt.players.map(function (p) {
         var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
         return pick ? '<td class="ag" style="' + C.agentStyle(pick[1]) + '">' + esc(pick[1]) + (C.prof(pick[0], pick[1], pick[2]) != null ? '<span class="pv" title="Proficiency">' + esc(C.prof(pick[0], pick[1], pick[2])) + "</span>" : "") + "</td>" : '<td class="ag bench">bench</td>';
       }).join("") + "</tr>";

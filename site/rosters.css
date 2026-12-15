@@ -20,3 +20,5 @@
 .team table.prof td { padding: 4px 5px; }
 .team h3 .mgr { display: block; font-size: .78rem; font-weight: 600; opacity: .85; margin-top: 2px; }
 .team.followed-card { margin-top: 10px; margin-bottom: 4px; } /* room for the followed outline (3px + 2px offset) so it never covers the text above */
+table.comps td.msc, table.comps th.msc { text-align: center; font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+table.comps th.msc { font-size: .8rem; }
