@@ -39,6 +39,11 @@
   function view() {
     var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
     var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
+    // Meta agents (used in the comps), most-used first, as on Rosters.
+    var offSet = {}; (t.offMeta || []).forEach(function (a) { offSet[a] = 1; });
+    var metaA = C.metaAgents().filter(function (a) { return !offSet[a]; });
+    if (!metaA.length) metaA = (t.growthAgents || []).filter(function (a) { return !offSet[a]; });
+    var onMeta = table("Proficiency on meta agents", "No comps yet, so there are no meta agents.", metaA, t.players.map(function (p) { return { n: p.n, v: p.prof || {}, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
     var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
     var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
       t.items.map(function (it, i) {
@@ -63,7 +68,7 @@
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
-      growth + off +
+      growth + onMeta + off +
       "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
