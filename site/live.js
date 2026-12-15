@@ -206,21 +206,21 @@
       var skipped = !x || (x.s > t && (st.done || st.w[0] >= need || st.w[1] >= need));
       var cls = now ? "now" : over ? "over" : skipped ? "skip" : "next";
       var txt = now ? sc[0] + "–" + sc[1] : over ? '<b class="' + (x.w === 1 ? "w" : "") + '">' + sc[0] + "</b>–<b class=\"" + (x.w === 2 ? "w" : "") + '">' + sc[1] + "</b>" : skipped && st.done ? "not played" : "up next";
-      return '<li class="fv-map ' + cls + (name === curName ? " sel" : "") + '"><span class="fv-mn">' + esc(name) + (now ? ' <span class="fv-live">LIVE</span>' : "") + '</span><span class="fv-ms">' + txt + "</span></li>";
+      return '<li class="fv-map ' + cls + (name === curName ? " sel" : "") + '"><span class="fv-mn">' + esc(name) + "</span> " + (now ? '<span class="fv-live">LIVE</span> ' : "") + '<span class="fv-ms">' + txt + "</span></li>";
     }).join("");
     var lu = lus.filter(function (c) { return c[0] === curName; })[0];
     function side(s) {
       var sd = s ? m.t2 : m.t1, l = lu ? lu[3 + s] || [] : [];
+      // Five players, then a sixth slot kept hidden for a coach (to come later).
       return '<div class="fv-side"><div class="fv-tn">' + flag(sd) + " " + esc(team(sd).name) + "</div>" + (l.length ? '<ul class="fv-pl">' + l.map(function (p) {
         return "<li>" + C.agentChip(p[1]) + '<span class="fv-pn">' + C.pname(p[0]) + "</span></li>";
-      }).join("") + "</ul>" : '<p class="muted small">Line-up after the veto.</p>') + "</div>";
+      }).join("") + '<li class="fv-coach" hidden></li></ul>' : '<p class="muted small">Line-up after the veto.</p>') + "</div>";
     }
     var fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
     return '<article class="fv-card' + (f ? " followed-card" : "") + '"><div class="fv-head">' +
       '<span class="fv-t">' + flag(m.t1) + " " + esc(team(m.t1).name) + "</span>" +
-      '<span class="fv-sc"><span class="fv-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + "</span><b>" + st.w[0] + " : " + st.w[1] + '</b><span class="fv-bo">Bo' + m.bo + "</span></span>" +
+      '<span class="fv-sc"><span class="fv-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + "</span><b>" + st.w[0] + " : " + st.w[1] + '</b><span class="fv-bo">Bo' + m.bo + " · " + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + "</span></span>" +
       '<span class="fv-t r">' + esc(team(m.t2).name) + " " + flag(m.t2) + "</span></div>" +
-      '<div class="fv-sub">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + "</div>" +
       (t < m.vt ? '<p class="muted small">Map veto in progress…</p>' : '<ul class="fv-maps">' + maps + "</ul>" + progress(m, t, st, need, curName) +
         '<div class="fv-agents"><div class="fv-on">Agents on ' + esc(curName) + "</div>" + side(0) + side(1) + "</div>") + "</article>";
   }
