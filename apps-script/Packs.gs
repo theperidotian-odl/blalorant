@@ -122,14 +122,21 @@ function openPack(team, country) {
 function rollPlayer(gen, head, taken) {
   for (var tries = 0; tries < 20; tries++) {
     gen.getRange("A1").setValue(Math.random()); SpreadsheetApp.flush();
-    var v = gen.getRange("A2:AW2").getValues()[0], name = String(v[0]).trim();
+    var both = gen.getRange("A1:AW2").getValues(), sub = both[0].map(String), v = both[1], name = String(v[0]).trim();
     if (!name || taken[name]) continue;
-    var p = { name: name, nation: String(v[1]).trim(), roles: {}, growth: {}, base: {}, valley: Number(v[head.indexOf("Valley")]), peak: Number(v[head.indexOf("Peak")]) };
+    var p = { name: name, nation: String(v[1]).trim(), roles: {}, growth: {}, baseGrowth: {}, base: {}, valley: Number(v[head.indexOf("Valley")]), peak: Number(v[head.indexOf("Peak")]) };
     head.forEach(function (h, i) {
       if (i < 2 || h === "Valley" || h === "Peak" || !h) return;
       if (AGENT_LIST.indexOf(h) >= 0) p.growth[h] = Number(v[i]) || 0; else p.roles[h] = Number(v[i]) || 0;
     });
-    // Base stat on each agent, as PGPv2 rows 18-22 roll it: 1 + one point for each of 9 rolls of 1-100 under the growth rate.
+    // Combined growth rate, as PGPv2 row 11 works it out: the agent's own rate + its sub-role (row 1 names the sub-role
+    // above each agent column, e.g. "Movement Duelist") + that sub-role's role (the last word, e.g. "Duelist").
+    head.forEach(function (h, i) {
+      if (AGENT_LIST.indexOf(h) < 0) return;
+      var sr = sub[i].trim(), role = sr.split(" ").pop();
+      p.baseGrowth[h] = p.growth[h]; p.growth[h] += (p.roles[sr] || 0) + (p.roles[role] || 0);
+    });
+    // Base stat on each agent, as PGPv2 rows 18-22 roll it: 1 + one point for each of 9 rolls of 1-100 under the combined rate.
     AGENT_LIST.forEach(function (a) { var s = 1; for (var j = 0; j < 9; j++) if (1 + Math.floor(Math.random() * 100) < p.growth[a]) s++; p.base[a] = s; });
     return p;
   }
