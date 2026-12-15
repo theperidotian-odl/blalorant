@@ -15,8 +15,8 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
   function getJson(f) { return fetch(f + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-  function live() {
-    return fetch("data/live.dat?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.text(); })
+  function live(file) {
+    return fetch("data/" + (file || "live.dat") + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.text(); })
       .then(decode).catch(function () { return { matches: [] }; });
   }
   /** Finished matches: results.json plus anything finished since in the live data (by match id, no duplicates). */
