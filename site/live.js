@@ -176,7 +176,8 @@
     var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
     var recent = ms.filter(function (m) { return m.e <= t && !shown(m); }).slice(-8).reverse();
     if (!liveNow.length && recent.length && openRes[recent[0].k] === undefined) openRes[recent[0].k] = true;
-    var h = "<h2>Live now</h2>" + (liveNow.length ? '<div class="lv-list">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
+    focusRender(liveNow, t);
+    var h = '<div class="lv-top"><h2>Live now</h2>' + (liveNow.length ? '<button type="button" class="pill fv-open" data-focus>⛶ Focus view</button>' : "") + "</div>" + (liveNow.length ? '<div class="lv-list">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
     h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return "<li>" + small(m, t) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
     h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {
       return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-list">' + card(m, t) + "</div></details></li>";
@@ -188,9 +189,57 @@
       Array.prototype.forEach.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e, i) { if (sx[i]) e.scrollLeft = sx[i]; });
     }
   }
+  // ---- Focus view: every live match at once in a pop-up (series score, each map's progress, who plays what agent). ----
+  var focusDlg = null, focusHtml = "";
+  function lineups(m) { return (m.lu && m.lu.length ? m.lu : m.m.map(function (x) { return [x.map, x.c1, x.c2, x.l1, x.l2]; })); }
+  function focusCard(m, t) {
+    var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m);
+    var picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
+    // The map to show agents for: the one being played, else the last one finished, else the first one up.
+    var curName = st.cur ? st.cur.map : null;
+    if (!curName) { var fin = m.m.filter(function (x) { return x.e <= t; }); curName = fin.length ? fin[fin.length - 1].map : (lus[0] ? lus[0][0] : ""); }
+    var maps = picks.map(function (v, i) {
+      var x = m.m[i], name = x ? x.map : v[2], r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t, now = x && x.s <= t && !over;
+      var skipped = !x || (x.s > t && (st.done || st.w[0] >= need || st.w[1] >= need));
+      var cls = now ? "now" : over ? "over" : skipped ? "skip" : "next";
+      var txt = now ? sc[0] + "–" + sc[1] : over ? '<b class="' + (x.w === 1 ? "w" : "") + '">' + sc[0] + "</b>–<b class=\"" + (x.w === 2 ? "w" : "") + '">' + sc[1] + "</b>" : skipped && st.done ? "not played" : "up next";
+      return '<li class="fv-map ' + cls + (name === curName ? " sel" : "") + '"><span class="fv-mn">' + esc(name) + (now ? ' <span class="fv-live">LIVE</span>' : "") + '</span><span class="fv-ms">' + txt + "</span></li>";
+    }).join("");
+    var lu = lus.filter(function (c) { return c[0] === curName; })[0];
+    function side(s) {
+      var sd = s ? m.t2 : m.t1, l = lu ? lu[3 + s] || [] : [];
+      return '<div class="fv-side"><div class="fv-tn">' + flag(sd) + " " + esc(team(sd).name) + "</div>" + (l.length ? '<ul class="fv-pl">' + l.map(function (p) {
+        return "<li>" + C.agentChip(p[1]) + '<span class="fv-pn">' + C.pname(p[0]) + "</span></li>";
+      }).join("") + "</ul>" : '<p class="muted small">Line-up after the veto.</p>') + "</div>";
+    }
+    var fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
+    return '<article class="fv-card' + (f ? " followed-card" : "") + '"><div class="fv-head">' +
+      '<span class="fv-t">' + flag(m.t1) + " " + esc(team(m.t1).name) + "</span>" +
+      '<span class="fv-sc"><span class="fv-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + "</span><b>" + st.w[0] + " : " + st.w[1] + '</b><span class="fv-bo">Bo' + m.bo + "</span></span>" +
+      '<span class="fv-t r">' + esc(team(m.t2).name) + " " + flag(m.t2) + "</span></div>" +
+      '<div class="fv-sub">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + "</div>" +
+      (t < m.vt ? '<p class="muted small">Map veto in progress…</p>' : '<ul class="fv-maps">' + maps + "</ul>" +
+        '<div class="fv-agents"><div class="fv-on">Agents on ' + esc(curName) + "</div>" + side(0) + side(1) + "</div>") + "</article>";
+  }
+  function focusRender(liveNow, t) {
+    if (!focusDlg || !focusDlg.open) return;
+    var h = liveNow.length ? '<div class="fv-grid">' + liveNow.map(function (m) { return focusCard(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>';
+    if (h !== focusHtml) { focusDlg.querySelector(".fv-body").innerHTML = h; focusHtml = h; }
+  }
+  function openFocus() {
+    if (!focusDlg) {
+      focusDlg = document.createElement("dialog"); focusDlg.className = "fv-dialog"; focusDlg.setAttribute("aria-labelledby", "fv-title");
+      focusDlg.innerHTML = '<div class="pr-body"><div class="pr-head"><h2 id="fv-title">Focus view: all live matches</h2><button type="button" class="pr-x" data-close aria-label="Close">✕</button></div><div class="fv-body"></div></div>';
+      focusDlg.addEventListener("click", function (e) { if (e.target === focusDlg || e.target.closest("[data-close]")) focusDlg.close(); });
+      document.body.appendChild(focusDlg);
+    }
+    focusHtml = ""; focusDlg.showModal(); render();
+  }
+
   // The Schedule page borrows the match card for its recaps.
   window.LiveCard = { card: card };
   if (!document.body.classList.contains("livepage")) return;
+  view.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-focus]")) openFocus(); });
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
   B.ready.then(function () { return C.playersReady; }).then(load).then(function () {
