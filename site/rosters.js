@@ -50,7 +50,7 @@
     box.innerHTML = '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +
-        ' <span class="code">' + esc(t.id) + "</span>" + (bt && bt.manager ? '<span class="mgr">Manager: ' + esc(bt.manager) + "</span>" : "") + "</h3>" + compTable(t) + profTable(t, meta) + "</section>";
+        ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + compTable(t) + profTable(t, meta) + "</section>";
     }).join("") + faTable(r.freeAgents) + "</div>";
   }
   B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("rosters.json"); }).then(function (r) { render(r); window.addEventListener("prefs", function () { render(r); }); });
