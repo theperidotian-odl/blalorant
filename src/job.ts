@@ -4,7 +4,8 @@
 // Run: npm run job   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
+import { exhibitionMatches, LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
+import { addExhibitions, readExh, writeExh } from "./ratings.js";
 import { queueResult } from "./discord.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
 import { freeze, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
@@ -27,8 +28,12 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     queueResult(m, o, teams);
     done.push(m.k);
   }
+  // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
+  // so look back 8 hours.
+  const exhR = readExh(), added = addExhibitions(exhR, exhibitionMatches(league, secret, now, teams, settings, sched.length ? sched[0]!.start : null, 8, 0), now);
+  if (added) writeExh(exhR);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
-  return { changed: done.length > 0, live, frozen: done, warnings };
+  return { changed: done.length > 0 || added > 0, live, frozen: done, warnings };
 }
 
 async function main(): Promise<void> {

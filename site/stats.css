@@ -6,3 +6,11 @@
 .ratings td.rt .cnt { font-size: .7em; font-weight: 400; opacity: .7; margin-left: 3px; vertical-align: super; }
 .ratings td.none { text-align: center; opacity: .5; font-weight: 400; }
 .ratings th.rth { text-align: center; white-space: nowrap; }
+table.st thead th { cursor: pointer; user-select: none; }
+table.st thead th[aria-sort="descending"]::after { content: " ▼"; font-size: .7em; }
+table.st thead th[aria-sort="ascending"]::after { content: " ▲"; font-size: .7em; }
+details.rgrid { margin: 8px 0; }
+details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.lboards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.lboards .lb h4 { margin: 0 0 4px; padding: 6px 10px; border-radius: 8px 8px 0 0; }
+.lboards .lb .wrap { max-height: none; }

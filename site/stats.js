@@ -1,26 +1,23 @@
-// Stats from finished matches: team records (matches, maps, rounds), maps (how often played, attack vs defence round wins)
-// and agent picks. Official matches only, unless "Include exhibitions" is on (the last few hours of exhibitions from the live
-// data). Player ratings: each player's average map rating (the rolled strength shown in the box on Live once a map ends),
-// by agent and by map. Ratings are public; proficiency is not.
+// Stats. From finished matches: team records (matches, maps, rounds), maps (how often played, attack vs defence round wins)
+// and agent picks; official matches only, unless "Include recent exhibitions" is on (the last few hours of exhibitions in
+// the live data). Player ratings come from data/ratings.json (every official match and every exhibition, kept as they
+// finish): each player's average map rating (the rolled strength in the box on Live once a map ends) on each agent, for
+// all maps and for each map, plus a leaderboard per meta agent. Ratings are public; proficiency is not.
+// Every table sorts by clicking a column header.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var withExh = false;
-  function tl(id) { var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + esc(t ? t.name : id); }
+  var withExh = false, ratingsData = null, meta = [], poolMaps = [];
+  function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + esc(t ? t.name : id); }
   function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "–"; }
-  function table(head, rows) {
-    return '<div class="wrap"><table class="st"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+  function table(head, rows, cls) {
+    return '<div class="wrap"><table class="st' + (cls ? " " + cls : "") + '"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
       rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
   }
-  function render(ms) {
-    var T = {}, M = {}, A = {}, P = {};
-    function rate(n, team, agent, map, v) {
-      if (v === null || v === undefined || !isFinite(v)) return;
-      var p = P[n] || (P[n] = { team: team, s: 0, c: 0, ag: {}, mp: {} });
-      p.s += v; p.c++; p.team = team;
-      var a = p.ag[agent] || (p.ag[agent] = [0, 0]); a[0] += v; a[1]++;
-      var m = p.mp[map] || (p.mp[map] = [0, 0]); m[0] += v; m[1]++;
-    }
+
+  // ---------- match stats (teams, maps, agents) ----------
+  function matchStats(ms) {
+    var T = {}, M = {}, A = {};
     function tm(id) { return T[id] || (T[id] = { mw: 0, ml: 0, pw: 0, pl: 0, rw: 0, rl: 0 }); }
     ms.forEach(function (m) {
       var a = tm(m.t1.id), b = tm(m.t2.id);
@@ -32,49 +29,115 @@
         mp.n++; if (x.sc[0] + x.sc[1] > 24) mp.ot++;
         (x.r || []).forEach(function (r) { mp.rounds++; if (r[1] === r[2]) mp.atk++; });
         x.l1.concat(x.l2).forEach(function (p) { A[p[1]] = (A[p[1]] || 0) + 1; });
-        x.l1.forEach(function (p, i) { rate(p[0], m.t1.id, p[1], x.map, (x.p1 || [])[i]); });
-        x.l2.forEach(function (p, i) { rate(p[0], m.t2.id, p[1], x.map, (x.p2 || [])[i]); });
       });
     });
+    var h = '<label class="exh"><input type="checkbox" id="exh"' + (withExh ? " checked" : "") + "> Include recent exhibitions</label>";
+    if (!ms.length) return h + '<p class="muted">No finished matches yet.</p>';
     var teams = Object.keys(T).sort(function (x, y) { var a = T[x], b = T[y]; return (b.mw - a.mw) || ((b.pw - b.pl) - (a.pw - a.pl)) || ((b.rw - b.rl) - (a.rw - a.rl)); });
-    var h = '<h2>Stats</h2><p class="muted">From ' + ms.length + " finished match" + (ms.length === 1 ? "" : "es") + '. Player ratings average each player\'s map rating (the box next to the agent on Live).</p>' +
-      '<label class="exh"><input type="checkbox" id="exh"' + (withExh ? " checked" : "") + "> Include recent exhibitions</label>";
-    if (!ms.length) { view.innerHTML = h + '<p class="muted">No finished matches yet.</p>'; bind(); return; }
+    h += '<p class="muted small">From ' + ms.length + " finished match" + (ms.length === 1 ? "" : "es") + ".</p>";
     h += "<h3>Teams</h3>" + table(["Team", "Matches", "Maps", "Map diff", "Rounds", "Round diff"], teams.map(function (id) {
       var t = T[id]; return [tl(id), t.mw + "–" + t.ml, t.pw + "–" + t.pl, (t.pw - t.pl > 0 ? "+" : "") + (t.pw - t.pl), t.rw + "–" + t.rl, (t.rw - t.rl > 0 ? "+" : "") + (t.rw - t.rl)];
     }));
     h += "<h3>Maps</h3>" + table(["Map", "Played", "Rounds won by attackers", "Went to overtime"], Object.keys(M).sort().map(function (k) {
       var x = M[k]; return [esc(k), x.n, x.rounds ? pct(x.atk, x.rounds) : '<span class="muted">–</span>', x.ot];
     }));
-    var maps = 2 * ms.reduce(function (s, m) { return s + m.m.length; }, 0); // two line-ups per map
-    h += "<h3>Agents</h3>" + table(["Agent", "Times played", "Pick rate (share of line-ups)"], Object.keys(A).sort(function (a, b) { return A[b] - A[a]; }).map(function (k) { return [esc(k), A[k], pct(A[k], maps)]; }));
-    h += ratings(P, Object.keys(M).sort(), Object.keys(A).sort(function (a, b) { return A[b] - A[a]; }));
-    view.innerHTML = h; bind();
+    var lineups = 2 * ms.reduce(function (s, m) { return s + m.m.length; }, 0);
+    h += "<h3>Agents</h3>" + table(["Agent", "Times played", "Pick rate (share of line-ups)"], Object.keys(A).sort(function (a, b) { return A[b] - A[a]; }).map(function (k) { return [C.agentChip ? C.agentChip(k) : esc(k), A[k], pct(A[k], lineups)]; }));
+    return h;
   }
-  // Two tables, one row per player (by team, then name): average rating on each agent, and on each map. The small number
-  // is how many maps it averages. Overall average and maps played first.
-  function ratings(P, maps, agents) {
-    var names = Object.keys(P); if (!names.length) return "";
-    names.sort(function (a, b) { var x = B.byId(P[a].team), y = B.byId(P[b].team); return (x ? x.name : P[a].team).localeCompare(y ? y.name : P[b].team) || a.localeCompare(b); });
-    var all = []; names.forEach(function (n) { all.push(P[n].s / P[n].c); });
-    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
-    function cell(x) {
-      if (!x) return '<td class="rt none">–</td>';
-      var v = x[0] / x[1], f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5;
-      return '<td class="rt" style="background:hsl(' + Math.round(f * 120) + ',65%,' + (90 - f * 20) + '%);color:#111">' + v.toFixed(1) + '<span class="cnt">' + x[1] + "</span></td>";
-    }
-    function grid(title, cols, key, colStyle) {
-      var head = '<tr><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>Avg</th>' + cols.map(function (c) { return '<th class="rth"' + (colStyle ? ' style="' + colStyle(c) + '"' : "") + ">" + esc(c) + "</th>"; }).join("") + "</tr>";
-      var rows = names.map(function (n) {
-        var p = P[n];
-        return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + tl(p.team) + "</td><td>" + p.c + "</td>" + cell([p.s, p.c]) + cols.map(function (c) { return cell(p[key][c]); }).join("") + "</tr>";
-      }).join("");
-      return "<h4>" + title + '</h4><div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
-    }
-    return "<h3>Player ratings</h3>" + '<p class="muted small">Average map rating; the small number is how many maps it is from.</p>' +
-      grid("By agent", agents, "ag", C.agentStyle) + grid("By map", maps, "mp");
+
+  // ---------- player ratings ----------
+  // players: [{n, t, r: {map: {agent: [sum, maps]}}}]
+  function sumOf(p, map, agent) {
+    var s = 0, c = 0;
+    Object.keys(p.r).forEach(function (m) {
+      if (map && m !== map) return;
+      Object.keys(p.r[m]).forEach(function (a) { if (agent && a !== agent) return; s += p.r[m][a][0]; c += p.r[m][a][1]; });
+    });
+    return c ? [s, c] : null;
   }
-  function bind() { var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); }; }
+  function heatCell(x, lo, hi) {
+    if (!x) return '<td class="rt none">–</td>';
+    var v = x[0] / x[1], f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5;
+    return '<td class="rt" data-v="' + v.toFixed(3) + '" style="background:hsl(' + Math.round(f * 120) + ",65%," + (90 - f * 20) + '%);color:#111">' + v.toFixed(1) + '<span class="cnt">' + x[1] + "</span></td>";
+  }
+  function grid(players, map, agents, lo, hi) {
+    var rows = players.filter(function (p) { return sumOf(p, map, null); });
+    if (!rows.length) return '<p class="muted pad">No ratings on this map yet.</p>';
+    var cols = agents.filter(function (a) { return rows.some(function (p) { return sumOf(p, map, a); }); });
+    var head = '<tr><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>Avg</th>' + cols.map(function (a) { return '<th class="rth" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
+    var body = rows.map(function (p) {
+      var all = sumOf(p, map, null);
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + tl(p.t) + '</td><td data-v="' + all[1] + '">' + all[1] + "</td>" + heatCell(all, lo, hi) +
+        cols.map(function (a) { return heatCell(sumOf(p, map, a), lo, hi); }).join("") + "</tr>";
+    }).join("");
+    return '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
+  }
+  function leaderboards(players, lo, hi) {
+    var ags = meta.length ? meta : [];
+    if (!ags.length) return "";
+    return '<h3>Meta agent leaderboards</h3><p class="muted small">Players ranked by average rating on each agent in the comps (all maps). Top 10; the small number is maps played on the agent.</p><div class="lboards">' +
+      ags.map(function (a) {
+        var list = players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; })
+          .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }).slice(0, 10);
+        var body = list.length ? list.map(function (e, i) { return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + "</td>" + heatCell(e.x, lo, hi) + "</tr>"; }).join("")
+          : '<tr><td colspan="4" class="muted">Nobody has played ' + esc(a) + " yet.</td></tr>";
+        return '<section class="lb"><h4 style="' + C.agentStyle(a) + '">' + esc(a) + '</h4><div class="wrap"><table class="st ratings"><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
+      }).join("") + "</div>";
+  }
+  function ratings() {
+    var players = (ratingsData && ratingsData.players) || [];
+    if (!players.length) return "<h3>Player ratings</h3>" + '<p class="muted">No ratings yet: they start with the next finished match or exhibition.</p>';
+    players.sort(function (a, b) { var x = B.byId(a.t), y = B.byId(b.t); return (x ? x.name : a.t || "~").localeCompare(y ? y.name : b.t || "~") || a.n.localeCompare(b.n); });
+    var maps = {}, agentN = {}, avgs = [];
+    players.forEach(function (p) {
+      Object.keys(p.r).forEach(function (m) { maps[m] = 1; Object.keys(p.r[m]).forEach(function (a) { agentN[a] = (agentN[a] || 0) + p.r[m][a][1]; }); });
+      var t = sumOf(p, null, null); if (t) avgs.push(t[0] / t[1]);
+    });
+    // One colour scale for every grid: from the lowest to the highest single average a player has.
+    var lo = Infinity, hi = -Infinity;
+    players.forEach(function (p) { Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { var v = p.r[m][a][0] / p.r[m][a][1]; lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); });
+    var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
+    poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
+    var mapList = Object.keys(maps).sort();
+    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average map rating (the box next to the agent on Live), from every official match and exhibition. The small number is how many maps it is from. Click a column header to sort.</p>';
+    h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
+    mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
+    return leaderboards(players, lo, hi) + h;
+  }
+
+  // ---------- sorting ----------
+  function cellValue(td) {
+    if (!td) return null;
+    var d = td.getAttribute("data-v"); if (d !== null) return Number(d);
+    var t = td.textContent.trim(); if (t === "–" || t === "") return null;
+    var n = parseFloat(t.replace(/[^\d.+-]/g, "")); return /^[+-]?\d/.test(t) && isFinite(n) ? n : t.toLowerCase();
+  }
+  document.addEventListener("click", function (e) {
+    var th = e.target.closest && e.target.closest("table.st thead th"); if (!th) return;
+    var table = th.closest("table"), i = Array.prototype.indexOf.call(th.parentNode.children, th), tb = table.tBodies[0];
+    var dir = th.getAttribute("aria-sort") === "descending" ? 1 : -1; // first click: high to low
+    Array.prototype.forEach.call(th.parentNode.children, function (x) { x.removeAttribute("aria-sort"); });
+    th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+    var rows = Array.prototype.slice.call(tb.rows);
+    if (rows.length < 2) return;
+    rows.sort(function (a, b) {
+      var x = cellValue(a.cells[i]), y = cellValue(b.cells[i]);
+      if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+      if (typeof x === "number" && typeof y === "number") return dir * (x - y);
+      return dir === -1 ? String(x).localeCompare(String(y)) : String(y).localeCompare(String(x)); // text: A to Z first
+    });
+    rows.forEach(function (r) { tb.appendChild(r); });
+  });
+
+  function render(ms) {
+    view.innerHTML = '<h2>Stats</h2>' + ratings() + "<h3>Matches</h3>" + matchStats(ms);
+    var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); };
+  }
   function load() { return C.finished(withExh).then(render); }
-  B.ready.then(function () { return C.playersReady; }).then(load);
+  B.ready.then(function () { return C.playersReady; })
+    .then(function () { return Promise.all([C.getJson("data/ratings.json").catch(function () { return null; }), C.getJson("rosters.json").catch(function () { return null; })]); })
+    .then(function (r) { ratingsData = r[0]; meta = ((r[1] && r[1].meta) || []).map(function (m) { return m[0]; });
+      var pm = {}; ((r[1] && r[1].teams) || []).forEach(function (t) { (t.comps || []).forEach(function (c) { pm[c.map] = 1; }); }); poolMaps = Object.keys(pm);
+      return load(); });
 })();

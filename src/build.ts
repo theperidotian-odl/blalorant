@@ -21,6 +21,7 @@ import { AGENTS, type League } from "./engine/types.js";
 import { planFor } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
+import { ratingsFile, readExh } from "./ratings.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 
@@ -100,6 +101,13 @@ export function freeAgents(league: League) {
   return league.players.filter((p) => isFreeAgent(p.team)).map((p) => ({ n: p.name, nat: p.nation, lvl: p.level }));
 }
 
+/** The exhibitions on the live page (or, with a longer `back`, the ones the match job counts for ratings). */
+export function exhibitionMatches(league: League, secret: string, now: number, teams: BrandTeam[], settings: Record<string, string>, firstOfficial: number | null, back = LIVE_BACK, ahead = LIVE_AHEAD): LiveMatch[] {
+  if (/^off$/i.test(settings["exhibitions"] ?? "On")) return [];
+  const ends = [exhibitionsEnd(settings), firstOfficial].filter((x): x is number => x !== null);
+  return exhibitions(league, secret, now, exhibitionField(teams, league), Number(settings["exhibitions per hour"] || 2), clockFrom(settings), ends.length ? Math.min(...ends) : null, back, ahead);
+}
+
 export function exhibitionsEnd(settings: Record<string, string>): number | null {
   const w = parseWhen(settings["exhibitions end"] ?? "");
   return w ? easternToMs(...w) : null;
@@ -123,9 +131,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
 
   const official = officialMatches(sched, league, secret, clock, readFrozen(), now + LIVE_AHEAD * HOUR, warn);
   const firstOfficial = sched.length ? sched[0]!.start : null;
-  const on = !/^off$/i.test(settings["exhibitions"] ?? "On");
-  const ends = [exhibitionsEnd(settings), firstOfficial].filter((x): x is number => x !== null);
-  const exh = on ? exhibitions(league, secret, now, exhibitionField(teams, league), Number(settings["exhibitions per hour"] || 2), clock, ends.length ? Math.min(...ends) : null, LIVE_BACK, LIVE_AHEAD) : [];
+  const exh = exhibitionMatches(league, secret, now, teams, settings, firstOfficial);
   const scoutAll = /^on$/i.test(settings["scouting for everyone"] ?? ""), pub = (m: LiveMatch) => (scoutAll ? m : hideStats(m));
   const live = [...official.filter((m) => m.e >= now - LIVE_BACK * HOUR), ...exh].sort((a, b) => a.s - b.s);
   const finished = official.filter((m) => m.e <= now);
@@ -139,6 +145,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map(pub) });
+  const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
+  put("data/ratings.json", { built: now, ...ratingsFile(finished, readExh(), (n) => teamOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;
