@@ -148,7 +148,7 @@ dialog.fv-dialog .pr-head h2 { font-size: 1.1rem; }
 .fv-pl li { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: .76rem; }
 .fv-pl li[hidden] { display: none; }
 .fv-pl .agent-chip { flex: none; min-width: 5.2em; text-align: center; padding-top: 1px; padding-bottom: 1px; }
-.fv-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 5px; margin-bottom: -5px; } /* room so the clip never cuts the dotted underline */
 .fv-prog { margin: 2px 0 6px; }
 .fv-prog .lv-map { padding: 6px 12px 8px; }
 .fv-prog .vr-sc { font-size: 32px; }
