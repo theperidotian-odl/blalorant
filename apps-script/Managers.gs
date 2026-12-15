@@ -29,7 +29,7 @@ function onOpen() {
     .addItem("Set up manager tabs", "setupTabs")
     .addItem("New code for a team…", "newCodeDialog")
     .addItem("Apply approved requests now", "applyApproved")
-    .addItem("Turn on the hourly job", "installTriggers")
+    .addItem("Turn on instant approvals (and the hourly job)", "installTriggers")
     .addItem("Set the commissioner Discord webhook…", "setCommishWebhook")
     .addToUi();
   packsMenu(ui); // Packs.gs
@@ -297,6 +297,10 @@ function matchDayToday() {
 /** Runs hourly (and from the menu). Rejected rows are closed; approved rows are applied unless today is a match day:
  *  a buy takes the price from the team's balance. A use is marked Approved for the commissioner to carry out. */
 function applyApproved() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return; // another run is applying them
+  try { applyApproved_(); } finally { lock.releaseLock(); }
+}
+function applyApproved_() {
   var sh = SpreadsheetApp.getActive().getSheetByName("Pending"); if (!sh) return;
   var rows = sh.getDataRange().getValues(), now = new Date(), held = matchDayToday();
   var prices = {}; sheetRows("Items").slice(1).forEach(function (r) { prices[String(r[0])] = Number(r[1]) || 0; });
@@ -330,8 +334,20 @@ function applyApproved() {
   }
 }
 
+/** Ticking Approve or Reject on Pending applies it straight away (an installable edit trigger, so it can ping Discord).
+ *  The hourly job stays as a back-up, and releases approvals held over a match day. */
+function pendingEdited(e) {
+  if (!e || !e.range) return;
+  var sh = e.range.getSheet();
+  if (sh.getName() !== "Pending" || e.range.getRow() < 2) return;
+  var c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
+  if (c2 < 7 || c1 > 8) return; // only the Approve (G) and Reject (H) columns
+  applyApproved();
+}
+
 function installTriggers() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "applyApproved") ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) { var f = t.getHandlerFunction(); if (f === "applyApproved" || f === "pendingEdited") ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger("applyApproved").timeBased().everyHours(1).create();
-  SpreadsheetApp.getUi().alert("Approved requests will be applied every hour (never on a match day).");
+  ScriptApp.newTrigger("pendingEdited").forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  SpreadsheetApp.getUi().alert("Approve and Reject ticks on Pending now apply straight away (never on a match day). An hourly job also runs as a back-up.");
 }
