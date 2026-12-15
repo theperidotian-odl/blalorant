@@ -19,3 +19,4 @@
 .team table.prof td.num { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.2em; }
 .team table.prof td { padding: 4px 5px; }
 .team h3 .mgr { display: block; font-size: .78rem; font-weight: 600; opacity: .85; margin-top: 2px; }
+.team.followed-card { margin-top: 10px; margin-bottom: 4px; } /* room for the followed outline (3px + 2px offset) so it never covers the text above */
