@@ -105,7 +105,8 @@ export function freeAgents(league: League) {
 export function exhibitionMatches(league: League, secret: string, now: number, teams: BrandTeam[], settings: Record<string, string>, firstOfficial: number | null, back = LIVE_BACK, ahead = LIVE_AHEAD): LiveMatch[] {
   if (/^off$/i.test(settings["exhibitions"] ?? "On")) return [];
   const ends = [exhibitionsEnd(settings), firstOfficial].filter((x): x is number => x !== null);
-  return exhibitions(league, secret, now, exhibitionField(teams, league), Number(settings["exhibitions per hour"] || 2), clockFrom(settings), ends.length ? Math.min(...ends) : null, back, ahead);
+  return exhibitions(league, secret, now, exhibitionField(teams, league), Number(settings["exhibitions per hour"] || 2), clockFrom(settings), ends.length ? Math.min(...ends) : null, back, ahead,
+    (settings["every-hour teams"] ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
 }
 
 export function exhibitionsEnd(settings: Record<string, string>): number | null {

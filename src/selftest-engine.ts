@@ -4,11 +4,11 @@ import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MemorySheets } from "./sheet/memory.js";
-import { AGENTS } from "./engine/types.js";
+import { AGENTS, DEFAULT_CLOCK } from "./engine/types.js";
 import { loadLeague, parsePlayers } from "./engine/data.js";
 import { bestFit, clampChance, playMatch, vetoOrder } from "./engine/match.js";
 import { makeRng } from "./rng.js";
-import { parseSchedule } from "./league.js";
+import { parseSchedule, hourExhibitions, FEATURED_FROM } from "./league.js";
 import { unscramble } from "./live.js";
 import { teamsFromSheet } from "./teams.js";
 
@@ -59,6 +59,16 @@ for (let i = 0; i < 50; i++) {
     assert.ok(Math.max(a, b) >= 13 && Math.abs(a - b) >= 2 && (Math.max(a, b) === 13 || Math.abs(a - b) === 2), `${a}-${b}`);
     assert.equal(x.rounds.length, a + b);
   }
+}
+{ // Every-hour teams play in each hour's exhibitions from FEATURED_FROM on; earlier hours keep their draw.
+  const field = TEAMS.map(([id, name]) => ({ id: id!, name: name!, emoji: "", primary: "", secondary: "", competition: "", region: "" }));
+  for (let h = 0; h < 12; h++) {
+    const ms = hourExhibitions(league, "secret", FEATURED_FROM + h * 3600_000, field, 1, DEFAULT_CLOCK, ["BRA"]);
+    assert.equal(ms.length, 1); assert.ok(ms[0]!.k.includes("BRA"), ms[0]!.k);
+  }
+  const before = FEATURED_FROM - 3600_000;
+  assert.deepEqual(hourExhibitions(league, "secret", before, field, 1, DEFAULT_CLOCK, ["BRA"]).map((m) => m.k),
+    hourExhibitions(league, "secret", before, field, 1, DEFAULT_CLOCK).map((m) => m.k));
 }
 assert.deepEqual(playMatch("Ghana", "England", league, makeRng("same")), playMatch("Ghana", "England", league, makeRng("same")));
 

@@ -85,10 +85,22 @@ export function exhibitionField(teams: BrandTeam[], league: League): BrandTeam[]
 }
 
 /** One hour's exhibitions: `perHour` pairings drawn at random (seeded by the hour); nobody plays twice an hour. */
-export function hourExhibitions(league: League, secret: string, s: number, field: BrandTeam[], perHour: number, clock: Clock): LiveMatch[] {
+/** Settings "Every-hour teams" (team codes, comma-separated) play in every hour's exhibitions against a random opponent,
+ *  from FEATURED_FROM on (earlier hours keep their old draw, so finished exhibitions and their ratings don't change). */
+export const FEATURED_FROM = Date.UTC(2026, 11, 15, 15); // 2026-12-15 10:00 ET
+export function hourExhibitions(league: League, secret: string, s: number, field: BrandTeam[], perHour: number, clock: Clock, featured: string[] = []): LiveMatch[] {
   const key = new Date(s).toISOString().slice(0, 13), out: LiveMatch[] = [];
   const draw = makeRng(`${secret}|exhibition-draw|${key}`), pool = field.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(draw() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
+  if (s >= FEATURED_FROM) {
+    let k = 0;
+    for (const id of featured) {
+      const i = pool.findIndex((t) => t.id === id);
+      if (i < 0 || 2 * k >= pool.length - 1) continue;
+      const [t] = pool.splice(i, 1); pool.splice(2 * k++, 0, t!);
+    }
+    perHour = Math.max(perHour, k);
+  }
   for (let i = 0; i + 1 < pool.length && out.length < perHour; i += 2) {
     const a = pool[i]!, b = pool[i + 1]!;
     const m = playMatch(a.name, b.name, league, makeRng(`${secret}|exhibition|${key}|${a.id}|${b.id}`), 3);
@@ -98,9 +110,9 @@ export function hourExhibitions(league: League, secret: string, s: number, field
 }
 
 /** Exhibitions starting from `back` hours before `now` up to `ahead` hours after it, none from `end` on. */
-export function exhibitions(league: League, secret: string, now: number, field: BrandTeam[], perHour: number, clock: Clock, end: number | null, back = 3, ahead = 24): LiveMatch[] {
+export function exhibitions(league: League, secret: string, now: number, field: BrandTeam[], perHour: number, clock: Clock, end: number | null, back = 3, ahead = 24, featured: string[] = []): LiveMatch[] {
   if (field.length < 2 || perHour <= 0) return [];
   const first = Math.floor(now / HOUR) * HOUR - back * HOUR, out: LiveMatch[] = [];
-  for (let s = first; s <= now + ahead * HOUR; s += HOUR) if (end === null || s < end) out.push(...hourExhibitions(league, secret, s, field, perHour, clock));
+  for (let s = first; s <= now + ahead * HOUR; s += HOUR) if (end === null || s < end) out.push(...hourExhibitions(league, secret, s, field, perHour, clock, featured));
   return out;
 }
