@@ -2,3 +2,7 @@
 .st th, .st td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; }
 .st th { position: sticky; top: 0; background: var(--stripe); color: var(--ink); font-weight: 700; }
 .exh { display: inline-flex; gap: 6px; align-items: center; margin: 8px 0; }
+.ratings td.rt { text-align: center; white-space: nowrap; font-weight: 600; }
+.ratings td.rt .cnt { font-size: .7em; font-weight: 400; opacity: .7; margin-left: 3px; vertical-align: super; }
+.ratings td.none { text-align: center; opacity: .5; font-weight: 400; }
+.ratings th.rth { text-align: center; white-space: nowrap; }
