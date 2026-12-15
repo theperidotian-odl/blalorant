@@ -33,9 +33,10 @@
         '<span class="res"><button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button></span></li>';
     }).join("") + "</ul>";
   }
+  var listExh = 0, exhUp = [];
   function render(sched, done) {
     var byK = {}; done.forEach(function (m) { byK[m.k] = m; });
-    var ms = (sched && sched.matches) || [], fol = B.followed && B.followed();
+    var ms = ((sched && sched.matches) || []).concat(exhUp).sort(function (a, b) { return a.s - b.s; }), fol = B.followed && B.followed();
     var top = completed(done);
     done = done.filter(function (m) { return m.label !== "Exhibition"; });
     byK = {}; done.forEach(function (m) { byK[m.k] = m; });
@@ -53,8 +54,24 @@
       }).join("") + "</ul></section>";
     }).join("");
   }
-  B.ready.then(function () { return C.playersReady; }).then(function () { return Promise.all([C.getJson("data/schedule.json"), C.finished(true)]); }).then(function (r) {
-    render(r[0], r[1]);
-    window.addEventListener("prefs", function () { render(r[0], r[1]); });
+  B.ready.then(function () { return C.playersReady; }).then(function () {
+    return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("site.json"), C.live(), C.live("recent-exh.dat")]);
+  }).then(function (r) {
+    // While Settings "List exhibitions until" is set (testing), exhibitions are listed too: finished ones (last 24 hours plus
+    // the live data) under Completed, upcoming ones in the day-by-day schedule.
+    listExh = (r[2] && r[2].listExh) || 0;
+    var t = C.now(), done = r[1];
+    if (listExh && t < listExh) {
+      var seen = {}; done.forEach(function (m) { seen[m.k] = 1; });
+      ((r[4] && r[4].matches) || []).concat((r[3] && r[3].matches) || []).forEach(function (m) {
+        if (m.label === "Exhibition" && !seen[m.k]) {
+          seen[m.k] = 1;
+          if (m.e <= t) done.push(m);
+          else if (m.s < listExh) exhUp.push({ k: m.k, s: m.s, comp: "Exhibition", stage: "", t1: m.t1.id, t2: m.t2.id, bo: m.bo, exh: 1 });
+        }
+      });
+    }
+    render(r[0], done);
+    window.addEventListener("prefs", function () { render(r[0], done); });
   });
 })();

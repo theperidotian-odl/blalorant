@@ -139,7 +139,14 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   mkdirSync(join(out, "data"), { recursive: true });
   const put = (f: string, data: unknown) => writeFileSync(join(out, f), JSON.stringify(data) + "\n");
   if (teams.length) put("branding.json", { teams });
-  put("site.json", { title: settings["site title"] || "Blalorant" });
+  // Settings "List exhibitions until" (a date/time, ET): until then the Schedule page lists exhibitions too, upcoming
+  // (from the live data) and finished in the last 24 hours (data/recent-exh.dat, finished ones only, so nothing early).
+  const lw = parseWhen(settings["list exhibitions until"] ?? ""), listExh = lw ? easternToMs(...lw) : null;
+  put("site.json", { title: settings["site title"] || "Blalorant", ...(listExh && now < listExh ? { listExh } : {}) });
+  if (listExh && now < listExh) {
+    const past = exhibitionMatches(league, secret, now, teams, settings, firstOfficial, 24, 0).filter((m) => m.e <= now);
+    writeFileSync(join(out, "data/recent-exh.dat"), scramble({ v: 1, built: now, matches: past.map(pub) }) + "\n");
+  }
   put("calendar.json", { rows: c.rows });
   put("players.json", playerReports(teams, league, details, scoutAll, packs));
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
