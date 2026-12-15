@@ -110,6 +110,13 @@
     if (!scouted(n)) return h + '<p class="muted">No scouting information on this player.</p>';
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
     var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
+    var sw = function (st, t) { return '<span class="pr-sw" style="' + st + '">' + t + "</span>"; }, L = Number(c.lvl) || 10;
+    h += '<details class="pr-key"><summary><span aria-hidden="true">ⓘ</span> What do these colors mean?</summary>' +
+      "<p><b>Proficiency</b> is how good the player is on that agent right now. It can never go above their level (" + esc(L) + "). " +
+      sw(profStyle(1, L, 49.5), "red") + " is 1, " + sw(profStyle(L, L, 49.5), "green") + " is their level, and " + sw(profStyle(expected(L, 49.5), L, 49.5), "yellow") +
+      " is about what you would expect for that agent's growth rate at this level. Greener than yellow means better than expected.</p>" +
+      "<p><b>Growth rate</b> is the chance (in %) of gaining a point on that agent each level. " + sw(grStyle(15), "cyan") + " is the lowest (15), " +
+      sw(grStyle(49.5), "yellow") + " the middle (49.5) and " + sw(grStyle(84), "magenta") + " the highest (84).</p></details>";
     h += '<div class="hscroll"><table class="pr-table"><thead><tr><th>Agent</th><th>Proficiency</th><th>Growth rate</th></tr></thead><tbody>' +
       order.map(function (a) {
         var i = idx[a], pv = c.prof[i], g = c.gr[i], off = meta.indexOf(a) < 0;

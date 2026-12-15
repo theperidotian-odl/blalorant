@@ -204,3 +204,8 @@ dialog.pr-dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog.recap-dialog { width: min(1080px, calc(100vw - 16px)); }
 dialog.recap-dialog .lv-list { padding: 0; }
 @media (max-width: 560px) { dialog.recap-dialog .pr-body { padding: 8px; } }
+.pr-key { margin: 6px 0 10px; font-size: .9rem; }
+.pr-key summary { cursor: pointer; display: inline-block; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); }
+.pr-key summary::-webkit-details-marker { display: none; }
+.pr-key p { margin: 8px 0 0; line-height: 1.5; }
+.pr-sw { display: inline-block; padding: 0 6px; border-radius: 4px; font-weight: 700; }
