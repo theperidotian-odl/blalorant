@@ -51,13 +51,14 @@
       return { map: c[0], l: [c[3], c[4]], x: m.m.filter(function (x) { return x.map === c[0]; })[0] };
     });
     if (!cols.length) return "";
+    var ss = state(m, t), need = Math.floor(m.bo / 2) + 1, decided = ss.done || ss.w[0] >= need || ss.w[1] >= need;
     var all = []; cols.forEach(function (c) { if (c.x && c.x.e <= t) all = all.concat(c.x.p1 || [], c.x.p2 || []); });
     var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
     function table(side, s) {
       var names = [];
       cols.forEach(function (c) { c.l[s].forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
       var h = '<div class="lv-plwrap hscroll"><table class="lv-pl"><thead><tr><th colspan="2">' + flag(side) + " " + esc(team(side).name) + "</th>" +
-        cols.map(function (c) { var st = !c.x ? " (not played)" : ""; return '<th class="' + (c.x && c.x.s <= t && c.x.e > t ? "now" : "") + '">' + esc(c.map) + (st ? '<span class="lv-np">' + st + "</span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
+        cols.map(function (c) { var st = !c.x && decided ? " (not played)" : ""; return '<th class="' + (c.x && c.x.s <= t && c.x.e > t ? "now" : "") + '">' + esc(c.map) + (st ? '<span class="lv-np">' + st + "</span>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
       names.forEach(function (n) {
         h += '<tr><td class="lv-pf">' + flag(side) + '</td><td class="lv-pn">' + C.pname(n) + "</td>";
         cols.forEach(function (c) {
@@ -80,7 +81,8 @@
   function mapBlock(m, x, i, t, need, st) {
     var veto = m.veto.filter(function (v) { return v[1] !== "ban"; })[i];
     var name = x ? x.map : veto ? veto[2] : "", r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t;
-    var skipped = !x || (x.s > t && (st.done || st.w[0] >= need || st.w[1] >= need));
+    // "Not needed" only once the series is decided, never earlier (an unplayed map must not give the result away).
+    var skipped = (st.done || st.w[0] >= need || st.w[1] >= need) && (!x || x.s > t);
     var ad = [[0, 0], [0, 0]];
     r.forEach(function (q) { ad[q[1] - 1][q[2] === q[1] ? 0 : 1]++; });
     var who = veto ? (veto[0] ? team(veto[0] === 1 ? m.t1 : m.t2).name + " pick" : "Decider") : "";
@@ -203,7 +205,8 @@
     if (!curName) { var fin = m.m.filter(function (x) { return x.e <= t; }); curName = fin.length ? fin[fin.length - 1].map : (lus[0] ? lus[0][0] : ""); }
     var maps = picks.map(function (v, i) {
       var x = m.m[i], name = x ? x.map : v[2], r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t, now = x && x.s <= t && !over;
-      var skipped = !x || (x.s > t && (st.done || st.w[0] >= need || st.w[1] >= need));
+      // "Not needed" only once the series is decided, never earlier (an unplayed map must not give the result away).
+      var skipped = (st.done || st.w[0] >= need || st.w[1] >= need) && (!x || x.s > t);
       var cls = now ? "now" : over ? "over" : skipped ? "skip" : "next";
       var txt = now ? sc[0] + "–" + sc[1] : over ? '<b class="' + (x.w === 1 ? "w" : "") + '">' + sc[0] + "</b>–<b class=\"" + (x.w === 2 ? "w" : "") + '">' + sc[1] + "</b>" : skipped && st.done ? "not played" : "up next";
       return '<li class="fv-map ' + cls + (name === curName ? " sel" : "") + '"><span class="fv-mn">' + esc(name) + "</span> " + (now ? '<span class="fv-live">LIVE</span> ' : "") + '<span class="fv-ms">' + txt + "</span></li>";
