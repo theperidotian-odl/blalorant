@@ -117,7 +117,7 @@
     return '<section class="lv-map vr' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' +
       '<div class="vr-head">' + sideBlock(0) + '<div class="vr-map">' + esc(name) + '<span class="vr-sub">Map ' + (i + 1) + (who ? " · " + esc(who) : "") +
         (now ? " · Round " + (r.length + 1) + (r.length >= 24 ? " (OT)" : "") : skipped ? " · Not needed" : "") + "</span></div>" + sideBlock(1) + "</div>" +
-      (skipped ? "" : '<div class="vr-grid"><div class="vr-row nums"><span class="vr-lab"></span>' + row(null) + "</div>" +
+      ('<div class="vr-grid"><div class="vr-row nums"><span class="vr-lab"></span>' + row(null) + "</div>" +
         '<div class="vr-row"><span class="vr-lab">' + flag(m.t1) + " " + esc(m.t1.id) + "</span>" + row(1) + "</div>" +
         '<div class="vr-row"><span class="vr-lab">' + flag(m.t2) + " " + esc(m.t2.id) + "</span>" + row(2) + "</div></div>") +
       "</section>";
