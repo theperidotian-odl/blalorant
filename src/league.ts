@@ -12,6 +12,7 @@ import { hideStats, liveMatch, type LiveMatch } from "./live.js";
 import { makeRng } from "./rng.js";
 import type { SheetsApi } from "./sheet/api.js";
 import type { BrandTeam } from "./teams.js";
+import { locksFor } from "./locks.js";
 
 export const RESULTS_DIR = "data/results";
 const HOUR = 3600_000;
@@ -72,7 +73,8 @@ export function officialMatches(sched: Official[], league: League, secret: strin
   const out: LiveMatch[] = [];
   for (const o of sched) {
     if (o.start > until) continue;
-    const f = frozen.get(o.id);
+    // Frozen (finished) first, then the copy locked when it started (so sheet edits can't change a match in progress).
+    const f = frozen.get(o.id) ?? locksFor(secret).official.get(o.id);
     if (f) { out.push(f); continue; }
     try { out.push(playOfficial(o, league, secret, clock)); } catch (e) { warn(`${o.id}: ${e instanceof Error ? e.message : String(e)}`); }
   }
@@ -113,6 +115,12 @@ export function hourExhibitions(league: League, secret: string, s: number, field
 export function exhibitions(league: League, secret: string, now: number, field: BrandTeam[], perHour: number, clock: Clock, end: number | null, back = 3, ahead = 24, featured: string[] = []): LiveMatch[] {
   if (field.length < 2 || perHour <= 0) return [];
   const first = Math.floor(now / HOUR) * HOUR - back * HOUR, out: LiveMatch[] = [];
-  for (let s = first; s <= now + ahead * HOUR; s += HOUR) if (end === null || s < end) out.push(...hourExhibitions(league, secret, s, field, perHour, clock, featured));
+  const locked = locksFor(secret).hours;
+  for (let s = first; s <= now + ahead * HOUR; s += HOUR) {
+    if (end !== null && s >= end) continue;
+    // An hour locked when it started keeps its matches, whatever has changed on the sheet since.
+    const l = locked.get(new Date(s).toISOString().slice(0, 13));
+    out.push(...(l ?? hourExhibitions(league, secret, s, field, perHour, clock, featured)));
+  }
   return out;
 }

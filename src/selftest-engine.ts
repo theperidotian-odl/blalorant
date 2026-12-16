@@ -136,4 +136,24 @@ await build(new MemorySheets({ ...Object.fromEntries(await Promise.all(["Teams",
 assert.equal(readFileSync("data/results/FINAL.json", "utf8"), frozenBefore);
 const res = JSON.parse(readFileSync(join(out, "data/results.json"), "utf8")) as { matches: { k: string }[] };
 assert.equal(res.matches.length, 2);
+// Locked matches: once the job has locked an exhibition hour, a change to the Players tab doesn't change it; a later
+// (unlocked) hour does use the new numbers. The lock files can't be read without the secret.
+{
+  const { exhibitionMatches } = await import("./build.js");
+  const { loadSettings } = await import("./engine/data.js");
+  const { readLocks } = await import("./locks.js");
+  const t0 = Date.UTC(2026, 11, 16, 13, 20), [{ teams }, settings] = await Promise.all([teamsFromSheet(sheet), loadSettings(sheet)]);
+  const st = { ...settings, exhibitions: "On" };
+  const j = await runJob(new MemorySheets({ ...Object.fromEntries(await Promise.all(["Teams", "Comps", "Players", "Schedule", "Calendar"].map(async (t) => [t, await sheet.getValues(t)]))), Settings: [["Setting", "Value"], ["Exhibitions", "On"]] }), "secret", t0);
+  assert.ok(j.changed);
+  const lk = readLocks("secret"); assert.ok(lk.hours.has("2026-12-16T13")); assert.equal(readLocks("other").hours.size, 0);
+  assert.ok(!/Ghana|GHA/.test(readFileSync("data/locked/EXH-2026-12-16T13.dat", "utf8")));
+  const nine = await loadLeague(new MemorySheets({ Players: players.map((row, i) => (i === 0 ? row : [...row.slice(0, 6), ...row.slice(6).map(() => "9")])), Comps: comps }));
+  const orig = await loadLeague(sheet);
+  const pick = (ms: { k: string; s: number }[], h: number) => JSON.stringify(ms.filter((m) => m.s === Date.UTC(2026, 11, 16, h)));
+  const a = exhibitionMatches(orig, "secret", t0, teams, st, null, 0, 0), b = exhibitionMatches(nine, "secret", t0, teams, st, null, 0, 0);
+  assert.ok(pick(a, 13).length > 2); assert.equal(pick(a, 13), pick(b, 13));
+  const a2 = exhibitionMatches(orig, "secret", t0, teams, st, null, 0, 5), b2 = exhibitionMatches(nine, "secret", t0, teams, st, null, 0, 5);
+  assert.notEqual(pick(a2, 17), pick(b2, 17));
+}
 console.log("engine, schedule, job and build OK");
