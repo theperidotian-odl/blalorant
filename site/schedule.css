@@ -1,24 +1,52 @@
-.day h3 { margin: 18px 0 6px; }
-.sched { list-style: none; padding: 0; margin: 0; }
-.sched li { display: grid; grid-template-columns: 5.5em minmax(8em, 1fr) minmax(9em, 1.4fr) 2em minmax(9em, 1.4fr) minmax(10em, 2fr); gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); }
-.sched .stg { color: var(--muted); font-size: .9rem; }
-.sched .vs { color: var(--muted); text-align: center; }
-.sched .won { font-weight: 800; }
-.sched .tm { overflow-wrap: normal; word-break: normal; hyphens: none; }
-/* Phones: a small "day time · stage" line, then team 1 (right-aligned) · score · team 2, and a compact Recap on the same row. */
-@media (max-width: 760px) {
-  .sched li { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 10px; row-gap: 4px; padding: 10px 4px; }
-  .sched .when { grid-column: 1 / -1; grid-row: 1; font-size: .85rem; color: var(--muted); }
-  .sched .stg { grid-column: 1 / -1; grid-row: 1; justify-self: end; font-size: .85rem; text-align: right; }
-  .sched .tm { grid-row: 2; }
-  .sched .t1 { grid-column: 1; text-align: right; }
-  .sched .vs { grid-row: 2; grid-column: 2; }
-  .sched .t2 { grid-column: 3; text-align: left; }
-  .sched .res { grid-column: 1 / -1; grid-row: 3; text-align: center; font-size: .9rem; }
-  .sched.done li { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
-  .sched.done .res { grid-column: 4; grid-row: 2; }
-  .sched.done button.recap { padding: 3px 10px; font-size: .8rem; }
-}
-button.recap { font: inherit; font-weight: 700; font-size: .9rem; padding: 5px 14px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); color: var(--ink, #111); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+/* Schedule, Blaseball style (12/16): pinned team cards, By match day / By team, folding days. */
+#view { max-width: 1100px; margin: 0 auto; }
+.vh2 { margin-bottom: 10px; }
+.pinned { display: grid; gap: 14px; margin-bottom: 18px; }
+.pin.team { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pin.team h2 { margin: 0; padding: 8px 12px; font-size: 1.1rem; }
+.pin.team h2 .tag { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.85); color: #111; vertical-align: middle; margin-left: 6px; }
+.pin .hscroll { margin: 6px; }
+.pad { padding: 8px 12px; margin: 0; }
+.views { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
+.views .pill { font: inherit; font-weight: 700; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.views .pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+details.mday { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+details.mday > summary { cursor: pointer; padding: 10px 12px; list-style: none; }
+details.mday > summary::-webkit-details-marker { display: none; }
+details.mday > summary::before { content: "▶"; display: inline-block; margin-right: 8px; font-size: .75em; transition: transform .15s; }
+details.mday[open] > summary::before { transform: rotate(90deg); }
+details.mday .hscroll { margin: 0 8px 8px; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; }
+.badge.today { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); text-decoration: none; }
+table.sched2 { width: 100%; border-collapse: collapse; }
+table.sched2 th { text-align: left; font-size: .8rem; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.sched2 td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.sched2 tr:last-child td { border-bottom: 0; }
+table.sched2 .st { white-space: nowrap; }
+table.sched2 .st .dd { display: block; font-size: .8rem; color: var(--muted); }
+table.sched2 th.t1, table.sched2 td.t1 { text-align: right; }
+table.sched2 .tm { white-space: nowrap; }
+table.sched2 .sc { text-align: center; white-space: nowrap; }
+table.sched2 .won { font-weight: 800; }
+table.sched2 .stg { color: var(--muted); font-size: .85rem; }
+table.sched2 .act { text-align: right; white-space: nowrap; }
+table.sched2 tr.mine td { background: var(--hover, rgba(0,0,0,.04)); }
+table.sched2 tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+a.livenow { font-weight: 700; font-size: .85rem; padding: 4px 12px; border-radius: 999px; background: #e0245e; color: #fff; text-decoration: none; }
+.tpick { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; margin: 8px 0 2px; }
+.tpick select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+button.recap { font: inherit; font-weight: 700; font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); color: var(--ink, #111); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 button.recap:hover, button.recap:focus-visible { border-color: currentColor; }
 button.recap::before { content: "▶ "; font-size: .75em; }
+table.sched2 thead th { color: var(--accent-ink, #fff); }
+table.sched2 td.st { text-align: left; }
+table.sched2 .stg-m { display: none; }
+/* Phones: no Stage column (the stage goes under the start time), tighter cells, so a row fits without scrolling. */
+@media (max-width: 640px) {
+  table.sched2 th:nth-child(5), table.sched2 td.stg { display: none; }
+  table.sched2 .stg-m { display: block; font-size: .72rem; color: var(--muted); white-space: normal; }
+  table.sched2 td, table.sched2 th { padding: 7px 4px; font-size: .85rem; }
+  table.sched2 .tm { white-space: normal; }
+  table.sched2 button.recap { padding: 3px 9px; font-size: .78rem; }
+  table.sched2 a.livenow { padding: 3px 8px; font-size: .75rem; }
+}
