@@ -67,7 +67,27 @@
   var playersReady = getJson("players.json").then(function (d) {
     if (!d) return;
     rep = d; (d.players || []).forEach(function (p) { cards[p.n] = p; });
-  }).catch(function () {});
+  }).catch(function () {}).then(managerScouting);
+  // A manager logged in on My Team (code saved in this browser) has scouting information on their own players and the
+  // players they pulled from packs: on every page, ask the manager web app for it (kept for 10 minutes in this tab), so
+  // their 🪪 reports and proficiency show everywhere. Everyone else sees no proficiency once "Scouting for everyone" is Off.
+  var SKEY = "blalorant.scout";
+  function managerScouting() {
+    var code = ""; try { code = sessionStorage.getItem("blalorant.mgrcode") || localStorage.getItem("blalorant.mgrcode") || ""; } catch (e) {}
+    if (!code) { try { sessionStorage.removeItem(SKEY); } catch (e) {} return; }
+    try { var c = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if (c && c.code === code && Date.now() - c.at < 600000) { scout(c.list); return; } } catch (e) {}
+    var ask = getJson("site.json").then(function (st) {
+      if (!st || !st.managerUrl) return;
+      return fetch(st.managerUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "team", code: code }) })
+        .then(function (r) { return r.json(); }).then(function (r) {
+          if (!r || !r.ok || !r.team) return;
+          var list = (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
+          scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list })); } catch (e) {}
+        });
+    }).catch(function () {});
+    // Don't hold the page up for long if the manager service is slow.
+    return Promise.race([ask, new Promise(function (ok) { setTimeout(ok, 6000); })]);
+  }
   function scouted(n) { var c = cards[n]; return !!(c && c.prof); }
   function pname(n) {
     if (!cards[n]) return esc(n);
