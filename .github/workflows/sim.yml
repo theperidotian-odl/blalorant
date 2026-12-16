@@ -1,13 +1,11 @@
 name: Daily sim
 
 # Freezes finished official matches (data/results), rebuilds the site's data from the Command Center and publishes the site,
-# then posts finished matches to Discord. The Ticker starts this every 5 minutes on match days; the schedule below is the
-# backup, plus a rebuild every 6 hours so the live page always has the next day of exhibitions (each build covers 24 hours).
+# then posts finished matches to Discord. The Ticker starts this every 5 minutes, every day (commissioner, 2026-12-16); the
+# schedule below is the backup.
 on:
   schedule:
-    - cron: "2-57/5 * * * 3,4"
-    - cron: "2-57/5 * 22,23,24 12 *"
-    - cron: "41 */6 * * *"
+    - cron: "2-57/5 * * * *"
   workflow_dispatch:
     inputs:
       announce_baseline:
