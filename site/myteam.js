@@ -31,7 +31,7 @@
   function table(title, sub, agents, rows, style, mark) {
     if (!agents.length) return '<h4>' + esc(title) + '</h4><p class="muted pad">' + esc(sub) + "</p>";
     var head = '<tr><th class="rowh">Player</th>' + agents.map(function (a) { return '<th class="agh" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
-    return "<h4>" + esc(title) + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
+    return "<h4>" + esc(title) + (agents.length > 8 ? ' <span class="muted small">(scroll sideways for every agent →)</span>' : "") + "</h4><div class=\"scroll\"><table class=\"prof\"><thead>" + head + "</thead><tbody>" +
       rows.map(function (r) { return '<tr><th class="rowh">' + C.pname(r.n) + "</th>" + agents.map(function (a) { var v = r.v[a]; return v === undefined || v === null || v === "" ? "<td>–</td>" : '<td class="num" style="' + style(v, a, r) + '">' + esc(v) + (mark ? mark(v, a, r) : "") + "</td>"; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
   }

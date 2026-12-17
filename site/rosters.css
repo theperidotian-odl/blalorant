@@ -22,3 +22,5 @@
 .team.followed-card { margin-top: 10px; margin-bottom: 4px; } /* room for the followed outline (3px + 2px offset) so it never covers the text above */
 table.comps td.msc, table.comps th.msc { text-align: center; font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
 table.comps th.msc { font-size: .8rem; }
+/* Wide player tables: the player column stays put while the agents scroll. */
+.team table.prof th.rowh { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: 1px 0 0 var(--line); }

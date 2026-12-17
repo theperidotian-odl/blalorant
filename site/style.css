@@ -214,3 +214,9 @@ dialog.recap-dialog .lv-list { padding: 0; }
 .pm.up { color: #0a8a1f; }
 .pm.down { color: #c0182b; }
 .pm.even { color: #111; }
+/* Sideways scrollers always show their scrollbar (Mac browsers hide it until you scroll, so a wide table looked cut off on
+   desktop, where a mouse wheel only scrolls up and down). Shift + wheel or dragging the bar scrolls sideways. */
+.hscroll, .scroll { scrollbar-width: thin; scrollbar-color: var(--accent) var(--stripe); }
+.hscroll::-webkit-scrollbar, .scroll::-webkit-scrollbar { height: 10px; }
+.hscroll::-webkit-scrollbar-track, .scroll::-webkit-scrollbar-track { background: var(--stripe); border-radius: 6px; }
+.hscroll::-webkit-scrollbar-thumb, .scroll::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 6px; }
