@@ -109,6 +109,8 @@ export function exhibitionMatches(league: League, secret: string, now: number, t
     (settings["every-hour teams"] ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
 }
 
+/** Settings "Exhibition stats": On counts exhibitions in the Stats page's ratings; anything else (the default) keeps none. */
+export function exhStats(settings: Record<string, string>): boolean { return /^on$/i.test((settings["exhibition stats"] ?? "").trim()); }
 export function exhibitionsEnd(settings: Record<string, string>): number | null {
   const w = parseWhen(settings["exhibitions end"] ?? "");
   return w ? easternToMs(...w) : null;
@@ -156,7 +158,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map(pub) });
   const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
-  put("data/ratings.json", { built: now, ...ratingsFile(finished, readExh(), (n) => teamOf.get(n) ?? "") });
+  put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;

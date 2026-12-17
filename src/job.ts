@@ -5,7 +5,7 @@
 // Run: npm run job   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { exhibitionMatches, LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
+import { exhibitionMatches, exhStats, LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
 import { addExhibitions, readExh, writeExh } from "./ratings.js";
 import { queueResult } from "./discord.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
@@ -45,7 +45,8 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
-  const exhR = readExh(), added = addExhibitions(exhR, exhibitionMatches(league, secret, now, teams, settings, firstOfficial, 8, 0), now);
+  // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).
+  const exhR = readExh(), added = exhStats(settings) ? addExhibitions(exhR, exhibitionMatches(league, secret, now, teams, settings, firstOfficial, 8, 0), now) : 0;
   if (added) writeExh(exhR);
   const pruned = pruneLocks(locks, new Set([...frozen.keys(), ...done]), now);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);

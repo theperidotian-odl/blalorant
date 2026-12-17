@@ -31,7 +31,7 @@
         x.l1.concat(x.l2).forEach(function (p) { A[p[1]] = (A[p[1]] || 0) + 1; });
       });
     });
-    var h = '<label class="exh"><input type="checkbox" id="exh"' + (withExh ? " checked" : "") + "> Include recent exhibitions</label>";
+    var h = "";
     if (!ms.length) return h + '<p class="muted">No finished matches yet.</p>';
     var teams = Object.keys(T).sort(function (x, y) { var a = T[x], b = T[y]; return (b.mw - a.mw) || ((b.pw - b.pl) - (a.pw - a.pl)) || ((b.rw - b.rl) - (a.rw - a.rl)); });
     h += '<p class="muted small">From ' + ms.length + " finished match" + (ms.length === 1 ? "" : "es") + ".</p>";
@@ -87,7 +87,7 @@
   }
   function ratings() {
     var players = (ratingsData && ratingsData.players) || [];
-    if (!players.length) return "<h3>Player ratings</h3>" + '<p class="muted">No ratings yet: they start with the next finished match or exhibition.</p>';
+    if (!players.length) return "<h3>Player ratings</h3>" + '<p class="muted">No ratings yet: they start with the first finished official match.</p>';
     players.sort(function (a, b) { var x = B.byId(a.t), y = B.byId(b.t); return (x ? x.name : a.t || "~").localeCompare(y ? y.name : b.t || "~") || a.n.localeCompare(b.n); });
     var maps = {}, agentN = {}, avgs = [];
     players.forEach(function (p) {
@@ -100,7 +100,7 @@
     var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
     poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
     var mapList = Object.keys(maps).sort();
-    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average map rating (the box next to the agent on Live), from every official match and exhibition. The small number is how many maps it is from. Click a column header to sort.</p>';
+    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average map rating (the box next to the agent on Live), from every official match. The small number is how many maps it is from. Click a column header to sort.</p>';
     h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
     mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
     return leaderboards(players, lo, hi) + h;
