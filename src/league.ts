@@ -90,8 +90,34 @@ export function exhibitionField(teams: BrandTeam[], league: League): BrandTeam[]
 /** Settings "Every-hour teams" (team codes, comma-separated) play in every hour's exhibitions against a random opponent,
  *  from FEATURED_FROM on (earlier hours keep their old draw, so finished exhibitions and their ratings don't change). */
 export const FEATURED_FROM = Date.UTC(2026, 11, 15, 15); // 2026-12-15 10:00 ET
+/** Commissioner 2026-12-17: from HUMANS_FROM until the Saturnalia Showdown (exhibitions also stop at the first official
+ *  match), every team with a human manager plays every hour, with no cap per hour. NPC-managed teams (Manager "NPC") only
+ *  fill in as opponents, never every hour, and two NPC teams never play each other. Nobody plays twice an hour. */
+export const HUMANS_FROM = Date.UTC(2026, 11, 17, 19); // 2026-12-17 14:00 ET
+export const HUMANS_UNTIL = Date.UTC(2026, 11, 22, 5); // 2026-12-22 00:00 ET
+export const isNpc = (t: BrandTeam) => !t.manager || /^npc$/i.test(t.manager.trim());
+export function humanHour(key: string, secret: string, field: BrandTeam[]): [BrandTeam, BrandTeam][] {
+  const draw = makeRng(`${secret}|exhibition-humans|${key}`);
+  const shuffle = <T>(xs: T[]) => { for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(draw() * (i + 1)); [xs[i], xs[j]] = [xs[j]!, xs[i]!]; } return xs; };
+  const humans = shuffle(field.filter((t) => !isNpc(t))), npcs = shuffle(field.filter(isNpc));
+  // How many humans face an NPC this hour: same parity as the number of humans (so the rest pair up), at most one per NPC,
+  // chosen at random so the matchups vary from hour to hour.
+  const ks: number[] = [];
+  for (let k = humans.length % 2; k <= Math.min(npcs.length, humans.length); k += 2) ks.push(k);
+  const k = ks.length ? ks[Math.floor(draw() * ks.length)]! : 0;
+  const out: [BrandTeam, BrandTeam][] = [];
+  for (let i = 0; i < k; i++) out.push(draw() < 0.5 ? [humans[i]!, npcs[i]!] : [npcs[i]!, humans[i]!]);
+  for (let i = ks.length ? k : 0; i + 1 < humans.length; i += 2) out.push([humans[i]!, humans[i + 1]!]);
+  return shuffle(out);
+}
 export function hourExhibitions(league: League, secret: string, s: number, field: BrandTeam[], perHour: number, clock: Clock, featured: string[] = []): LiveMatch[] {
   const key = new Date(s).toISOString().slice(0, 13), out: LiveMatch[] = [];
+  if (s >= HUMANS_FROM && s < HUMANS_UNTIL) {
+    return humanHour(key, secret, field).map(([a, b]) => {
+      const m = playMatch(a.name, b.name, league, makeRng(`${secret}|exhibition|${key}|${a.id}|${b.id}`), 3);
+      return liveMatch(`EXH-${key}-${a.id}-${b.id}`, m, [a.id, b.id], s, clock, { label: "Exhibition" });
+    });
+  }
   const draw = makeRng(`${secret}|exhibition-draw|${key}`), pool = field.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(draw() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
   if (s >= FEATURED_FROM) {

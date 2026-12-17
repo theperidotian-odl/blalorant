@@ -8,7 +8,7 @@ import { AGENTS, DEFAULT_CLOCK } from "./engine/types.js";
 import { loadLeague, parsePlayers } from "./engine/data.js";
 import { bestFit, clampChance, playMatch, vetoOrder } from "./engine/match.js";
 import { makeRng } from "./rng.js";
-import { parseSchedule, hourExhibitions, FEATURED_FROM } from "./league.js";
+import { parseSchedule, hourExhibitions, humanHour, isNpc, FEATURED_FROM } from "./league.js";
 import { unscramble } from "./live.js";
 import { teamsFromSheet } from "./teams.js";
 
@@ -69,6 +69,19 @@ for (let i = 0; i < 50; i++) {
   const before = FEATURED_FROM - 3600_000;
   assert.deepEqual(hourExhibitions(league, "secret", before, field, 1, DEFAULT_CLOCK, ["BRA"]).map((m) => m.k),
     hourExhibitions(league, "secret", before, field, 1, DEFAULT_CLOCK).map((m) => m.k));
+}
+{ // Until the Showdown: every human-managed team plays every hour, NPC teams only as their opponents, nobody twice.
+  const mk = (id: string, manager: string) => ({ id, name: id, emoji: "", primary: "", secondary: "", competition: "", region: "", manager });
+  for (const [h, n] of [[5, 2], [4, 2], [3, 0], [6, 1], [1, 3], [2, 4]] as const) {
+    const field = [...Array(h)].map((_, i) => mk("H" + i, "Human" + i)).concat([...Array(n)].map((_, i) => mk("N" + i, "NPC")));
+    for (let k = 0; k < 40; k++) {
+      const ps = humanHour("2026-12-17T" + k, "secret", field), ids = ps.flat().map((t) => t.id);
+      assert.equal(new Set(ids).size, ids.length, "nobody twice an hour");
+      assert.ok(ps.every(([a, b]) => !(isNpc(a) && isNpc(b))), "no NPC vs NPC");
+      const playing = field.filter((t) => !isNpc(t) && ids.includes(t.id)).length;
+      assert.equal(playing, h % 2 && !n ? h - 1 : h, `humans ${h} npcs ${n}`);
+    }
+  }
 }
 assert.deepEqual(playMatch("Ghana", "England", league, makeRng("same")), playMatch("Ghana", "England", league, makeRng("same")));
 
