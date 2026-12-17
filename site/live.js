@@ -52,8 +52,12 @@
     });
     if (!cols.length) return "";
     var ss = state(m, t), need = Math.floor(m.bo / 2) + 1, decided = ss.done || ss.w[0] >= need || ss.w[1] >= need;
-    var all = []; cols.forEach(function (c) { if (c.x && c.x.e <= t) all = all.concat(c.x.p1 || [], c.x.p2 || []); });
-    var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    // R rating (like VLR's): the player's map rating / the average map rating of all ten players on that map; 1.00 = average.
+    function rr(x, s) {
+      var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
+      return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
+    }
+    var lo = 0.5, hi = 1.5;
     function table(side, s) {
       var names = [];
       cols.forEach(function (c) { c.l[s].forEach(function (p) { if (names.indexOf(p[0]) < 0) names.push(p[0]); }); });
@@ -65,9 +69,9 @@
           var l = c.l[s], i = -1;
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += '<td class="lv-bench">bench</td>'; return; }
-          var ps = c.x ? ((s ? c.x.p2 : c.x.p1) || []) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
+          var ps = c.x ? rr(c.x, s) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
                     h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-cw"><span class="lv-ag">'  + esc(l[i][1]) + (C.prof(l[i][0], l[i][1], l[i][2]) != null ? ' <span class="lv-pv" title="Proficiency">' + esc(C.prof(l[i][0], l[i][1], l[i][2])) + "</span>" : "") + "</span>" +
-            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(ps[i], lo, hi) + '"' : "") + ' title="Map rating">' + (done ? ps[i].toFixed(1) : "–") + "</span>" : "") + "</span></td>";
+            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(Math.max(lo, Math.min(hi, ps[i])), lo, hi) + '"' : "") + ' title="R rating: this map\'s rating / the map average (1.00 = average)">' + (done ? ps[i].toFixed(2) : "–") + "</span>" : "") + "</span></td>";
         });
         h += "</tr>";
       });

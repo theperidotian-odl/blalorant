@@ -22,14 +22,23 @@ export function writeExh(r: ExhRatings, path = EXH_RATINGS): void {
   writeFileSync(path, JSON.stringify(r) + "\n");
 }
 
+/** VLR-style R rating: a player's map rating / the average map rating of all ten players on that map (1 = average). */
+export function rRatings(p1: number[], p2: number[]): [number[], number[]] {
+  const all = [...p1, ...p2].filter((v) => typeof v === "number" && Number.isFinite(v));
+  const avg = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0;
+  const r = (xs: number[]) => xs.map((v) => (avg > 0 ? v / avg : 1));
+  return [r(p1), r(p2)];
+}
+
 export function addMatch(p: RatingSums, m: LiveMatch): void {
   for (const x of m.m) {
+    const [r1, r2] = rRatings(x.p1 ?? [], x.p2 ?? []);
     const add = (l: [string, string, unknown][], r: number[]) => l.forEach(([n, a], i) => {
       const v = r[i]; if (typeof v !== "number" || !Number.isFinite(v)) return;
       const cell = (((p[n] ??= {})[x.map] ??= {})[a] ??= [0, 0]);
-      cell[0] = Math.round((cell[0] + v) * 10) / 10; cell[1]++;
+      cell[0] = Math.round((cell[0] + v) * 1000) / 1000; cell[1]++;
     });
-    add(x.l1, x.p1); add(x.l2, x.p2);
+    add(x.l1, r1); add(x.l2, r2);
   }
 }
 

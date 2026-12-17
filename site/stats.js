@@ -1,7 +1,7 @@
 // Stats. From finished matches: team records (matches, maps, rounds), maps (how often played, attack vs defence round wins)
 // and agent picks; official matches only, unless "Include recent exhibitions" is on (the last few hours of exhibitions in
 // the live data). Player ratings come from data/ratings.json (every official match and every exhibition, kept as they
-// finish): each player's average map rating (the rolled strength in the box on Live once a map ends) on each agent, for
+// finish): each player's average R rating (map rating / that map's average, as in the box on Live once a map ends) on each agent, for
 // all maps and for each map, plus a leaderboard per meta agent. Ratings are public; proficiency is not.
 // Every table sorts by clicking a column header.
 (function () {
@@ -59,7 +59,7 @@
   function heatCell(x, lo, hi) {
     if (!x) return '<td class="rt none">–</td>';
     var v = x[0] / x[1], f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5;
-    return '<td class="rt" data-v="' + v.toFixed(3) + '" style="background:hsl(' + Math.round(f * 120) + ",65%," + (90 - f * 20) + '%);color:#111">' + v.toFixed(1) + '<span class="cnt">' + x[1] + "</span></td>";
+    return '<td class="rt" data-v="' + v.toFixed(3) + '" style="background:hsl(' + Math.round(f * 120) + ",65%," + (90 - f * 20) + '%);color:#111">' + v.toFixed(2) + '<span class="cnt">' + x[1] + "</span></td>";
   }
   function grid(players, map, agents, lo, hi) {
     var rows = players.filter(function (p) { return sumOf(p, map, null); });
@@ -95,12 +95,11 @@
       var t = sumOf(p, null, null); if (t) avgs.push(t[0] / t[1]);
     });
     // One colour scale for every grid: from the lowest to the highest single average a player has.
-    var lo = Infinity, hi = -Infinity;
-    players.forEach(function (p) { Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { var v = p.r[m][a][0] / p.r[m][a][1]; lo = Math.min(lo, v); hi = Math.max(hi, v); }); }); });
+    var lo = 0.5, hi = 1.5; // R rating: 1.00 = average
     var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
     poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
     var mapList = Object.keys(maps).sort();
-    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average map rating (the box next to the agent on Live), from every official match. The small number is how many maps it is from. Click a column header to sort.</p>';
+    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: the player’s map rating / the average of all ten players on that map, so 1.00 is average and higher is better), from every official match. The small number is how many maps it is from. Click a column header to sort.</p>';
     h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
     mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
     return leaderboards(players, lo, hi) + h;
