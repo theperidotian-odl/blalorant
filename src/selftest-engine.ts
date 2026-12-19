@@ -170,3 +170,20 @@ assert.equal(res.matches.length, 2);
   assert.notEqual(pick(a2, 17), pick(b2, 17));
 }
 console.log("engine, schedule, job and build OK");
+
+{ // Match history: finished exhibitions are kept once each, by UTC day, without proficiency; history.json lists them.
+  const { keepExhibitions, keptExhibitions, historyFile, HISTORY_FROM } = await import("./history.js");
+  const { mkdtempSync } = await import("node:fs"); const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "hist-"));
+  const { hourExhibitions: hx, FEATURED_FROM: _f } = await import("./league.js");
+  const mk = (id: string, manager: string) => ({ id, name: id === "GHA" ? "Ghana" : "England", emoji: "", primary: "", secondary: "", competition: "", region: "", manager });
+  const ms = hx(league, "secret", HISTORY_FROM + 3600_000, [mk("GHA", "A"), mk("ENG", "B")], 2, DEFAULT_CLOCK);
+  assert.equal(ms.length, 1);
+  assert.equal(keepExhibitions(ms, ms[0]!.e - 1, dir), 0, "not before it finishes");
+  assert.equal(keepExhibitions(ms, ms[0]!.e, dir), 1);
+  assert.equal(keepExhibitions(ms, ms[0]!.e + 5, dir), 0, "kept once");
+  const k = keptExhibitions(dir); assert.equal(k.length, 1);
+  assert.ok(k[0]!.m.every((x) => x.l1.every((p) => p[2] === null)), "no proficiency kept");
+  const h = historyFile([], k).matches[0]!; assert.equal(h.x, 1); assert.equal(h.m.length, k[0]!.m.length);
+}
+console.log("history OK");

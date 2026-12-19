@@ -22,6 +22,7 @@ import { planFor } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { ratingsFile, readExh } from "./ratings.js";
+import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 
@@ -157,6 +158,13 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map(pub) });
+  // Match history: every finished official match and every kept exhibition (plus any finished since the job last ran).
+  const kept = keptExhibitions(), keptK = new Set(kept.map((m) => m.k));
+  const exhDone = [...kept, ...exh.filter((m) => m.e <= now && !keptK.has(m.k) && m.s >= HISTORY_FROM).map(hideStats)];
+  put("data/history.json", { built: now, ...historyFile(finished, exhDone) });
+  publishKept(out);
+  mkdirSync(join(out, "data/exh"), { recursive: true });
+  if (exhDone.length > kept.length) put("data/exh/recent.json", { matches: exhDone.filter((m) => !keptK.has(m.k)) });
   const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
   put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });

@@ -50,3 +50,20 @@ table.sched2 .stg-m { display: none; }
   table.sched2 button.recap { padding: 3px 9px; font-size: .78rem; }
   table.sched2 a.livenow { padding: 3px 8px; font-size: .75rem; }
 }
+/* Match history (12/19) */
+.hrec { margin: 8px 0; }
+.htag { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.htag.exh { background: color-mix(in srgb, var(--muted, #888) 22%, transparent); color: var(--ink); }
+.htag.off { background: var(--accent); color: var(--accent-ink, #fff); }
+table.hist td.hres { white-space: nowrap; }
+table.hist td.hres.w b { color: #2e9e5b; } table.hist td.hres.l b { color: #d64545; }
+table.hist .hmaps { white-space: nowrap; }
+.hmap { display: inline-block; font-size: .8rem; padding: 1px 7px; margin: 1px 4px 1px 0; border-radius: 6px; border: 1px solid var(--line); }
+.hmap.w { border-color: #2e9e5b; } .hmap.l { opacity: .75; }
+button.hmore { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+table.hist td, table.hist th { text-align: left !important; }
+table.hist td.act, table.hist th:last-child { text-align: right !important; }
+@media (max-width: 640px) {
+  table.sched2.hist th:nth-child(5), table.sched2.hist td.hmaps { display: table-cell; }
+  table.hist .hmaps { white-space: normal; min-width: 150px; }
+}

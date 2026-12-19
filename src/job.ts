@@ -9,6 +9,7 @@ import { exhibitionMatches, exhStats, LIVE_AHEAD, LIVE_BACK, secretFrom } from "
 import { addExhibitions, readExh, writeExh } from "./ratings.js";
 import { queueResult } from "./discord.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
+import { keepExhibitions } from "./history.js";
 import { freeze, officialMatches, playOfficial, readFrozen, scheduleFromSheet } from "./league.js";
 import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./locks.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
@@ -48,9 +49,11 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).
   const exhR = readExh(), added = exhStats(settings) ? addExhibitions(exhR, exhibitionMatches(league, secret, now, teams, settings, firstOfficial, 8, 0), now) : 0;
   if (added) writeExh(exhR);
+  // Match history: keep every finished exhibition forever (only locked hours: those are the ones actually shown).
+  const kept = keepExhibitions([...locks.hours.values()].flat(), now);
   const pruned = pruneLocks(locks, new Set([...frozen.keys(), ...done]), now);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
-  return { changed: done.length > 0 || added > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
+  return { changed: done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
 }
 
 async function main(): Promise<void> {

@@ -3,6 +3,8 @@
 //    they differ).
 //  - Two views: By match day (one fold per day; finished days folded, today or the next match day open) and By team
 //    (pick a team, see all its matches).
+//  - Match history (Peridot 12/19): pick any team (NPC teams too) for every finished match, official and exhibition
+//    (tagged), newest first: result, series score, each map's score, a record line, and Recap.
 //  - Every finished match has a Recap button that opens the full Live card in a pop-up.
 // Times are in the viewer's time zone.
 (function () {
@@ -17,7 +19,9 @@
   // ---- Recap pop-up: the full Live card of a finished match ----
   var recaps = {}, dlg = null, lastFocus = null;
   function recap(k) {
-    var m = recaps[k]; if (!m || !window.LiveCard) return;
+    var m = recaps[k];
+    if (!m && hist.byK[k]) { loadExh(hist.byK[k].s).then(function () { if (recaps[k]) recap(k); }); return; }
+    if (!m || !window.LiveCard) return;
     if (!dlg) {
       dlg = document.createElement("dialog"); dlg.className = "pr-dialog recap-dialog"; dlg.setAttribute("aria-label", "Match recap");
       dlg.addEventListener("click", function (e) { if (e.target === dlg || (e.target.closest && e.target.closest("[data-close]"))) dlg.close(); });
@@ -29,6 +33,16 @@
       '<div class="lv-list">' + window.LiveCard.card(m, C.now()) + "</div></div>";
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     var x = dlg.querySelector(".pr-x"); if (x) x.focus();
+  }
+
+  // Kept exhibitions for Recaps: one file per UTC day (data/exh/<day>.json) plus the ones finished since the last job run.
+  var exhLoaded = {};
+  function loadExh(s) {
+    var d = new Date(s).toISOString().slice(0, 10), files = [d, "recent"];
+    return Promise.all(files.map(function (f) {
+      if (exhLoaded[f]) return exhLoaded[f];
+      return (exhLoaded[f] = C.getJson("data/exh/" + f + ".json").then(function (j) { ((j && j.matches) || []).forEach(function (m) { recaps[m.k] = m; }); }).catch(function () {}));
+    }));
   }
 
   var data = { ms: [], res: {} }, view_ = store(VKEY) || "day", pick = store(TKEY);
@@ -95,24 +109,64 @@
       '<p class="muted">' + (played.length ? "Series record " + wins + "–" + (played.length - wins) + ". " : "") + ms.length + (ms.length === 1 ? " match" : " matches") + ".</p>" + table(ms, null, true);
   }
 
+  // ---- Match history by team ----
+  var hist = { ms: [], byK: {}, teams: [] }, HKEY = "blalorant.histteam", hpick = store(HKEY), HPAGE = 40, hshown = HPAGE;
+  function history(mark) {
+    var ids = hist.teams.slice();
+    hist.ms.forEach(function (m) { [m.t1, m.t2].forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
+    if (!ids.length) return '<p class="muted">No teams yet.</p>';
+    ids.sort(function (a, b) { return tname(a).localeCompare(tname(b)); });
+    var sel = ids.indexOf(hpick) >= 0 ? hpick : (mark.filter(function (x) { return ids.indexOf(x) >= 0; })[0] || ids[0]);
+    var ms = hist.ms.filter(function (m) { return m.t1 === sel || m.t2 === sel; });
+    function rec(list) {
+      var w = 0, l = 0, mw = 0, ml = 0;
+      list.forEach(function (m) {
+        var me = m.t1 === sel ? 0 : 1;
+        if (m.w === me + 1) w++; else l++;
+        m.m.forEach(function (x) { if (x[1 + me] > x[2 - me]) mw++; else ml++; });
+      });
+      return [w, l, mw, ml];
+    }
+    var all = rec(ms), off = rec(ms.filter(function (m) { return !m.x; })), ex = rec(ms.filter(function (m) { return m.x; }));
+    var line = ms.length ? '<p class="hrec"><b>Record ' + all[0] + "–" + all[1] + "</b> <span class=\"muted\">(maps " + all[2] + "–" + all[3] + ")</span>" +
+      ' · Official ' + off[0] + "–" + off[1] + " · Exhibitions " + ex[0] + "–" + ex[1] + "</p>" : "";
+    var rows = ms.slice(0, hshown).map(function (m) {
+      var me = m.t1 === sel ? 0 : 1, opp = me ? m.t1 : m.t2, won = m.w === me + 1;
+      var maps = m.m.map(function (x) { var a = x[1 + me], b = x[2 - me]; return '<span class="hmap ' + (a > b ? "w" : "l") + '">' + esc(x[0]) + " " + a + "–" + b + "</span>"; }).join("");
+      var tag = m.x ? '<span class="htag exh">Exhibition</span>' : '<span class="htag off">' + esc(m.stage || m.comp || "Official") + "</span>";
+      return '<tr><td class="st"><span class="dd">' + esc(shortDay(m.s)) + "</span> " + esc(C.clock(m.s)) + "</td><td>" + tag + '</td><td class="tm">vs ' + tl(opp) + "</td>" +
+        '<td class="hres ' + (won ? "w" : "l") + '"><b>' + (won ? "W" : "L") + "</b> " + m.wins[me] + "–" + m.wins[1 - me] + '</td><td class="hmaps">' + maps + "</td>" +
+        '<td class="act"><button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button></td></tr>';
+    }).join("");
+    var more = ms.length > hshown ? '<p><button type="button" class="pill hmore">Show more (' + (ms.length - hshown) + " older)</button></p>" : "";
+    return '<label class="tpick">Team <select id="hpick">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === sel ? " selected" : "") + ">" + esc(tname(id)) + "</option>"; }).join("") + "</select></label>" + line +
+      (ms.length ? '<div class="hscroll"><table class="sched2 hist"><thead><tr><th>When</th><th>Type</th><th>Opponent</th><th>Result</th><th>Maps</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" + more
+        : '<p class="muted">No finished matches yet.</p>');
+  }
+
   function render() {
     var mine = myTeams(), mark = mine.map(function (x) { return x[0]; });
     view.innerHTML = '<h2 class="vh2">Schedule</h2>' + pinned(mine) +
       '<div class="views" role="tablist" aria-label="Schedule views">' +
         '<button type="button" role="tab" class="pill' + (view_ === "day" ? " on" : "") + '" aria-selected="' + (view_ === "day") + '" data-v="day">By match day</button>' +
-        '<button type="button" role="tab" class="pill' + (view_ === "team" ? " on" : "") + '" aria-selected="' + (view_ === "team") + '" data-v="team">By team</button></div>' +
-      '<p class="muted small">Official matches only. Times are in your time zone; Team 1 is the higher seed.</p>' +
-      '<div class="vbody">' + (view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
+        '<button type="button" role="tab" class="pill' + (view_ === "team" ? " on" : "") + '" aria-selected="' + (view_ === "team") + '" data-v="team">By team</button>' +
+        '<button type="button" role="tab" class="pill' + (view_ === "hist" ? " on" : "") + '" aria-selected="' + (view_ === "hist") + '" data-v="hist">Match history</button></div>' +
+      '<p class="muted small">' + (view_ === "hist" ? "Every finished match, official and exhibition, newest first. Times are in your time zone." : "Official matches only. Times are in your time zone; Team 1 is the higher seed.") + "</p>" +
+      '<div class="vbody">' + (view_ === "hist" ? history(mark) : view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
   }
   view.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button.recap"); if (b) { recap(b.getAttribute("data-k")); return; }
-    var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); store(VKEY, view_); render(); }
+    var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); store(VKEY, view_); render(); return; }
+    if (e.target.closest && e.target.closest("button.hmore")) { hshown += HPAGE; render(); }
   });
-  view.addEventListener("change", function (e) { if (e.target.id === "tpick") { pick = e.target.value; store(TKEY, pick); render(); } });
+  view.addEventListener("change", function (e) { if (e.target.id === "tpick") { pick = e.target.value; store(TKEY, pick); render(); }
+    if (e.target.id === "hpick") { hpick = e.target.value; store(HKEY, hpick); hshown = HPAGE; render(); } });
 
   B.ready.then(function () { return C.playersReady; }).then(function () {
-    return Promise.all([C.getJson("data/schedule.json"), C.finished(false)]);
+    return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("data/history.json").catch(function () { return null; }), C.getJson("branding.json").catch(function () { return null; })]);
   }).then(function (r) {
+    hist.ms = (r[2] && r[2].matches) || []; hist.ms.forEach(function (m) { hist.byK[m.k] = m; });
+    hist.teams = ((r[3] && r[3].teams) || []).map(function (t) { return t.id; });
     data.ms = ((r[0] && r[0].matches) || []).slice().sort(function (a, b) { return a.s - b.s; });
     (r[1] || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; recaps[m.k] = m; } });
     render();
