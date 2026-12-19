@@ -139,7 +139,14 @@
         '<td class="act"><button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button></td></tr>';
     }).join("");
     var more = ms.length > hshown ? '<p><button type="button" class="pill hmore">Show more (' + (ms.length - hshown) + " older)</button></p>" : "";
-    return '<label class="tpick">Team <select id="hpick">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === sel ? " selected" : "") + ">" + esc(tname(id)) + "</option>"; }).join("") + "</select></label>" + line +
+    // Win/loss table for every team (Peridot 12/19), best record first.
+    var stand = ids.map(function (id) { var mine = hist.ms.filter(function (m) { return m.t1 === id || m.t2 === id; }); var save = sel; sel = id; var r = [rec(mine), rec(mine.filter(function (m) { return !m.x; })), rec(mine.filter(function (m) { return m.x; }))]; sel = save; return { id: id, r: r }; });
+    stand.sort(function (a, b) { var pa = a.r[0][0] / ((a.r[0][0] + a.r[0][1]) || 1), pb = b.r[0][0] / ((b.r[0][0] + b.r[0][1]) || 1); return pb - pa || b.r[0][0] - a.r[0][0] || tname(a.id).localeCompare(tname(b.id)); });
+    var pct = function (x) { var n = x[0] + x[1]; return n ? (x[0] / n).toFixed(3).replace(/^0/, "") : "–"; };
+    var standings = '<details class="mday hstand" open><summary><b>Win/loss records</b> · all teams</summary><div class="hscroll"><table class="sched2 hist hst"><thead><tr><th>Team</th><th>W–L</th><th>Win %</th><th>Maps</th><th>Official</th><th>Exhibitions</th></tr></thead><tbody>' +
+      stand.map(function (t) { return '<tr class="' + (t.id === sel ? "mine" : "") + '"><td class="tm"><a href="#" class="hteam" data-id="' + esc(t.id) + '">' + tl(t.id) + "</a></td><td><b>" + t.r[0][0] + "–" + t.r[0][1] + "</b></td><td>" + pct(t.r[0]) + "</td><td>" + t.r[0][2] + "–" + t.r[0][3] + "</td><td>" + t.r[1][0] + "–" + t.r[1][1] + "</td><td>" + t.r[2][0] + "–" + t.r[2][1] + "</td></tr>"; }).join("") +
+      "</tbody></table></div></details>";
+    return standings + '<label class="tpick">Team <select id="hpick">' + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === sel ? " selected" : "") + ">" + esc(tname(id)) + "</option>"; }).join("") + "</select></label>" + line +
       (ms.length ? '<div class="hscroll"><table class="sched2 hist"><thead><tr><th>When</th><th>Type</th><th>Opponent</th><th>Result</th><th>Maps</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" + more
         : '<p class="muted">No finished matches yet.</p>');
   }
@@ -157,7 +164,8 @@
   view.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button.recap"); if (b) { recap(b.getAttribute("data-k")); return; }
     var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); store(VKEY, view_); render(); return; }
-    if (e.target.closest && e.target.closest("button.hmore")) { hshown += HPAGE; render(); }
+    if (e.target.closest && e.target.closest("button.hmore")) { hshown += HPAGE; render(); return; }
+    var ht = e.target.closest && e.target.closest("a.hteam"); if (ht) { e.preventDefault(); hpick = ht.getAttribute("data-id"); store(HKEY, hpick); hshown = HPAGE; render(); var sp = document.getElementById("hpick"); if (sp) sp.scrollIntoView({ block: "start", behavior: "smooth" }); }
   });
   view.addEventListener("change", function (e) { if (e.target.id === "tpick") { pick = e.target.value; store(TKEY, pick); render(); }
     if (e.target.id === "hpick") { hpick = e.target.value; store(HKEY, hpick); hshown = HPAGE; render(); } });

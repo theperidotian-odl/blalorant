@@ -62,8 +62,10 @@ table.hist .hmaps { white-space: nowrap; }
 .hmap.w { border-color: #2e9e5b; } .hmap.l { opacity: .75; }
 button.hmore { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 table.hist td, table.hist th { text-align: left !important; }
-table.hist td.act, table.hist th:last-child { text-align: right !important; }
+table.hist td.act, table.hist:not(.hst) th:last-child { text-align: right !important; }
 @media (max-width: 640px) {
   table.sched2.hist th:nth-child(5), table.sched2.hist td.hmaps { display: table-cell; }
   table.hist .hmaps { white-space: normal; min-width: 150px; }
 }
+table.hst a.hteam { color: inherit; text-decoration: none; } table.hst a.hteam:hover { text-decoration: underline; }
+.hstand { margin-top: 10px; }
