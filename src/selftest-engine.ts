@@ -187,3 +187,12 @@ console.log("engine, schedule, job and build OK");
   const h = historyFile([], k).matches[0]!; assert.equal(h.x, 1); assert.equal(h.m.length, k[0]!.m.length);
 }
 console.log("history OK");
+{ // Original names from the Pack Log, n-th line = n-th row of the pack, checked by nationality.
+  const { originalNames } = await import("./build.js");
+  const packs = [["Player", "Team", "Nationality", "Pack"], ["fwizeo", "D", "Colombia", "P1"], ["Ghidorah", "D", "Croatia", "P1"], ["Same-01", "D", "Spain", "P2"]];
+  const log = [["Opened (ET)", "Team", "Pack", "Discord text"], ["", "D", "P1", "📦 **D** opened a pack!\n**RIZEO-05** · 🇨🇴 Colombia · Waylay, Clove, Astra\n**DTIYP-40** · 🇭🇷 Croatia · Kayo"], ["", "D", "P2", "x\n**Same-01** · Spain · Sage"]];
+  const o = originalNames(packs, log);
+  assert.equal(o.get("fwizeo"), "RIZEO-05"); assert.equal(o.get("Ghidorah"), "DTIYP-40"); assert.equal(o.get("Same-01"), "Same-01");
+  const bad = originalNames([["Player", "Nationality", "Pack"], ["x", "Peru", "P1"]], log); assert.equal(bad.size, 0, "nationality mismatch: no guess");
+}
+console.log("original names OK");

@@ -127,6 +127,7 @@
     var h = '<div class="pr-head"><h2 id="pr-title">' + esc(c.n) + (scouted(n) ? ' <span aria-hidden="true">🪪</span>' : "") + "</h2>" +
       '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
       '<dl class="pr-facts"><div><dt>Team</dt><dd>' + (mk ? mk + " " : "") + esc(t ? t.name : c.t || "Free agent") + "</dd></div>" +
+      (c.orig && c.orig !== c.n ? "<div><dt>Original name</dt><dd>" + esc(c.orig) + "</dd></div>" : "") +
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
       "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div></dl>";

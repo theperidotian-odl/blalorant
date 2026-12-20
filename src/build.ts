@@ -76,10 +76,36 @@ export function parseDetails(rows: string[][]): Map<string, { xp: number; item: 
   return out;
 }
 
+/** Original (pack-roll) names, Peridot 12/19: a pulled player keeps the random ID they were rolled with (e.g. RIZEO-05)
+ *  even after a manager renames them. From the Pack Log's Discord text: the n-th "**NAME** · ... Nation" line of a pack is
+ *  the n-th row of that pack on Pack Players (checked by nationality). An "Original name" column on Pack Players wins. */
+export function originalNames(packs: string[][], log: string[][]): Map<string, string> {
+  const out = new Map<string, string>(), head = (packs[0] ?? []).map((h) => h.trim().toLowerCase());
+  const cP = head.indexOf("player"), cK = head.indexOf("pack"), cN = head.indexOf("nationality"), cO = head.indexOf("original name");
+  if (cP < 0) return out;
+  const lh = (log[0] ?? []).map((h) => h.trim().toLowerCase()), lK = lh.indexOf("pack"), lT = lh.findIndex((h) => h.startsWith("discord"));
+  const rolled = new Map<string, [string, string][]>();
+  if (lK >= 0 && lT >= 0) for (const r of log.slice(1)) {
+    const lines = (r[lT] ?? "").split("\n").map((l) => /^\*\*(.+?)\*\*\s*·\s*(.+?)\s*·/.exec(l.trim())).filter((m): m is RegExpExecArray => !!m);
+    rolled.set((r[lK] ?? "").trim(), lines.map((m) => [m[1]!.trim(), m[2]!.replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*/u, "").trim()]));
+  }
+  const seen = new Map<string, number>();
+  for (const r of packs.slice(1)) {
+    const n = (r[cP] ?? "").trim(); if (!n) continue;
+    const own = cO >= 0 ? (r[cO] ?? "").trim() : "";
+    const k = cK >= 0 ? (r[cK] ?? "").trim() : "", i = seen.get(k) ?? 0; seen.set(k, i + 1);
+    const x = rolled.get(k)?.[i];
+    const orig = own || (x && (cN < 0 || x[1].toLowerCase() === (r[cN] ?? "").trim().toLowerCase()) ? x[0] : "");
+    if (orig) out.set(n, orig);
+  }
+  return out;
+}
+
 /** players.json: every player's public card (team, nationality, level, XP, equipped item), plus, when scouting is on for
  *  everyone (testing), the full report: Current Stat and growth rate on every agent. Never Valley or Peak. Later the
  *  full report goes only to managers with scouting information, through the manager web app. */
-export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean, packs: string[][] = []) {
+export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean, packs: string[][] = [], log: string[][] = []) {
+  const orig = originalNames(packs, log);
   const byName = new Map(teams.map((t) => [t.name, t.id] as [string, string])), d = parseDetails(details);
   for (const [n, x] of parseDetails(packs)) if (!d.has(n)) d.set(n, x);
   return {
@@ -87,7 +113,7 @@ export function playerReports(teams: BrandTeam[], league: League, details: strin
     meta: metaAgents(league).map(([a]) => a),
     players: league.players.map((p) => {
       const x = d.get(p.name);
-      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "" };
+      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
       if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => x?.growth[a] ?? null); }
       return card;
     }),
@@ -122,8 +148,9 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const [{ teams, warnings: tw }, league, settings, cal] = await Promise.all([
     teamsFromSheet(sheet), loadLeague(sheet), loadSettings(sheet), sheet.getValues("Calendar!A1:Z3000").catch(() => [] as string[][]),
   ]);
-  const [details, packs] = await Promise.all([
+  const [details, packs, packLog] = await Promise.all([
     sheet.getValues("'Player Details'!A1:AK2000").catch(() => [] as string[][]), sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]),
+    sheet.getValues("'Pack Log'!A1:F3000").catch(() => [] as string[][]),
   ]);
   tw.forEach(warn);
   const clock = clockFrom(settings);
@@ -152,7 +179,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
     writeFileSync(join(out, "data/recent-exh.dat"), scramble({ v: 1, built: now, matches: past.map(pub) }) + "\n");
   }
   put("calendar.json", { rows: c.rows });
-  put("players.json", playerReports(teams, league, details, scoutAll, packs));
+  put("players.json", playerReports(teams, league, details, scoutAll, packs, packLog));
   // Meta page: every comp on every map (public, as on the Comps tab).
   put("meta.json", { maps: league.maps, comps: league.comps.map((c) => ({ map: c.map, name: c.name, agents: c.agents })), agents: metaAgents(league).map(([a]) => a) });
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
