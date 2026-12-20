@@ -5,6 +5,7 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
+  var FOCUS_OK = document.body.classList.contains("livepage");
   var data = { matches: [] }, lastHtml = "", loadedAt = 0, openRes = {}, prevRounds = {}, flashUntil = {};
 
   function team(side) { var t = B.byId(side.id); return { id: side.id, name: t ? t.name : side.n }; }
@@ -36,7 +37,7 @@
     function tside(side, r) { return '<div class="vh-team' + (r ? " r" : "") + '"><span class="vh-tn">' + esc(team(side).name) + '</span><span class="vh-flag">' + flag(side, "big") + "</span></div>"; }
     return '<div class="lv-head vh">' +
       '<div class="vh-top"><div><div class="vh-comp">🏟 ' + esc(m.comp || m.label || "Exhibition") + "</div>" + (m.stage ? '<div class="vh-stage">' + esc(m.stage) + "</div>" : "") + "</div>" +
-        '<div class="vh-when"><div>' + esc(d) + "</div><div>" + esc(tm) + "</div>" + (m.label && m.label !== m.comp ? "<div><i>" + esc(m.label) + "</i></div>" : "") + "</div></div>" +
+        '<div class="vh-when">' + (FOCUS_OK ? '<button type="button" class="fv-btn" data-focus="' + esc(m.k) + '" title="Focus view: this match full screen" aria-label="Focus view: ' + esc(team(m.t1).name) + " vs " + esc(team(m.t2).name) + '">⛶</button>' : "") + "<div>" + esc(d) + "</div><div>" + esc(tm) + "</div>" + (m.label && m.label !== m.comp ? "<div><i>" + esc(m.label) + "</i></div>" : "") + "</div></div>" +
       '<div class="vh-mid">' + tside(m.t1, 0) +
         '<div class="vh-score"><div class="vh-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + '</div><div class="vh-num"><span class="' + (w1 ? "win" : w2 ? "lose" : "") + '">' + st.w[0] + '</span><span class="vh-colon">:</span><span class="' + (w2 ? "win" : w1 ? "lose" : "") + '">' + st.w[1] + '</span></div><div class="vh-bo">BO' + m.bo + "</div></div>" +
         tside(m.t2, 1).replace(/(<span class="vh-tn">.*?<\/span>)(<span class="vh-flag">.*<\/span>)<\/div>$/, "$2$1</div>") + "</div>" +
@@ -185,8 +186,8 @@
     var next = ms.filter(function (m) { return m.s > t; }).slice(0, 6);
     var recent = ms.filter(function (m) { return m.e <= t && !shown(m); }).slice(-8).reverse();
     if (!liveNow.length && recent.length && openRes[recent[0].k] === undefined) openRes[recent[0].k] = true;
-    focusRender(liveNow, t);
-    var h = '<div class="lv-top"><h2>Live now</h2>' + (liveNow.length ? '<button type="button" class="pill fv-open" data-focus>⛶ Focus view</button>' : "") + "</div>" + (liveNow.length ? '<div class="lv-list">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
+    focusRender(t);
+    var h = '<div class="lv-top"><h2>Live now</h2></div>' + (liveNow.length ? '<div class="lv-list">' + liveNow.map(function (m) { return card(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>');
     h += "<h2>Up next</h2>" + (next.length ? '<ul class="list">' + next.map(function (m) { return "<li>" + small(m, t) + "</li>"; }).join("") + "</ul>" : '<p class="muted">Nothing scheduled in the next day.</p>');
     h += "<h2>Recent results</h2>" + (recent.length ? '<ul class="list">' + recent.map(function (m) {
       return '<li><details class="lv-res" data-k="' + esc(m.k) + '"' + (openRes[m.k] ? " open" : "") + "><summary>" + small(m, t) + '</summary><div class="lv-list">' + card(m, t) + "</div></details></li>";
@@ -198,66 +199,85 @@
       Array.prototype.forEach.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e, i) { if (sx[i]) e.scrollLeft = sx[i]; });
     }
   }
-  // ---- Focus view: every live match at once in a pop-up (series score, each map's progress, who plays what agent). ----
-  var focusDlg = null, focusHtml = "";
+  // ---- Focus view (Peridot 12/20): one match, full screen, everything on one screen with no scrolling, portrait too.
+  // Opened from the ⛶ button at the top right of each match; stays on the match after it ends. Shows: the series score,
+  // every map's score, the map being played (or the last one) with its round strip, and both line-ups on that map with
+  // each player's R rating once the map is over.
+  var focusDlg = null, focusHtml = "", focusK = "";
   function lineups(m) { return (m.lu && m.lu.length ? m.lu : m.m.map(function (x) { return [x.map, x.c1, x.c2, x.l1, x.l2]; })); }
-  function focusCard(m, t) {
-    var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m);
-    var picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
-    // The map to show agents for: the one being played, else the last one finished, else the first one up.
-    var curName = st.cur ? st.cur.map : null;
-    if (!curName) { var fin = m.m.filter(function (x) { return x.e <= t; }); curName = fin.length ? fin[fin.length - 1].map : (lus[0] ? lus[0][0] : ""); }
+  function tcol(side, fb) { var b = B.byId(side.id); return b && b.primary ? b.primary : fb; }
+  function rrOf(x, s) {
+    var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
+    return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
+  }
+  function focusStage(m, t) {
+    var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m), picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
+    var c1 = tcol(m.t1, "#e05b5b"), c2 = tcol(m.t2, "#2fae95");
+    // The map on show: the one being played, else the last finished, else the first one up.
+    var cur = st.cur, ci = -1;
+    if (!cur) { var fin = m.m.filter(function (x) { return x.e <= t; }); cur = fin.length ? fin[fin.length - 1] : null; }
+    m.m.forEach(function (x, j) { if (x === cur) ci = j; });
+    var curName = cur ? cur.map : (lus[0] ? lus[0][0] : picks[0] ? picks[0][2] : "");
+    var w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
+    function tm(side, s) {
+      return '<div class="fs-team' + (s ? " r" : "") + ((s ? w2 : w1) ? " won" : "") + '"><span class="fs-flag">' + flag(side, "big") + '</span><span class="fs-tn">' + esc(team(side).name) + "</span></div>";
+    }
+    var head = '<div class="fs-score">' + tm(m.t1, 0) + '<div class="fs-mid"><div class="fs-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + '</div><div class="fs-sw"><span>' + st.w[0] + "</span>:<span>" + st.w[1] + '</span></div><div class="fs-bo">Bo' + m.bo + "</div></div>" + tm(m.t2, 1) + "</div>";
     var maps = picks.map(function (v, i) {
       var x = m.m[i], name = x ? x.map : v[2], r = x && x.s <= t ? rs(x, t) : [], sc = score(r), over = x && x.e <= t, now = x && x.s <= t && !over;
-      // "Not needed" only once the series is decided, never earlier (an unplayed map must not give the result away).
       var skipped = (st.done || st.w[0] >= need || st.w[1] >= need) && (!x || x.s > t);
-      var cls = now ? "now" : over ? "over" : skipped ? "skip" : "next";
-      var txt = now ? sc[0] + "–" + sc[1] : over ? '<b class="' + (x.w === 1 ? "w" : "") + '">' + sc[0] + "</b>–<b class=\"" + (x.w === 2 ? "w" : "") + '">' + sc[1] + "</b>" : skipped && st.done ? "not played" : "up next";
-      return '<li class="fv-map ' + cls + (name === curName ? " sel" : "") + '"><span class="fv-mn">' + esc(name) + "</span> " + (now ? '<span class="fv-live">LIVE</span> ' : "") + '<span class="fv-ms">' + txt + "</span></li>";
+      var txt = now || over ? '<b class="' + (over && x.w === 1 ? "w" : "") + '">' + sc[0] + "</b>–<b class=\"" + (over && x.w === 2 ? "w" : "") + '">' + sc[1] + "</b>" : skipped && st.done ? "not played" : "–";
+      return '<li class="' + (now ? "now" : over ? "over" : "next") + (name === curName ? " sel" : "") + '"><span class="fs-mn">' + esc(name) + "</span>" + (now ? ' <i>LIVE</i>' : "") + '<span class="fs-ms">' + txt + "</span></li>";
     }).join("");
-    var lu = lus.filter(function (c) { return c[0] === curName; })[0];
-    function side(s) {
-      var sd = s ? m.t2 : m.t1, l = lu ? lu[3 + s] || [] : [];
-      // Five players, then a sixth slot kept hidden for a coach (to come later).
-      return '<div class="fv-side"><div class="fv-tn">' + flag(sd) + " " + esc(team(sd).name) + "</div>" + (l.length ? '<ul class="fv-pl">' + l.map(function (p) {
-        return "<li>" + C.agentChip(p[1]) + '<span class="fv-pn">' + C.pname(p[0]) + "</span></li>";
-      }).join("") + '<li class="fv-coach" hidden></li></ul>' : '<p class="muted small">Line-up after the veto.</p>') + "</div>";
+    var body;
+    if (t < m.vt) body = '<p class="fs-wait">Map veto in progress…</p>';
+    else {
+      var r = cur ? rs(cur, t) : [], sc = score(r), over = cur && cur.e <= t, now = cur && !over;
+      var side = now ? (cur.r[r.length] || cur.r[cur.r.length - 1])[2] : 0;
+      var n = Math.max(24, cur ? (over ? cur.r.length : r.length) : 24), cells = "";
+      for (var k = 0; k < n; k++) {
+        if (k === 12 || (k >= 24 && k % 2 === 0)) cells += '<span class="fs-sw2"></span>';
+        var q = r[k], cls = q ? (q[1] === 1 ? "t1" : "t2") + (q[2] === q[1] ? " atk" : " def") : "";
+        cells += '<span class="fs-c ' + cls + '"' + (q ? ' title="Round ' + (k + 1) + ": " + esc(team(q[1] === 1 ? m.t1 : m.t2).name) + (q[2] === q[1] ? " (attack)" : " (defence)") + '"' : "") + "></span>";
+      }
+      var sub = cur ? (now ? "Round " + (r.length + 1) + (r.length >= 24 ? " · overtime" : "") + " · " + esc(team(side === 1 ? m.t1 : m.t2).name) + " attacking" : "Map " + (ci + 1) + " · final") : "Up next";
+      var mapBox = '<div class="fs-map"><div class="fs-mscore"><span class="' + (over && cur.w === 1 ? "w" : "") + '">' + sc[0] + '</span><div class="fs-mname">' + esc(curName) + '<small>' + sub + '</small></div><span class="' + (over && cur.w === 2 ? "w" : "") + '">' + sc[1] + "</span></div>" +
+        '<div class="fs-rounds" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '">' + cells + "</div>" +
+        '<p class="fs-key">Each round in the winner\u2019s colour:<i></i>won on attack<i class="def"></i>won on defence</p></div>';
+      var lu = lus.filter(function (c) { return c[0] === curName; })[0], rr = over ? [rrOf(cur, 0), rrOf(cur, 1)] : null;
+      function pl(s) {
+        var sd = s ? m.t2 : m.t1, l = lu ? lu[3 + s] || [] : [];
+        return '<div class="fs-side" style="--tc:' + esc(s ? c2 : c1) + '"><div class="fs-sh">' + flag(sd) + " " + esc(team(sd).id) + "</div>" + (l.length ? '<ul>' + l.map(function (p, i) {
+          var v = rr && rr[s][i] !== undefined ? rr[s][i] : null;
+          return '<li><span class="fs-ag" style="' + C.agentStyle(p[1]) + '">' + esc(p[1]) + '</span><span class="fs-pn">' + C.pname(p[0]) + "</span>" +
+            (v !== null ? '<span class="fs-rt" style="background:' + heat(Math.max(0.5, Math.min(1.5, v)), 0.5, 1.5) + '" title="R rating (1.00 = map average)">' + v.toFixed(2) + "</span>" : "") + "</li>";
+        }).join("") + "</ul>" : '<p class="fs-wait">Line-up after the veto.</p>') + "</div>";
+      }
+      body = mapBox + '<div class="fs-lineups">' + pl(0) + pl(1) + "</div>";
     }
-    var fol = B.followed && B.followed(), f = fol && (fol === m.t1.id || fol === m.t2.id);
-    return '<article class="fv-card' + (f ? " followed-card" : "") + '"><div class="fv-head">' +
-      '<span class="fv-t">' + flag(m.t1) + " " + esc(team(m.t1).name) + "</span>" +
-      '<span class="fv-sc"><span class="fv-state' + (st.done ? "" : " live") + '">' + (st.done ? "FINAL" : "LIVE") + "</span><b>" + st.w[0] + " : " + st.w[1] + '</b><span class="fv-bo">Bo' + m.bo + " · " + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + "</span></span>" +
-      '<span class="fv-t r">' + esc(team(m.t2).name) + " " + flag(m.t2) + "</span></div>" +
-      (t < m.vt ? '<p class="muted small">Map veto in progress…</p>' : '<ul class="fv-maps">' + maps + "</ul>" + progress(m, t, st, need, curName) +
-        '<div class="fv-agents"><div class="fv-on">Agents on ' + esc(curName) + "</div>" + side(0) + side(1) + "</div>") + "</article>";
+    var tint = tintStyle(m);
+    return '<article class="fs' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.clock(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
+      head + '<ul class="fs-maps">' + maps + "</ul>" + body + "</article>";
   }
-  // The full round-by-round block (as on Live) for the map on show; desktop only (hidden on phones by CSS).
-  function progress(m, t, st, need, curName) {
-    var i = -1; m.m.forEach(function (x, j) { if (x.map === curName) i = j; });
-    if (i < 0) return "";
-    var key = m.k + "|" + i, saved = prevRounds[key], h = mapBlock(m, m.m[i], i, t, need, st);
-    prevRounds[key] = saved; // the Live page's own redraw decides when a new round flashes
-    return '<div class="fv-prog">' + h + "</div>";
-  }
-  function focusRender(liveNow, t) {
+  function focusRender(t) {
     if (!focusDlg || !focusDlg.open) return;
-    var h = liveNow.length ? '<div class="fv-grid">' + liveNow.map(function (m) { return focusCard(m, t); }).join("") + "</div>" : '<p class="muted">No match is being played right now.</p>';
-    if (h !== focusHtml) { focusDlg.querySelector(".fv-body").innerHTML = h; focusHtml = h; }
+    var m = (data.matches || []).filter(function (x) { return x.k === focusK; })[0];
+    var h = m ? focusStage(m, t) : '<article class="fs"><div class="fs-bar"><span></span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div><p class="fs-wait">This match is no longer on the live page.</p></article>';
+    if (h !== focusHtml) { focusDlg.innerHTML = h; focusHtml = h; }
   }
-  function openFocus() {
+  function openFocus(k) {
     if (!focusDlg) {
-      focusDlg = document.createElement("dialog"); focusDlg.className = "fv-dialog"; focusDlg.setAttribute("aria-labelledby", "fv-title");
-      focusDlg.innerHTML = '<div class="pr-body"><div class="pr-head"><h2 id="fv-title">Focus view: all live matches</h2><button type="button" class="pr-x" data-close aria-label="Close">✕</button></div><div class="fv-body"></div></div>';
+      focusDlg = document.createElement("dialog"); focusDlg.className = "fs-dialog"; focusDlg.setAttribute("aria-label", "Focus view");
       focusDlg.addEventListener("click", function (e) { if (e.target === focusDlg || e.target.closest("[data-close]")) focusDlg.close(); });
       document.body.appendChild(focusDlg);
     }
-    focusHtml = ""; focusDlg.showModal(); render();
+    focusK = k; focusHtml = ""; focusDlg.showModal(); focusRender(C.now());
   }
 
   // The Schedule page borrows the match card for its recaps.
   window.LiveCard = { card: card };
   if (!document.body.classList.contains("livepage")) return;
-  view.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-focus]")) openFocus(); });
+  view.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-focus]"); if (b) { e.preventDefault(); e.stopPropagation(); openFocus(b.getAttribute("data-focus")); } });
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
   B.ready.then(function () { return C.playersReady; }).then(load).then(function () {

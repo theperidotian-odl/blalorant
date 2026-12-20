@@ -116,52 +116,67 @@
 .lv-card .lv-pl { width: 100%; min-width: 0; }
 @media (max-width: 720px) { .lv-card .lv-pl td.lv-pn { width: auto; } }
 .lv-card.game, .lv-card.game > *, .lv-players { min-width: 0; }
-/* Focus view: every live match at once, in a full-screen pop-up. Kept tight so several matches fit on one screen. */
+/* Focus view (12/20): one match, full screen, no scrolling in any direction (portrait phones too). Sizes scale with the
+   screen (vmin / dvh) and the parts share the height, so nothing spills. */
 .lv-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lv-top h2 { margin-right: auto; }
-button.fv-open { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); color: var(--ink, #111); cursor: pointer; }
-dialog.fv-dialog { width: calc(100vw - 24px); max-width: 1500px; height: calc(100vh - 24px); max-height: none; padding: 0; border: 2px solid #000; border-radius: 14px; background: var(--bg, var(--panel)); color: var(--ink); }
-dialog.fv-dialog::backdrop { background: rgba(0,0,0,.55); }
-dialog.fv-dialog .pr-body { padding: 10px 12px 12px; }
-dialog.fv-dialog .pr-head h2 { font-size: 1.1rem; }
-.fv-body { margin-top: 8px; }
-.fv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 8px; }
-.fv-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 8px; min-width: 0; }
-.fv-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 800; }
-.fv-t { overflow-wrap: normal; word-break: normal; }
-.fv-t.r { text-align: right; }
-.fv-sc { display: flex; flex-direction: column; align-items: center; line-height: 1.05; font-size: 1.2rem; }
-.fv-state { font-size: .6rem; letter-spacing: .08em; color: var(--muted); }
-.fv-state.live { color: #e0245e; }
-.fv-bo { font-size: .68rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.fv-maps { list-style: none; padding: 0; margin: 5px 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.fv-map { flex: 1 1 0; min-width: 90px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; text-align: center; font-size: .78rem; white-space: nowrap; }
-.fv-map .fv-mn { font-weight: 700; }
-.fv-map.now { border-color: #e0245e; box-shadow: inset 0 0 0 1px #e0245e; }
-
-.fv-map.sel { background: var(--hover, rgba(0,0,0,.04)); }
-.fv-map b.w { color: var(--ink); } .fv-map b { font-weight: 500; color: var(--muted); }
-.fv-live { color: #e0245e; font-size: .62rem; font-weight: 800; }
-.fv-agents { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
-.fv-on { grid-column: 1 / -1; font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-.fv-tn { font-weight: 700; font-size: .8rem; margin-bottom: 2px; }
-.fv-pl { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px 8px; }
-.fv-pl li { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: .76rem; }
-.fv-pl li[hidden] { display: none; }
-.fv-pl .agent-chip { flex: none; min-width: 5.2em; text-align: center; padding-top: 1px; padding-bottom: 1px; }
-.fv-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 5px; margin-bottom: -5px; } /* room so the clip never cuts the dotted underline */
-.fv-prog { margin: 2px 0 6px; }
-.fv-prog .lv-map { padding: 6px 12px 8px; }
-.fv-prog .vr-sc { font-size: 32px; }
-.fv-prog .vr-map { font-size: 19px; }
-.fv-prog .vr-grid { margin-top: 6px; }
-@media (max-width: 899px) { .fv-prog { display: none; } }
-/* Desktop: one match per row; each team's five players (plus the future coach slot) in two columns, filled down. */
-@media (min-width: 900px) {
-  .fv-grid { grid-template-columns: repeat(auto-fill, minmax(min(960px, 100%), 1fr)); }
-  .fv-agents { column-gap: 24px; }
-  .fv-pl { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
-}
+.vh-when { position: relative; }
+.vh-when:has(> .fv-btn) { padding-right: 44px; }
+button.fv-btn { font: inherit; font-size: 18px; line-height: 1; width: 34px; height: 34px; position: absolute; top: -4px; right: 0; margin: 0; border-radius: 8px; border: 1.5px solid rgba(0,0,0,.35); background: #fff; color: #111; cursor: pointer; }
+button.fv-btn:hover, button.fv-btn:focus-visible { border-color: #000; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+dialog.fs-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--panel, #fff); color: var(--ink); overflow: hidden; }
+dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
+.fs { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: clamp(4px, 1.2dvh, 12px); padding: clamp(6px, 1.6vmin, 18px) clamp(8px, 2.4vmin, 28px); max-width: 1200px; margin: 0 auto; overflow: hidden; font-family: Roboto, Arial, Helvetica, sans-serif; }
+.fs.tinted { background: var(--panel, #fff); }
+.fs-bar { display: flex; align-items: center; gap: 8px; font-size: clamp(11px, 1.8vmin, 15px); color: var(--muted); flex: none; }
+.fs-comp { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-x { font: inherit; font-size: 18px; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel, #fff); color: var(--ink); cursor: pointer; flex: none; }
+.fs-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(6px, 2vmin, 24px); flex: none; }
+.fs-team { display: flex; align-items: center; gap: clamp(4px, 1.4vmin, 14px); min-width: 0; font-weight: 800; font-size: clamp(13px, 3vmin, 30px); line-height: 1.1; }
+.fs-team.r { flex-direction: row-reverse; text-align: right; }
+.fs-team .fs-tn { min-width: 0; overflow-wrap: anywhere; }
+.fs-team.won .fs-tn { color: #2e9e5b; }
+.fs-flag { flex: none; font-size: clamp(22px, 6vmin, 56px); line-height: 1; }
+.fs-flag img, .fs-flag svg { width: clamp(26px, 7vmin, 64px); height: auto; }
+.fs-mid { text-align: center; line-height: 1; }
+.fs-state { font-size: clamp(9px, 1.5vmin, 13px); font-weight: 800; letter-spacing: .1em; color: var(--muted); }
+.fs-state.live { color: #e0245e; }
+.fs-sw { font-size: clamp(28px, 9vmin, 84px); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-sw span { font-weight: 700; padding: 0 .12em; }
+.fs-bo { font-size: clamp(9px, 1.5vmin, 13px); color: var(--muted); }
+.fs-maps { list-style: none; margin: 0; padding: 0; display: flex; gap: clamp(3px, 1vmin, 8px); flex: none; }
+.fs-maps li { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: clamp(2px, .7vmin, 6px) 4px; text-align: center; font-size: clamp(10px, 1.9vmin, 15px); line-height: 1.2; overflow: hidden; }
+.fs-maps li.sel { background: color-mix(in srgb, var(--accent, #6a4) 14%, transparent); border-color: var(--accent, #888); }
+.fs-maps li.now { box-shadow: inset 0 0 0 1.5px #e0245e; }
+.fs-maps li i { font-style: normal; color: #e0245e; font-weight: 800; font-size: .75em; }
+.fs-mn { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-ms { display: block; color: var(--muted); white-space: nowrap; }
+.fs-ms b { font-weight: 500; } .fs-ms b.w { color: var(--ink); font-weight: 800; }
+.fs-map { flex: none; border: 1px solid var(--line); border-radius: 12px; padding: clamp(4px, 1.2vmin, 12px) clamp(6px, 1.6vmin, 16px); background: var(--panel, #fff); }
+.fs-mscore { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.fs-mscore > span { font-size: clamp(26px, 8vmin, 72px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 1.3em; text-align: center; }
+.fs-mscore > span.w { color: #2e9e5b; }
+.fs-mname { text-align: center; font-weight: 800; font-size: clamp(16px, 4vmin, 36px); line-height: 1.1; min-width: 0; }
+.fs-mname small { display: block; font-weight: 400; font-size: clamp(10px, 1.7vmin, 14px); color: var(--muted); }
+.fs-rounds { display: flex; gap: clamp(1px, .4vmin, 4px); margin-top: clamp(4px, 1vmin, 10px); }
+.fs-c { flex: 1 1 0; min-width: 0; height: clamp(10px, 2.6vmin, 24px); border-radius: 3px; background: color-mix(in srgb, #000 10%, transparent); }
+.fs-c.t1 { background: var(--c1); } .fs-c.t2 { background: var(--c2); }
+.fs-c.def { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 2px, transparent 2px 5px); }
+.fs-sw2 { flex: 0 0 clamp(4px, 1.2vmin, 12px); }
+.fs-lineups { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(6px, 1.6vmin, 18px); overflow: hidden; }
+.fs-side { min-width: 0; display: flex; flex-direction: column; border-top: 4px solid var(--tc); padding-top: 2px; min-height: 0; }
+.fs-sh { font-weight: 800; font-size: clamp(11px, 2vmin, 16px); margin-bottom: 2px; }
+.fs-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: clamp(4px, 1.8dvh, 18px); flex: 1 1 auto; min-height: 0; }
+.fs-side li { display: flex; align-items: center; gap: clamp(3px, 1vmin, 10px); min-width: 0; font-size: clamp(11px, min(2.6vmin, 3dvh), 24px); flex: 0 1 auto; min-height: 0; }
+.fs-ag { flex: none; width: 5.4em; text-align: center; border-radius: 5px; padding: 2px 0; font-weight: 700; font-size: .85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-pn { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 5px; margin-bottom: -5px; }
+.fs-rt { flex: none; font-weight: 800; font-size: .85em; color: #000; border-radius: 4px; padding: 1px 4px; font-variant-numeric: tabular-nums; }
+.fs-key { margin: clamp(2px, .6vmin, 6px) 0 0; font-size: clamp(9px, 1.4vmin, 12px); color: var(--muted); text-align: center; }
+.fs-key i { display: inline-block; width: 1.4em; height: .9em; vertical-align: -1px; border-radius: 2px; background: #888; margin: 0 3px 0 8px; }
+.fs-key i.def { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 2px, transparent 2px 5px); }
+.fs-wait { color: var(--muted); text-align: center; margin: auto; }
+/* Narrow portrait: the agent chip shrinks so name and rating still fit. */
+@media (max-width: 480px) { .fs-ag { width: 4.2em; font-size: .75em; } .fs-sh { font-size: 12px; } }
 /* Agent, proficiency and rating stay on one line, however long the agent's name. */
 .lv-cw { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .lv-cw .lv-ag { white-space: nowrap; }
