@@ -24,3 +24,5 @@ table.comps td.msc, table.comps th.msc { text-align: center; font-weight: 800; f
 table.comps th.msc { font-size: .8rem; }
 /* Wide player tables: the player column stays put while the agents scroll. */
 .team table.prof th.rowh { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
+.npc-tog { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; margin: 0 0 12px; cursor: pointer; }
+.npc-tog input { width: 18px; height: 18px; accent-color: var(--accent); }

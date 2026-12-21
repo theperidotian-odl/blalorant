@@ -34,14 +34,24 @@
     return '<section class="team fa"><h3>Free agents <span class="code">' + fa.length + '</span></h3><p class="muted pad">Pulled from packs and on no team yet. A manager with an open spot can ask to sign one.</p>' +
       '<div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th></tr></thead><tbody>' + rows + "</tbody></table></div></section>";
   }
+  // "Hide NPC teams" toggle (Peridot 12/21): off by default, remembered in this browser. A team is NPC when its Manager
+  // (Teams tab column H) is blank or "NPC".
+  var NKEY = "blalorant.hidenpc";
+  function hideNpc() { try { return localStorage.getItem(NKEY) === "1"; } catch (e) { return false; } }
+  function isNpc(id) { var b = B.byId(id), m = b && b.manager ? String(b.manager).trim() : ""; return !m || /^npc$/i.test(m); }
+  var last = null;
+  box.addEventListener("change", function (e) { if (e.target.id === "hidenpc") { try { localStorage.setItem(NKEY, e.target.checked ? "1" : "0"); } catch (x) {} render(last); } });
   function render(r) {
-    var teams = (r && r.teams) || [], meta = (r && r.meta) || [], fol = B.followed && B.followed();
-    if (!teams.length) { box.innerHTML = '<p class="muted">No rosters yet.</p>'; return; }
+    last = r;
+    var hn = hideNpc(), all = (r && r.teams) || [], teams = hn ? all.filter(function (t) { return !isNpc(t.id); }) : all.slice(), hidden = all.length - teams.length;
+    var tog = '<label class="npc-tog"><input type="checkbox" id="hidenpc"' + (hn ? " checked" : "") + "> Hide NPC teams" + (hn && hidden ? ' <span class="muted">(' + hidden + " hidden)</span>" : "") + "</label>";
+    var meta = (r && r.meta) || [], fol = B.followed && B.followed();
+    if (!teams.length) { box.innerHTML = tog + '<p class="muted">' + (all.length ? "Every team is an NPC team." : "No rosters yet.") + "</p>"; return; }
     var mine = ""; try { mine = sessionStorage.getItem("blalorant.mgrteam") || localStorage.getItem("blalorant.mgrteam") || ""; } catch (e) {}
     // The browser's team goes first: the followed team, else the team a manager is logged in as on My Team.
     var top = fol || mine;
     teams.sort(function (a, b) { if ((a.id === top) !== (b.id === top)) return a.id === top ? -1 : 1; var x = B.byId(a.id), y = B.byId(b.id); return (x ? x.name : a.id).localeCompare(y ? y.name : b.id); });
-    box.innerHTML = '<div class="teams">' + teams.map(function (t) {
+    box.innerHTML = tog + '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +
         ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + compTable(t) + playerTable(t) + "</section>";
