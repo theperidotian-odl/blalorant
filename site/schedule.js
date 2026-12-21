@@ -5,6 +5,8 @@
 //    (pick a team, see all its matches).
 //  - Match history (Peridot 12/19): pick any team (NPC teams too) for every finished match, official and exhibition
 //    (tagged), newest first: result, series score, each map's score, a record line, and Recap.
+//  - OFF//SEASON (Peridot 12/21): the Saturnalia Showdown seeding table and bracket (offseason.js). schedule.html?view=off
+//    opens it.
 //  - Every finished match has a Recap button that opens the full Live card in a pop-up.
 // Times are in the viewer's time zone.
 (function () {
@@ -45,7 +47,7 @@
     }));
   }
 
-  var data = { ms: [], res: {} }, view_ = store(VKEY) || "day", pick = store(TKEY);
+  var data = { ms: [], res: {} }, view_ = (/[?&]view=(day|team|hist|off)\b/.exec(location.search) || [])[1] || store(VKEY) || "day", pick = store(TKEY);
 
   // One match as a table row: start, team 1, score (or vs), team 2, stage, and Recap / Live now / Best of.
   function row(m, mark) {
@@ -152,14 +154,16 @@
   }
 
   function render() {
-    var mine = myTeams(), mark = mine.map(function (x) { return x[0]; });
+    var mine = myTeams(), mark = mine.map(function (x) { return x[0]; }), brk = view.querySelector(".brk"), brkX = brk ? brk.scrollLeft : 0;
     view.innerHTML = '<h2 class="vh2">Schedule</h2>' + pinned(mine) +
       '<div class="views" role="tablist" aria-label="Schedule views">' +
         '<button type="button" role="tab" class="pill' + (view_ === "day" ? " on" : "") + '" aria-selected="' + (view_ === "day") + '" data-v="day">By match day</button>' +
         '<button type="button" role="tab" class="pill' + (view_ === "team" ? " on" : "") + '" aria-selected="' + (view_ === "team") + '" data-v="team">By team</button>' +
-        '<button type="button" role="tab" class="pill' + (view_ === "hist" ? " on" : "") + '" aria-selected="' + (view_ === "hist") + '" data-v="hist">Match history</button></div>' +
-      '<p class="muted small">' + (view_ === "hist" ? "Every finished match, official and exhibition, newest first. Times are in your time zone." : "Official matches only. Times are in your time zone; Team 1 is the higher seed.") + "</p>" +
-      '<div class="vbody">' + (view_ === "hist" ? history(mark) : view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
+        '<button type="button" role="tab" class="pill' + (view_ === "hist" ? " on" : "") + '" aria-selected="' + (view_ === "hist") + '" data-v="hist">Match history</button>' +
+        '<button type="button" role="tab" class="pill' + (view_ === "off" ? " on" : "") + '" aria-selected="' + (view_ === "off") + '" data-v="off">OFF//SEASON</button></div>' +
+      (view_ === "off" ? "" : '<p class="muted small">' + (view_ === "hist" ? "Every finished match, official and exhibition, newest first. Times are in your time zone." : "Official matches only. Times are in your time zone; Team 1 is the higher seed.") + "</p>") +
+      '<div class="vbody">' + (view_ === "off" ? window.OffSeason.html() : view_ === "hist" ? history(mark) : view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
+    brk = view.querySelector(".brk"); if (brk) brk.scrollLeft = brkX;
   }
   view.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button.recap"); if (b) { recap(b.getAttribute("data-k")); return; }
@@ -171,7 +175,7 @@
     if (e.target.id === "hpick") { hpick = e.target.value; store(HKEY, hpick); hshown = HPAGE; render(); } });
 
   B.ready.then(function () { return C.playersReady; }).then(function () {
-    return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("data/history.json").catch(function () { return null; }), C.getJson("branding.json").catch(function () { return null; })]);
+    return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("data/history.json").catch(function () { return null; }), C.getJson("branding.json").catch(function () { return null; }), window.OffSeason.load()]);
   }).then(function (r) {
     hist.ms = (r[2] && r[2].matches) || []; hist.ms.forEach(function (m) { hist.byK[m.k] = m; });
     hist.teams = ((r[3] && r[3].teams) || []).map(function (t) { return t.id; });
@@ -180,6 +184,6 @@
     render();
     window.addEventListener("prefs", render);
     // Keep "Live now" / results fresh while the page is open.
-    setInterval(function () { C.finished(false).then(function (d) { (d || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; recaps[m.k] = m; } }); if (!document.querySelector("dialog[open]")) { var o = Array.prototype.map.call(view.querySelectorAll("details.mday"), function (x) { return x.open; }); render(); view.querySelectorAll("details.mday").forEach(function (x, i) { if (o[i] !== undefined) x.open = o[i]; }); } }); }, 60000);
+    setInterval(function () { Promise.all([C.finished(false), window.OffSeason.load()]).then(function (r) { var d = r[0]; (d || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; recaps[m.k] = m; } }); if (!document.querySelector("dialog[open]")) { var o = Array.prototype.map.call(view.querySelectorAll("details.mday"), function (x) { return x.open; }); render(); view.querySelectorAll("details.mday").forEach(function (x, i) { if (o[i] !== undefined) x.open = o[i]; }); } }); }, 60000);
   });
 })();

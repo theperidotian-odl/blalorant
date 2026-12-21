@@ -1,52 +1,51 @@
-/* OFF//SEASON page, the Saturnalia Showdown: prizes, seeding table, bracket. */
-main h2 { font-size: 1.3rem; margin: 22px 0 8px; }
-main h2.sect { font-size: 1.7rem; font-weight: 900; margin: 12px 0 0; }
-main h2.ev { font-size: 1.4rem; margin: 6px 0 8px; }
-.small { font-size: .88rem; }
-.wait { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; }
-.prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
-.prize { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px 12px; }
-.prize h3 { margin: 0 0 2px; font-size: 1.05rem; }
-.prize p { margin: 0; }
-table.seeds { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-table.seeds thead th { position: static; padding: 9px 10px; font-weight: 600; }
-table.seeds thead th:not(.l), table.seeds td:not(.l) { text-align: center; }
-table.seeds td.sd { font-weight: 800; }
-table.seeds td.l { font-weight: 600; }
-.champ { font-size: 1.15rem; font-weight: 800; padding: 12px 16px; border-radius: 12px; margin: 0 0 8px; }
+/* The Schedule page's OFF//SEASON view, the Saturnalia Showdown: prizes, seeding table, bracket. */
+.offs h2 { font-size: 1.3rem; margin: 22px 0 8px; }
+.offs h2.ev { font-size: 1.4rem; margin: 6px 0 8px; }
+.offs .small { font-size: .88rem; }
+.offs .wait { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; }
+.offs .prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.offs .prize { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px 12px; }
+.offs .prize h3 { margin: 0 0 2px; font-size: 1.05rem; }
+.offs .prize p { margin: 0; }
+.offs table.seeds { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.offs table.seeds thead th { position: static; padding: 9px 10px; font-weight: 600; }
+.offs table.seeds thead th:not(.l), .offs table.seeds td:not(.l) { text-align: center; }
+.offs table.seeds td.sd { font-weight: 800; }
+.offs table.seeds td.l { font-weight: 600; }
+.offs .champ { font-size: 1.15rem; font-weight: 800; padding: 12px 16px; border-radius: 12px; margin: 0 0 8px; }
 
 /* Each round's matches share the full height equally, so every match sits midway between the two that feed it. */
-.bracket { display: flex; width: max-content; padding-bottom: 10px; }
-.round { display: flex; flex-direction: column; width: 236px; }
-.round h3 { margin: 0 24px 6px 0; padding: 6px 10px; font-size: .92rem; border-radius: 8px; background: var(--stripe); border: 1px solid var(--line); }
-.round h3 .muted { font-weight: 400; }
-.ms { flex: 1; display: flex; flex-direction: column; }
-.mwrap { flex: 1 0 auto; display: flex; align-items: center; position: relative; padding: 5px 24px 5px 0; }
-.match { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.match.live { border-color: #e0245e; }
-.match .when { font-size: .72rem; color: var(--muted); padding: 2px 8px; border-bottom: 1px solid var(--line); }
-.match .when a { color: #e0245e; font-weight: 700; }
-.side { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: .88rem; }
-.side + .side { border-top: 1px solid var(--line); }
-.side .sd { flex: none; width: 1.5em; text-align: right; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.side .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side .sc { font-weight: 700; }
-.side.won { font-weight: 800; }
-.side.lost { color: var(--muted); }
-.side.mine { background: var(--follow); box-shadow: inset 4px 0 0 var(--accent); }
-.tbd { color: var(--muted); }
+.offs .bracket { display: flex; width: max-content; padding-bottom: 10px; }
+.offs .round { display: flex; flex-direction: column; width: 212px; }
+.offs .round h3 { margin: 0 24px 6px 0; padding: 6px 10px; font-size: .92rem; border-radius: 8px; background: var(--stripe); border: 1px solid var(--line); }
+.offs .round h3 .muted { font-weight: 400; }
+.offs .ms { flex: 1; display: flex; flex-direction: column; }
+.offs .mwrap { flex: 1 0 auto; display: flex; align-items: center; position: relative; padding: 5px 24px 5px 0; }
+.offs .match { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.offs .match.live { border-color: #e0245e; }
+.offs .match .when { display: block; font-size: .72rem; color: var(--muted); padding: 2px 8px; border-bottom: 1px solid var(--line); }
+.offs .match .when a { color: #e0245e; font-weight: 700; }
+.offs .side { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: .88rem; }
+.offs .side + .side { border-top: 1px solid var(--line); }
+.offs .side .sd { flex: none; width: 1.5em; text-align: right; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.offs .side .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.offs .side .sc { font-weight: 700; }
+.offs .side.won { font-weight: 800; }
+.offs .side.lost { color: var(--muted); }
+.offs .side.mine { background: var(--follow); box-shadow: inset 4px 0 0 var(--accent); }
+.offs .tbd { color: var(--muted); }
 /* Connector lines: out of each match, joined in pairs, into the next round. */
-.round:not(:last-child) .mwrap::after { content: ""; position: absolute; right: 12px; width: 12px; border: 0 solid var(--muted); border-right-width: 1px; }
-.round:not(:last-child) .mwrap:nth-child(odd)::after { top: 50%; bottom: 0; border-top-width: 1px; }
-.round:not(:last-child) .mwrap:nth-child(even)::after { bottom: 50%; top: 0; border-bottom-width: 1px; }
-.round:not(:first-child) .mwrap::before { content: ""; position: absolute; left: -12px; top: 50%; width: 12px; border-top: 1px solid var(--muted); }
-.hscroll.brk { margin-top: 8px; }
-.swipe { display: none; }
+.offs .round:not(:last-child) .mwrap::after { content: ""; position: absolute; right: 12px; width: 12px; border: 0 solid var(--muted); border-right-width: 1px; }
+.offs .round:not(:last-child) .mwrap:nth-child(odd)::after { top: 50%; bottom: 0; border-top-width: 1px; }
+.offs .round:not(:last-child) .mwrap:nth-child(even)::after { bottom: 50%; top: 0; border-bottom-width: 1px; }
+.offs .round:not(:first-child) .mwrap::before { content: ""; position: absolute; left: -12px; top: 50%; width: 12px; border-top: 1px solid var(--muted); }
+.offs .hscroll.brk { margin-top: 8px; }
+.offs .swipe { display: none; }
 @media (max-width: 1240px) { .swipe { display: inline; } }
 @media (max-width: 640px) {
-  table.seeds { width: 100%; }
-  table.seeds th, table.seeds td { padding: 6px 5px !important; font-size: .82rem; white-space: normal; }
-  table.seeds th { font-size: .72rem !important; padding: 6px 4px !important; }
-  table.seeds th, table.seeds td { overflow-wrap: normal; }
-  table.seeds td:not(.l) { white-space: nowrap; }
+  .offs table.seeds { width: 100%; }
+  .offs table.seeds th, .offs table.seeds td { padding: 6px 5px !important; font-size: .82rem; white-space: normal; }
+  .offs table.seeds th { font-size: .72rem !important; padding: 6px 4px !important; }
+  .offs table.seeds th, .offs table.seeds td { overflow-wrap: normal; }
+  .offs table.seeds td:not(.l) { white-space: nowrap; }
 }

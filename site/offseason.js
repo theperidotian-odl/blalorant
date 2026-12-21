@@ -1,8 +1,8 @@
-// OFF//SEASON: events outside the league season. First one, the Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
+// OFF//SEASON, a view on the Schedule page (schedule.js draws it): events outside the league season. First one, the Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
 // from finished matches only). Human teams appear once all their seeding matches are done, NPC teams once theirs are.
 (function () {
   "use strict";
-  var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view"), data = null, sig = "";
+  var C = window.Common, B = window.Brand, esc = C.esc, data = null;
   function name(id) { var t = B.byId(id); return t ? t.name : id; }
   function tl(id) { var mk = B.mark(id); return (mk ? mk + " " : "") + (B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : "") + esc(name(id)); }
   function diff(a, b) { var d = a - b; return d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"; }
@@ -51,19 +51,10 @@
       '<div class="hscroll brk" tabindex="0" role="region" aria-label="Bracket"><div class="bracket">' + cols.join("") + "</div></div>";
   }
 
-  function render() {
-    var box = view.querySelector(".brk"), x = box ? box.scrollLeft : 0;
-    view.innerHTML = '<h2 class="sect">OFF//SEASON</h2><h2 class="ev">❄️ Saturnalia Showdown</h2>' + PRIZES +
-      (data && data.human ? "<h2>Saturnalia Showdown Seeding</h2>" + seeding(data) + "<h2>Main Event bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>');
-    box = view.querySelector(".brk"); if (box) box.scrollLeft = x;
+  function html() {
+    return '<div class="offs"><h2 class="ev">❄️ Saturnalia Showdown</h2>' + PRIZES +
+      (data && data.human ? "<h2>Saturnalia Showdown Seeding</h2>" + seeding(data) + "<h2>Main Event bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>') + "</div>";
   }
-  function load() {
-    return C.getJson("data/saturnalia.json").then(function (d) {
-      if (d) data = d;
-      // Redraw only when something changed or a match may have gone live.
-      var s = JSON.stringify([data && data.human, data && data.npc, data && data.rounds, Math.floor(C.now() / 300000)]);
-      if (s !== sig) { sig = s; render(); }
-    });
-  }
-  B.ready.then(load).then(function () { window.addEventListener("prefs", render); window.addEventListener("logos", render); setInterval(load, 60000); });
+  function load() { return C.getJson("data/saturnalia.json").then(function (d) { if (d) data = d; }); }
+  window.OffSeason = { html: html, load: load };
 })();
