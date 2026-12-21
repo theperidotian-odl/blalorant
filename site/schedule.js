@@ -12,7 +12,9 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var VKEY = "blalorant.schedview", TKEY = "blalorant.schedteam";
+  // The page always opens on OFF//SEASON (Peridot 12/21). The view picked goes in the address, so a reload or Back keeps it.
+  function keepView() { try { var q = new URLSearchParams(location.search); q.set("view", view_); window.history.replaceState(null, "", "?" + q); } catch (e) {} }
+  var TKEY = "blalorant.schedteam";
   function tl(id) { var t = B.byId(id), mk = B.mark(id), code = B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : ""; return (mk ? mk + " " : "") + code + esc(t ? t.name : id); }
   function shortDay(ms) { return new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }); }
   function tname(id) { var t = B.byId(id); return t ? t.name : id; }
@@ -47,7 +49,7 @@
     }));
   }
 
-  var data = { ms: [], res: {} }, view_ = (/[?&]view=(day|team|hist|off)\b/.exec(location.search) || [])[1] || store(VKEY) || "day", pick = store(TKEY);
+  var data = { ms: [], res: {} }, view_ = (/[?&]view=(day|team|hist|off)\b/.exec(location.search) || [])[1] || "off", pick = store(TKEY);
 
   // One match as a table row: start, team 1, score (or vs), team 2, stage, and Recap / Live now / Best of.
   function row(m, mark) {
@@ -168,7 +170,7 @@
   }
   view.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button.recap"); if (b) { recap(b.getAttribute("data-k")); return; }
-    var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); store(VKEY, view_); render(); return; }
+    var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); keepView(); render(); return; }
     if (e.target.closest && e.target.closest("button.hmore")) { hshown += HPAGE; render(); return; }
     var ht = e.target.closest && e.target.closest("a.hteam"); if (ht) { e.preventDefault(); hpick = ht.getAttribute("data-id"); store(HKEY, hpick); hshown = HPAGE; render(); var sp = document.getElementById("hpick"); if (sp) sp.scrollIntoView({ block: "start", behavior: "smooth" }); }
   });
