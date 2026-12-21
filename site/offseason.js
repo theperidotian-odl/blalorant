@@ -28,32 +28,66 @@
     return t.length ? " Exhibition win % decided: " + t.map(function (r) { return esc(name(r.id)) + " " + (100 * r.exh).toFixed(1) + "%"; }).join(", ") + "." : "";
   }
 
-  function side(s, m, i, fol, prev) {
+  // A place in the bracket: the team, or the seed or the match it comes from while the team isn't known.
+  function place(s) { return s.id ? tl(s.id) : '<span class="tbd">' + (s.seed ? "Seed " + s.seed : s.from ? "Winner of match " + s.from : "TBD") + "</span>"; }
+
+  // ---- The two full schedules (Peridot 12/21): every match with its time, by round; scores and Recaps as they finish ----
+  // m: { k, s, bo, n (bracket match number), a, b (places) }
+  function srow(m, res, fol) {
+    var r = res[m.k], x = r && m.a.id && r.t1.id !== m.a.id ? 1 : 0, w = r ? (r.w - 1 === x ? 1 : 2) : 0;
+    var live = !r && m.a.id && m.b.id && m.s <= C.now();
+    var act = r ? '<button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button>' : live ? '<a class="pill livenow" href="live.html">Live now</a>' : '<span class="muted">Bo' + m.bo + "</span>";
+    var seed = function (s) { return m.n && s.id && s.seed ? ' <span class="sn">' + s.seed + "</span> " : ""; };
+    return '<tr class="' + (fol && (m.a.id === fol || m.b.id === fol) ? "mine" : "") + '"><td class="st">' + esc(C.clock(m.s)) + (m.n ? '<span class="mn">Match ' + m.n + "</span>" : "") + "</td>" +
+      '<td class="t1' + (w === 1 ? " won" : "") + '">' + seed(m.a) + place(m.a) + '</td><td class="sc">' + (r ? "<b>" + r.wins[x] + "–" + r.wins[1 - x] + "</b>" : '<span class="muted">vs</span>') +
+      '</td><td class="t2' + (w === 2 ? " won" : "") + '">' + seed(m.b) + place(m.b) + '</td><td class="act">' + act + "</td></tr>";
+  }
+  function lists(groups, res) {
+    var fol = B.followed && B.followed();
+    return '<p class="muted small">' + esc(C.day(groups[0].ms[0].s)) + ". Times are in your time zone.</p>" + '<div class="slists">' + groups.map(function (g) {
+      return '<details class="mday" open><summary><b>' + esc(g.name) + "</b> · " + g.ms.length + (g.ms.length === 1 ? " match" : " matches") + '</summary><div class="hscroll"><table class="slist"><tbody>' +
+        g.ms.map(function (m) { return srow(m, res, fol); }).join("") + "</tbody></table></div></details>";
+    }).join("") + "</div>";
+  }
+  function seedingSchedule(ctx) {
+    var groups = [];
+    ctx.ms.filter(function (m) { return m.comp === "Saturnalia Showdown" && /seeding/i.test(m.stage); }).forEach(function (m) {
+      var g = groups.filter(function (x) { return x.name === m.stage; })[0];
+      if (!g) groups.push(g = { name: m.stage, ms: [] });
+      g.ms.push({ k: m.k, s: m.s, bo: m.bo, a: { id: m.t1 }, b: { id: m.t2 } });
+    });
+    return groups.length ? "<h2>Seeding schedule</h2>" + lists(groups, ctx.res) : "";
+  }
+  function bracketSchedule(d, ctx) {
+    if (!d.rounds) return "";
+    return "<h2>Main Event schedule</h2>" + lists(d.rounds.map(function (r) { return { name: r.name, ms: r.matches.slice().sort(function (a, b) { return a.n - b.n; }) }; }), ctx.res);
+  }
+
+  function side(s, m, i, fol) {
     var won = m.w === i + 1, lost = m.w && !won;
-    var who = s.id ? tl(s.id) : '<span class="tbd">' + (s.seed ? "Seed " + s.seed : prev) + "</span>";
-    return '<div class="side' + (won ? " won" : lost ? " lost" : "") + (s.id && s.id === fol ? " mine" : "") + '"><span class="sd">' + (s.id && s.seed ? s.seed : "") + '</span><span class="tn"' + (s.id ? ' title="' + esc(name(s.id)) + '"' : "") + ">" + who + "</span>" +
+    return '<div class="side' + (won ? " won" : lost ? " lost" : "") + (s.id && s.id === fol ? " mine" : "") + '"><span class="sd">' + (s.id && s.seed ? s.seed : "") + '</span><span class="tn"' + (s.id ? ' title="' + esc(name(s.id)) + '"' : "") + ">" + place(s) + "</span>" +
       (m.wins ? '<span class="sc">' + m.wins[i] + "</span>" : "") + "</div>";
   }
   function bracket(d) {
-    if (!d.rounds) return '<p class="wait">The bracket appears once every human team has played its seeding matches.</p>';
+    if (!d.rounds) return '<p class="wait">The bracket needs 32 teams on the seeding schedule.</p>';
     var fol = B.followed && B.followed(), t = C.now(), day = 0;
     var cols = d.rounds.map(function (r, ri) {
       return '<section class="round" aria-label="' + esc(r.name) + '"><h3>' + esc(r.name) + ' <span class="muted">Bo' + r.matches[0].bo + '</span></h3><div class="ms">' + r.matches.map(function (m) {
         var live = !m.w && m.a.id && m.b.id && m.s <= t;
-        var when = esc(C.clock(m.s)) + (m.w ? " · Final" : live ? ' · <a href="live.html">Live now</a>' : "");
-        return '<div class="mwrap"><div class="match' + (live ? " live" : "") + '"><div class="when">' + when + "</div>" + side(m.a, m, 0, fol, "TBD") + side(m.b, m, 1, fol, "TBD") + "</div></div>";
+        var when = "Match " + m.n + " · " + esc(C.clock(m.s)) + (m.w ? " · Final" : live ? ' · <a href="live.html">Live now</a>' : "");
+        return '<div class="mwrap"><div class="match' + (live ? " live" : "") + '"><div class="when">' + when + "</div>" + side(m.a, m, 0, fol) + side(m.b, m, 1, fol) + "</div></div>";
       }).join("") + "</div></section>";
     });
     day = d.rounds[0].matches[0].s;
     var gf = d.rounds[d.rounds.length - 1].matches[0], top = "";
     if (gf.w) { var w = gf.w === 1 ? gf.a : gf.b, l = gf.w === 1 ? gf.b : gf.a; top = '<p class="champ" style="' + B.cardStyle(w.id) + '">🏆 ' + tl(w.id) + " won the Saturnalia Showdown. Runner-up: " + tl(l.id) + ".</p>"; }
-    return top + '<p class="muted small">' + esc(C.day(day)) + ". Single elimination. Times are in your time zone.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" +
+    return top + '<p class="muted small">' + esc(C.day(day)) + ". Single elimination. Human teams take their places once their seeding matches are finished, NPC teams once theirs are. Times are in your time zone.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" +
       '<div class="hscroll brk" tabindex="0" role="region" aria-label="Bracket"><div class="bracket">' + cols.join("") + "</div></div>";
   }
 
-  function html() {
+  function html(ctx) {
     return '<div class="offs"><h2 class="ev">❄️ Saturnalia Showdown</h2>' + PRIZES +
-      (data && data.human ? "<h2>Saturnalia Showdown Seeding</h2>" + seeding(data) + "<h2>Main Event bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>') + "</div>";
+      (data && data.human ? seedingSchedule(ctx) + "<h2>Saturnalia Showdown Seeding</h2>" + seeding(data) + bracketSchedule(data, ctx) + "<h2>Main Event bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>') + "</div>";
   }
   function load() { return C.getJson("data/saturnalia.json").then(function (d) { if (d) data = d; }); }
   window.OffSeason = { html: html, load: load };
