@@ -66,10 +66,18 @@ function group(sched: Official[], results: Map<string, LiveMatch>, stage: RegExp
   return { rows, played, total: ms.length, done: ms.length > 0 && played === ms.length };
 }
 
-/** Each team's share of its exhibitions won. */
+/** Commissioner 2026-12-21: once the seeding matches are finished, the exhibitions played before the Main Event leave Match
+ *  history (the site only; data/history-exh keeps them, and the seeding tiebreak still reads them there). The start of the
+ *  Main Event is the backstop, so they stay hidden whatever happens to the Schedule tab later. */
+export function hidesExhibition(sd: Showdown | null, now: number): (m: Pick<LiveMatch, "s">) => boolean {
+  const over = now >= FIRST_SLOT || (!!sd && sd.human.done && sd.npc.done);
+  return (m) => over && m.s < FIRST_SLOT;
+}
+
+/** Each team's share of its exhibitions won, counting only those before the Main Event, so later ones never move a seed. */
 export function exhibitionWinShare(ms: LiveMatch[]): Map<string, number> {
   const n = new Map<string, [number, number]>();
-  for (const m of ms) [m.t1.id, m.t2.id].forEach((id, i) => { const r = n.get(id) ?? [0, 0]; if (m.w === i + 1) r[0]++; r[1]++; n.set(id, r); });
+  for (const m of ms) if (m.s < FIRST_SLOT) [m.t1.id, m.t2.id].forEach((id, i) => { const r = n.get(id) ?? [0, 0]; if (m.w === i + 1) r[0]++; r[1]++; n.set(id, r); });
   return new Map([...n].map(([id, [w, all]]) => [id, w / all]));
 }
 

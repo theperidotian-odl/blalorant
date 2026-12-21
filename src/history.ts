@@ -1,8 +1,9 @@
 // Match history (Peridot 12/19): every finished exhibition is kept forever in data/history-exh/<UTC day>.json (public
 // copy: proficiency stripped), added by the match job as each one finishes. Official matches are already kept in
 // data/results. The build writes site/data/history.json (one short line per match, official and exhibition) for the
-// Schedule page's "Match history" view, and copies the day files to site/data/exh/ for the Recap pop-ups.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+// Schedule page's "Match history" view, and the day files to site/data/exh/ for the Recap pop-ups.
+// Exhibitions from before the Saturnalia Main Event leave the site once seeding is over (saturnalia.ts hidesExhibition).
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hideStats, type LiveMatch } from "./live.js";
 
@@ -49,7 +50,10 @@ export function historyFile(official: LiveMatch[], exh: LiveMatch[]) {
   return { matches: [...official, ...exh].sort((a, b) => b.s - a.s).map(line) };
 }
 
-/** Copies the kept exhibition day files into the site (data/exh/<day>.json) for Recaps. */
-export function publishKept(out: string, dir = HISTORY_DIR): void {
-  if (existsSync(dir)) cpSync(dir, join(out, "data/exh"), { recursive: true });
+/** Writes the exhibitions Match history shows into the site, one file per UTC day (data/exh/<day>.json), for Recaps. */
+export function publishKept(out: string, shown: LiveMatch[]): void {
+  const byDay = new Map<string, LiveMatch[]>();
+  for (const m of shown) byDay.set(dayOf(m.s), [...(byDay.get(dayOf(m.s)) ?? []), m]);
+  mkdirSync(join(out, "data/exh"), { recursive: true });
+  for (const [d, matches] of byDay) writeFileSync(join(out, "data/exh", `${d}.json`), JSON.stringify({ matches }) + "\n");
 }
