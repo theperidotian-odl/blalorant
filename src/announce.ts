@@ -11,6 +11,7 @@ const SAMPLE: ResultPost = {
   id: "test", endMs: 0, competition: "Saturnalia Showdown", stage: "Group stage", w: 1, wins: [2, 1],
   t1: { id: "GHA", name: "Ghana", emoji: "🇬🇭", colour: "#006B3F" }, t2: { id: "ENG", name: "England", emoji: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
   maps: [{ map: "Haven", w: 1, sc: [13, 9] }, { map: "Abyss", w: 2, sc: [11, 13] }, { map: "Bind", w: 1, sc: [14, 12] }],
+  mvp: { name: "GHA-101", agents: ["Neon", "Jett"], r: 1.31, maps: 3 },
 };
 
 async function main(): Promise<void> {

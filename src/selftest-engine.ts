@@ -1,4 +1,5 @@
 // Tests the engine, the schedule, the job and the build against an in-memory Command Center.
+import type { LiveMatch } from "./live.js";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -196,3 +197,14 @@ console.log("history OK");
   const bad = originalNames([["Player", "Nationality", "Pack"], ["x", "Peru", "P1"]], log); assert.equal(bad.size, 0, "nationality mismatch: no guess");
 }
 console.log("original names OK");
+{ // MVP: winning team's best average R rating.
+  const { mvpOf } = await import("./discord.js");
+  const fake = { w: 2, m: [
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [5, 5], p2: [9, 3] },
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Raze", null], ["D", "Omen", null]], p1: [5, 5], p2: [3, 9] },
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [4, 4], p2: [8, 4] },
+  ] } as unknown as LiveMatch;
+  const v = mvpOf(fake)!; assert.equal(v.name, "C"); assert.deepEqual(v.agents, ["Neon", "Raze"]); assert.equal(v.maps, 3);
+  assert.ok(v.r > 1);
+}
+console.log("MVP OK");

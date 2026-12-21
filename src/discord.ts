@@ -6,11 +6,12 @@
 // The webhook address is read only from DISCORD_WEBHOOK_URL and is never printed, logged or written anywhere.
 //
 // The post: top line "Competition · Stage", title "🇬🇭 Ghana 2–1 England 🏴" (team 1 first) linked to the Schedule page,
-// one line per map ("1️⃣ Haven: GHA 13–9"), the edge in the winner's colour. No player stats (the game has none).
+// one line per map ("1️⃣ Haven: GHA 13–9"), then the MVP (winning team, best average R rating), the edge in the winner's colour.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Official } from "./league.js";
 import type { LiveMatch } from "./live.js";
+import { rRatings } from "./ratings.js";
 import type { BrandTeam } from "./teams.js";
 
 export const ANNOUNCE_FILE = "data/announce.json";
@@ -21,6 +22,8 @@ export interface ResultPost {
   id: string; endMs: number; competition: string; stage: string;
   t1: PostTeam; t2: PostTeam; w: 1 | 2; wins: [number, number];
   maps: { map: string; w: 1 | 2; sc: [number, number] }[];
+  /** MVP (Peridot 12/21): the winning team's player with the highest average R rating over the maps they played. */
+  mvp?: { name: string; agents: string[]; r: number; maps: number };
 }
 export interface AnnounceFile { queue: ResultPost[]; posted: string[] }
 
@@ -39,12 +42,32 @@ export function postTeam(t: BrandTeam | undefined, id: string, name: string): Po
   return { id, name: t?.name ?? name, emoji: t?.emoji ?? "", ...(t?.primary ? { colour: t.primary } : {}) };
 }
 
+/** MVP: on the winning team, the highest average R rating (map rating / that map's average of all ten) over the maps
+ *  played; a tie goes to the higher best-map R rating, then the name. */
+export function mvpOf(m: LiveMatch): ResultPost["mvp"] {
+  const by = new Map<string, { sum: number; n: number; best: number; agents: string[] }>();
+  for (const x of m.m) {
+    const [r1, r2] = rRatings(x.p1 ?? [], x.p2 ?? []), r = m.w === 1 ? r1 : r2, l = m.w === 1 ? x.l1 : x.l2;
+    l.forEach(([name, agent], i) => {
+      const v = r[i]; if (typeof v !== "number" || !Number.isFinite(v)) return;
+      const e = by.get(name) ?? { sum: 0, n: 0, best: 0, agents: [] };
+      e.sum += v; e.n++; e.best = Math.max(e.best, v); if (!e.agents.includes(agent)) e.agents.push(agent);
+      by.set(name, e);
+    });
+  }
+  const list = [...by].map(([name, e]) => ({ name, avg: e.sum / e.n, best: e.best, e }));
+  list.sort((a, b) => b.avg - a.avg || b.best - a.best || a.name.localeCompare(b.name));
+  const top = list[0];
+  return top ? { name: top.name, agents: top.e.agents, r: Math.round(top.avg * 100) / 100, maps: top.e.n } : undefined;
+}
+
 export function resultPost(m: LiveMatch, o: Pick<Official, "comp" | "stage">, teams: BrandTeam[]): ResultPost {
   const find = (id: string) => teams.find((t) => t.id === id);
   return {
     id: m.k, endMs: m.e, competition: o.comp, stage: o.stage,
     t1: postTeam(find(m.t1.id), m.t1.id, m.t1.n), t2: postTeam(find(m.t2.id), m.t2.id, m.t2.n), w: m.w, wins: m.wins,
     maps: m.m.map((x) => ({ map: x.map, w: x.w, sc: x.sc })),
+    ...(mvpOf(m) ? { mvp: mvpOf(m) } : {}),
   };
 }
 
@@ -65,6 +88,7 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   const winner = p.w === 1 ? p.t1 : p.t2;
   const colour = winner.colour && /^#[0-9a-f]{6}$/i.test(winner.colour) ? parseInt(winner.colour.slice(1), 16) : undefined;
   const top = [p.competition, p.stage].filter(Boolean).join(" · ");
+  if (p.mvp) lines.push("", `⭐ **MVP:** ${winner.emoji ? winner.emoji + " " : ""}${p.mvp.name} (${p.mvp.agents.join(", ")}) · ${p.mvp.r.toFixed(2)} R`);
   return {
     ...(top || test ? { author: { name: `${test ? "Test post · " : ""}${top}` } } : {}),
     title: `${lbl(p.t1)} ${p.wins[0]}–${p.wins[1]} ${p.t2.name}${p.t2.emoji ? " " + p.t2.emoji : ""}`,
