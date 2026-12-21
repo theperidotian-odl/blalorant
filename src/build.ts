@@ -24,7 +24,7 @@ import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFrom
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { ratingsFile, readExh } from "./ratings.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
-import { publicShowdown, showdown, withBracket } from "./saturnalia.js";
+import { exhibitionWinShare, publicShowdown, showdown, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 
@@ -158,7 +158,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const clock = clockFrom(settings);
   const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, teams);
   sw.forEach(warn);
-  const frozen = readFrozen(), sched = withBracket(onSheet, frozen, teams, secret);
+  const frozen = readFrozen(), exhWins = exhibitionWinShare(keptExhibitions()), sched = withBracket(onSheet, frozen, teams, secret, exhWins);
   let c: ReturnType<typeof parseCalendar> = { rows: [], warnings: [] };
   try { c = cal.length ? parseCalendar(cal) : c; } catch (e) { warn(`Calendar tab: ${e instanceof Error ? e.message : String(e)}`); }
   c.warnings.forEach(warn);
@@ -198,8 +198,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
   put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
-  // Saturnalia page: the seeding tables and the bracket, from finished matches only.
-  put("data/saturnalia.json", { built: now, ...publicShowdown(showdown(onSheet, frozen, secret)) });
+  // OFF//SEASON page: the seeding tables and the bracket, from finished matches only.
+  put("data/saturnalia.json", { built: now, ...publicShowdown(showdown(onSheet, frozen, secret, exhWins)) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;
 }

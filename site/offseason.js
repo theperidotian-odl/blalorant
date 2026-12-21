@@ -1,4 +1,4 @@
-// The Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
+// OFF//SEASON: events outside the league season. First one, the Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
 // from finished matches only). Human teams appear once all their seeding matches are done, NPC teams once theirs are.
 (function () {
   "use strict";
@@ -19,8 +19,13 @@
     };
     return '<div class="hscroll"><table class="seeds"><thead><tr><th>Seed</th><th class="l">Team</th><th>Series</th><th>Maps</th><th>Map diff</th><th>Rounds</th><th>Round diff</th></tr></thead><tbody>' +
       h.rows.concat(n.rows).map(row).join("") + "</tbody></table></div>" +
-      '<p class="muted small">Ranked by series wins, then map diff, then round diff, then head-to-head, then a random draw.' +
+      '<p class="muted small">Ranked by series wins, then map diff, then round diff. Human teams still level are split by exhibition win %, NPC teams by a random draw.' + tied(h.rows) +
       (n.done || !n.total ? "" : " Seeds " + (h.rows.length + 1) + " to 32 go to the NPC teams once their seeding matches are finished (" + n.played + " of " + n.total + " so far).") + "</p>";
+  }
+
+  function tied(rows) {
+    var t = rows.filter(function (r) { return r.exh !== undefined; });
+    return t.length ? " Exhibition win % decided: " + t.map(function (r) { return esc(name(r.id)) + " " + (100 * r.exh).toFixed(1) + "%"; }).join(", ") + "." : "";
   }
 
   function side(s, m, i, fol, prev) {
@@ -35,7 +40,7 @@
     var cols = d.rounds.map(function (r, ri) {
       return '<section class="round" aria-label="' + esc(r.name) + '"><h3>' + esc(r.name) + ' <span class="muted">Bo' + r.matches[0].bo + '</span></h3><div class="ms">' + r.matches.map(function (m) {
         var live = !m.w && m.a.id && m.b.id && m.s <= t;
-        var when = m.w ? "Final" : live ? '<a href="live.html">Live now</a>' : esc(C.clock(m.s));
+        var when = esc(C.clock(m.s)) + (m.w ? " · Final" : live ? ' · <a href="live.html">Live now</a>' : "");
         return '<div class="mwrap"><div class="match' + (live ? " live" : "") + '"><div class="when">' + when + "</div>" + side(m.a, m, 0, fol, "TBD") + side(m.b, m, 1, fol, "TBD") + "</div></div>";
       }).join("") + "</div></section>";
     });
@@ -48,8 +53,8 @@
 
   function render() {
     var box = view.querySelector(".brk"), x = box ? box.scrollLeft : 0;
-    view.innerHTML = "<h2>❄️ Saturnalia Showdown</h2>" + PRIZES +
-      (data && data.human ? "<h2>Seeding</h2>" + seeding(data) + "<h2>Bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>');
+    view.innerHTML = '<h2 class="sect">OFF//SEASON</h2><h2 class="ev">❄️ Saturnalia Showdown</h2>' + PRIZES +
+      (data && data.human ? "<h2>Saturnalia Showdown Seeding</h2>" + seeding(data) + "<h2>Main Event bracket</h2>" + bracket(data) : '<p class="wait">The seeding matches are not on the schedule yet.</p>');
     box = view.querySelector(".brk"); if (box) box.scrollLeft = x;
   }
   function load() {

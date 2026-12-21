@@ -1,6 +1,8 @@
 // The Saturnalia Showdown: seeding (12/22) and the 32-team bracket (12/23). Commissioner, 2026-12-21:
 //  - The teams with a human manager take seeds 1-12, the NPC teams seeds 13-32, each group ranked by its own seeding matches:
-//    series wins, then map difference, then round difference, then head-to-head, then a random draw.
+//    series wins, then map difference, then round difference. Teams still level: human teams by exhibition win %
+//    (then a random draw), NPC teams by a random draw.
+//  - 12/23 round of 32: the NPC v NPC matches first, then up the seeds to 1 v 32. Every later round runs top to bottom.
 //  - The table and the bracket appear once every human seeding match has finished; the NPC teams stay out of it until theirs have.
 //
 // The seeding matches are the Schedule tab's rows with stage "Human seeding ..." / "NPC seeding ...". The bracket's matches are
@@ -25,7 +27,9 @@ export const ROUNDS = [
   { id: "SF", name: "Semifinals", bo: 3 }, { id: "GF", name: "Grand final", bo: 5 },
 ] as const;
 
-export interface SeedRow { seed: number; id: string; w: number; l: number; mw: number; ml: number; rw: number; rl: number }
+export interface SeedRow { seed: number; id: string; w: number; l: number; mw: number; ml: number; rw: number; rl: number;
+  /** Exhibition win share, only on human teams that were level after round difference (it decided their order). */
+  exh?: number }
 export interface Slot { seed: number | null; id: string | null }
 export interface BracketMatch { k: string; s: number; bo: number; a: Slot; b: Slot; w: 0 | 1 | 2; wins: [number, number] | null }
 export interface Group { rows: SeedRow[]; played: number; total: number; done: boolean }
@@ -38,7 +42,7 @@ export function seedOrder(n: number): number[] {
   return o;
 }
 
-function group(sched: Official[], results: Map<string, LiveMatch>, stage: RegExp, firstSeed: number, secret: string): Group {
+function group(sched: Official[], results: Map<string, LiveMatch>, stage: RegExp, firstSeed: number, secret: string, exh: Map<string, number> | null): Group {
   const ms = sched.filter((o) => o.comp === COMP && stage.test(o.stage)), by = new Map<string, SeedRow>();
   const row = (id: string) => { let r = by.get(id); if (!r) by.set(id, r = { seed: 0, id, w: 0, l: 0, mw: 0, ml: 0, rw: 0, rl: 0 }); return r; };
   let played = 0;
@@ -56,35 +60,40 @@ function group(sched: Official[], results: Map<string, LiveMatch>, stage: RegExp
   }
   const draw = new Map([...by.keys()].map((id) => [id, makeRng(`${secret}|saturnalia-seed-draw|${id}`)()]));
   const level = (x: SeedRow, y: SeedRow) => y.w - x.w || (y.mw - y.ml) - (x.mw - x.ml) || (y.rw - y.rl) - (x.rw - x.rl);
-  // Head-to-head: series won minus lost against the teams this one is level with (0 when they never met).
-  const h2h = new Map([...by.values()].map((r) => [r.id, ms.reduce((n, o) => {
-    const m = results.get(o.id), i = m ? [m.t1.id, m.t2.id].indexOf(r.id) : -1;
-    if (!m || i < 0 || level(r, by.get(i ? m.t1.id : m.t2.id)!) !== 0) return n;
-    return n + (m.w === i + 1 ? 1 : -1);
-  }, 0)]));
-  const rows = [...by.values()].sort((x, y) => level(x, y) || h2h.get(y.id)! - h2h.get(x.id)! || draw.get(x.id)! - draw.get(y.id)!);
+  const rows = [...by.values()].sort((x, y) => level(x, y) || (exh ? (exh.get(y.id) ?? 0) - (exh.get(x.id) ?? 0) : 0) || draw.get(x.id)! - draw.get(y.id)!);
+  if (exh) for (const r of rows) if (rows.some((o) => o !== r && level(o, r) === 0)) r.exh = exh.get(r.id) ?? 0;
   rows.forEach((r, i) => { r.seed = firstSeed + i; });
   return { rows, played, total: ms.length, done: ms.length > 0 && played === ms.length };
 }
 
+/** Each team's share of its exhibitions won. */
+export function exhibitionWinShare(ms: LiveMatch[]): Map<string, number> {
+  const n = new Map<string, [number, number]>();
+  for (const m of ms) [m.t1.id, m.t2.id].forEach((id, i) => { const r = n.get(id) ?? [0, 0]; if (m.w === i + 1) r[0]++; r[1]++; n.set(id, r); });
+  return new Map([...n].map(([id, [w, all]]) => [id, w / all]));
+}
+
 /** The tables and the bracket as they stand, or null when the Schedule tab has no human seeding matches. */
-export function showdown(sched: Official[], results: Map<string, LiveMatch>, secret: string): Showdown | null {
-  const human = group(sched, results, /^human seeding/i, 1, secret);
+export function showdown(sched: Official[], results: Map<string, LiveMatch>, secret: string, exh: Map<string, number>): Showdown | null {
+  const human = group(sched, results, /^human seeding/i, 1, secret, exh);
   if (!human.total) return null;
-  const npc = group(sched, results, /^npc seeding/i, human.rows.length + 1, secret);
+  const npc = group(sched, results, /^npc seeding/i, human.rows.length + 1, secret, null);
   if (!human.done || human.rows.length + npc.rows.length !== SEEDS) return { human, npc, rounds: null };
 
   const team = new Map([...human.rows, ...(npc.done ? npc.rows : [])].map((r) => [r.seed, r.id]));
   let slots: Slot[] = seedOrder(SEEDS).map((seed) => ({ seed, id: team.get(seed) ?? null }));
   let ends: number[] = slots.map(() => 0), hour = 0;
-  const rounds = ROUNDS.map((R) => {
+  const rounds = ROUNDS.map((R, ri) => {
+    // Playing order: the round of 32 from the lowest top seed (16 v 17) up to 1 v 32, later rounds top to bottom.
+    const order = Array.from({ length: slots.length / 2 }, (_, i) => i);
+    if (ri === 0) { const top = (i: number) => Math.min(slots[2 * i]!.seed!, slots[2 * i + 1]!.seed!); order.sort((x, y) => top(y) - top(x)); }
     const next: Slot[] = [], nextEnds: number[] = [];
     const matches = Array.from({ length: slots.length / 2 }, (_, i): BracketMatch => {
       // Team 1 is the higher seed (it bans first).
       const [a, b] = [slots[2 * i]!, slots[2 * i + 1]!].sort((x, y) => (x.seed ?? 99) - (y.seed ?? 99)) as [Slot, Slot];
       const k = `SAT-${R.id}-${i + 1}`, own = sched.find((o) => o.id === k), m = results.get(k);
       const late = Math.max(ends[2 * i]!, ends[2 * i + 1]!) + GAP;
-      const s = own?.start ?? Math.max(FIRST_SLOT + (hour + Math.floor(i / AT_ONCE)) * HOUR, Math.ceil(late / (5 * MIN)) * 5 * MIN);
+      const s = own?.start ?? Math.max(FIRST_SLOT + (hour + Math.floor(order.indexOf(i) / AT_ONCE)) * HOUR, Math.ceil(late / (5 * MIN)) * 5 * MIN);
       // A result counts only for the two teams that are in this match.
       const at = m && a.id && b.id ? [m.t1.id, m.t2.id].indexOf(a.id) : -1;
       const ok = !!m && at >= 0 && [m.t1.id, m.t2.id].includes(b.id!);
@@ -99,8 +108,8 @@ export function showdown(sched: Official[], results: Map<string, LiveMatch>, sec
 }
 
 /** The Schedule tab's matches plus every bracket match whose two teams are known. */
-export function withBracket(sched: Official[], results: Map<string, LiveMatch>, teams: BrandTeam[], secret: string): Official[] {
-  const sd = showdown(sched, results, secret), have = new Set(sched.map((o) => o.id)), out = sched.slice();
+export function withBracket(sched: Official[], results: Map<string, LiveMatch>, teams: BrandTeam[], secret: string, exh: Map<string, number>): Official[] {
+  const sd = showdown(sched, results, secret, exh), have = new Set(sched.map((o) => o.id)), out = sched.slice();
   sd?.rounds?.forEach((r) => r.matches.forEach((m) => {
     const t1 = teams.find((t) => t.id === m.a.id), t2 = teams.find((t) => t.id === m.b.id);
     if (!t1 || !t2 || have.has(m.k)) return;

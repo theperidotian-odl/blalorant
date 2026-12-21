@@ -12,14 +12,14 @@ import { MemorySheets } from "./sheet/memory.js";
 process.chdir(mkdtempSync(join(tmpdir(), "sat-")));
 const { build } = await import("./build.js");
 const { runJob } = await import("./job.js");
-const { seedOrder, showdown } = await import("./saturnalia.js");
+const { exhibitionWinShare, seedOrder, showdown } = await import("./saturnalia.js");
 
 const o32 = seedOrder(32);
 assert.deepEqual(o32.slice(0, 4), [1, 32, 16, 17]); assert.equal(new Set(o32).size, 32);
 for (let i = 0; i < 32; i += 2) assert.equal(o32[i]! + o32[i + 1]!, 33);
 assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only meet in the final");
 
-{ // Tiebreakers: series wins, map diff, round diff, head-to-head, then a draw that doesn't change.
+{ // Tiebreakers: series wins, map diff, round diff, then exhibition win share (human) or a draw (NPC).
   const t = (id: string) => ({ id, name: id }) as Official["t1"], sched: Official[] = [], res = new Map<string, LiveMatch>();
   const add = (a: string, b: string, maps: [number, number][]) => {
     const id = `${a}-${b}`, wins = [0, 1].map((i) => maps.filter((x) => x[i]! > x[1 - i]!).length) as [number, number];
@@ -29,12 +29,20 @@ assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only m
   add("A", "B", [[13, 5], [13, 5]]);            // A: 1 win, +2 maps, +16
   add("C", "D", [[13, 9], [13, 9]]);            // C: 1 win, +2 maps, +8
   add("E", "F", [[13, 0], [11, 13], [13, 0]]);  // E: 1 win, +1 map, +24
-  const order = () => showdown(sched, res, "x")!.human.rows.map((r) => r.id).join("");
+  let exh = new Map<string, number>();
+  const order = () => showdown(sched, res, "x", exh)!.human.rows.map((r) => r.id).join("");
   assert.equal(order(), "ACEFDB");
-  // X beats Y, Y beats Z, Z beats W: X/W aside, Y and Z are level on everything; Y won their match.
+  // Level on everything: human teams by exhibition win share, whatever the match between them said.
   sched.length = 0; res.clear();
-  add("Z", "W", [[13, 9], [13, 9]]); add("Y", "Z", [[13, 9], [13, 9]]); add("X", "Y", [[13, 9], [13, 9]]);
-  assert.equal(order(), "XYZW");
+  add("P", "Q", [[13, 9], [13, 9]]); add("R", "S", [[13, 9], [13, 9]]);
+  exh = new Map([["P", 0.4], ["R", 0.6], ["Q", 0.55], ["S", 0.5]]);
+  assert.equal(order(), "RPQS"); assert.equal(showdown(sched, res, "x", exh)!.human.rows[0]!.exh, 0.6);
+  // NPC teams: a random draw, the same on every build, and exhibitions play no part.
+  for (const o of sched) o.stage = "NPC seeding round 1";
+  sched.push({ ...sched[0]!, id: "h", stage: "Human seeding round 1" });
+  const npc = (s: string, e: Map<string, number>) => showdown(sched, res, s, e)!.npc.rows.map((r) => r.id).join("");
+  assert.equal(npc("x", exh), npc("x", new Map())); assert.ok(new Set([..."abcdefgh"].map((s) => npc(s, exh))).size > 1);
+  assert.deepEqual([...exhibitionWinShare([...res.values()])].sort(), [["P", 1], ["Q", 0], ["R", 1], ["S", 0]]);
 }
 
 const MAPS = ["Lotus", "Haven", "Sunset", "Bind", "Summit", "Corrode", "Abyss"], r = makeRng("saturnalia fixture");
@@ -68,7 +76,13 @@ assert.equal(scheduled().length, 32, "no bracket match without both teams");
 for (let h = 17; h < 22; h++) d = await at(et(22, h, 59));
 assert.deepEqual(d.npc.rows.map((x) => x.seed), Array.from({ length: 20 }, (_, i) => 13 + i));
 assert.equal(scheduled().length, 48, "the round of 32 is scheduled");
-assert.equal(scheduled().filter((m) => m.s === et(23, 6)).length, 2);
+{ // Round of 32 order: 16 v 17 up to 1 v 32, two an hour. Later rounds: top to bottom.
+  const seed = (id: string | null) => [...d.human.rows, ...d.npc.rows].find((x) => x.id === id)!.seed;
+  const first = d.rounds![0]!.matches.map((m) => ({ s: m.s, top: seed(m.a.id) })).sort((a, b) => a.s - b.s || b.top - a.top);
+  assert.deepEqual(first.map((x) => x.top), [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(first.map((x) => x.s), first.map((_, i) => et(23, 6 + (i >> 1))));
+  assert.deepEqual(d.rounds![1]!.matches.map((m) => m.s), [14, 14, 15, 15, 16, 16, 17, 17].map((h) => et(23, h)));
+}
 
 // Match day two, every 5 minutes: never more than two matches at once, and no result before its match has ended.
 for (let now = et(23, 5, 50); now <= et(23, 23, 30); now += 300_000) {

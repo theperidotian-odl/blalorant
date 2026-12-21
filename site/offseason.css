@@ -1,6 +1,7 @@
-/* The Saturnalia Showdown page: prizes, seeding table, bracket. */
+/* OFF//SEASON page, the Saturnalia Showdown: prizes, seeding table, bracket. */
 main h2 { font-size: 1.3rem; margin: 22px 0 8px; }
-main > h2:first-child { font-size: 1.5rem; margin-top: 12px; }
+main h2.sect { font-size: 1.7rem; font-weight: 900; margin: 12px 0 0; }
+main h2.ev { font-size: 1.4rem; margin: 6px 0 8px; }
 .small { font-size: .88rem; }
 .wait { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; }
 .prizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
