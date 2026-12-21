@@ -42,7 +42,7 @@
     day = d.rounds[0].matches[0].s;
     var gf = d.rounds[d.rounds.length - 1].matches[0], top = "";
     if (gf.w) { var w = gf.w === 1 ? gf.a : gf.b, l = gf.w === 1 ? gf.b : gf.a; top = '<p class="champ" style="' + B.cardStyle(w.id) + '">🏆 ' + tl(w.id) + " won the Saturnalia Showdown. Runner-up: " + tl(l.id) + ".</p>"; }
-    return top + '<p class="muted small">' + esc(C.day(day)) + ". Single elimination. Times are in your time zone.<span class="swipe"> Swipe sideways for the later rounds.</span></p>" +
+    return top + '<p class="muted small">' + esc(C.day(day)) + ". Single elimination. Times are in your time zone.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" +
       '<div class="hscroll brk" tabindex="0" role="region" aria-label="Bracket"><div class="bracket">' + cols.join("") + "</div></div>";
   }
 
