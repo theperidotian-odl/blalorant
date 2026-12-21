@@ -1,0 +1,101 @@
+// Plays the whole Saturnalia Showdown (both days, 32 teams) against an in-memory Command Center, one job and build at a time.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AGENTS } from "./engine/types.js";
+import type { Official } from "./league.js";
+import type { LiveMatch } from "./live.js";
+import { makeRng } from "./rng.js";
+import { MemorySheets } from "./sheet/memory.js";
+
+process.chdir(mkdtempSync(join(tmpdir(), "sat-")));
+const { build } = await import("./build.js");
+const { runJob } = await import("./job.js");
+const { exhibitionWinShare, seedOrder, showdown } = await import("./saturnalia.js");
+
+const o32 = seedOrder(32);
+assert.deepEqual(o32.slice(0, 4), [1, 32, 16, 17]); assert.equal(new Set(o32).size, 32);
+for (let i = 0; i < 32; i += 2) assert.equal(o32[i]! + o32[i + 1]!, 33);
+assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only meet in the final");
+
+{ // Tiebreakers: series wins, map diff, round diff, then exhibition win share (human) or a draw (NPC).
+  const t = (id: string) => ({ id, name: id }) as Official["t1"], sched: Official[] = [], res = new Map<string, LiveMatch>();
+  const add = (a: string, b: string, maps: [number, number][]) => {
+    const id = `${a}-${b}`, wins = [0, 1].map((i) => maps.filter((x) => x[i]! > x[1 - i]!).length) as [number, number];
+    sched.push({ id, start: 0, comp: "Saturnalia Showdown", stage: "Human seeding round 1", t1: t(a), t2: t(b), bo: 3 });
+    res.set(id, { k: id, t1: { id: a, n: a }, t2: { id: b, n: b }, w: wins[0] > wins[1] ? 1 : 2, wins, m: maps.map((sc) => ({ sc })) } as unknown as LiveMatch);
+  };
+  add("A", "B", [[13, 5], [13, 5]]);            // A: 1 win, +2 maps, +16
+  add("C", "D", [[13, 9], [13, 9]]);            // C: 1 win, +2 maps, +8
+  add("E", "F", [[13, 0], [11, 13], [13, 0]]);  // E: 1 win, +1 map, +24
+  let exh = new Map<string, number>();
+  const order = () => showdown(sched, res, "x", exh)!.human.rows.map((r) => r.id).join("");
+  assert.equal(order(), "ACEFDB");
+  // Level on everything: human teams by exhibition win share, whatever the match between them said.
+  sched.length = 0; res.clear();
+  add("P", "Q", [[13, 9], [13, 9]]); add("R", "S", [[13, 9], [13, 9]]);
+  exh = new Map([["P", 0.4], ["R", 0.6], ["Q", 0.55], ["S", 0.5]]);
+  assert.equal(order(), "RPQS"); assert.equal(showdown(sched, res, "x", exh)!.human.rows[0]!.exh, 0.6);
+  // NPC teams: a random draw, the same on every build, and exhibitions play no part.
+  for (const o of sched) o.stage = "NPC seeding round 1";
+  sched.push({ ...sched[0]!, id: "h", stage: "Human seeding round 1" });
+  const npc = (s: string, e: Map<string, number>) => showdown(sched, res, s, e)!.npc.rows.map((r) => r.id).join("");
+  assert.equal(npc("x", exh), npc("x", new Map())); assert.ok(new Set([..."abcdefgh"].map((s) => npc(s, exh))).size > 1);
+  assert.deepEqual([...exhibitionWinShare([...res.values()])].sort(), [["P", 1], ["Q", 0], ["R", 1], ["S", 0]]);
+}
+
+const MAPS = ["Lotus", "Haven", "Sunset", "Bind", "Summit", "Corrode", "Abyss"], r = makeRng("saturnalia fixture");
+const T = Array.from({ length: 32 }, (_, i) => ({ id: `${i < 12 ? "H" : "N"}${i}`, name: `Team ${i}` }));
+const players: string[][] = [["Player", "Team", "Nationality", "Level", "Valley", "Peak", ...AGENTS]];
+for (const t of T) for (let i = 0; i < 5; i++) players.push([`${t.id}-${i}`, t.name, "X", "10", "0.7", "1.3", ...AGENTS.map(() => String(1 + Math.floor(r() * 9)))]);
+const comps: string[][] = [["Map", "Comp", "1", "2", "3", "4", "5"]];
+for (const m of MAPS) comps.push([m, "Comp 1", ...[...AGENTS].sort(() => r() - 0.5).slice(0, 5)]);
+const sched: string[][] = [["Date", "Time (ET)", "Competition", "Stage", "Team 1", "Team 2", "Best of", "Match ID"]];
+const put = (hour: number, stage: string, a: number, b: number) => sched.push(["2026-12-22", `${hour}:00`, "Saturnalia Showdown", stage, T[a]!.id, T[b]!.id, "3"]);
+for (let i = 0; i < 10; i++) put(6 + (i >> 1), "NPC seeding round 1", 12 + 2 * i, 13 + 2 * i);
+for (let i = 0; i < 6; i++) put(11 + (i >> 1), "Human seeding round 1", 2 * i, 2 * i + 1);
+for (let i = 0; i < 6; i++) put(14 + (i >> 1), "Human seeding round 2", 2 * i, (2 * i + 3) % 12);
+for (let i = 0; i < 10; i++) put(17 + (i >> 1), "NPC seeding round 2", 12 + 2 * i, 12 + (2 * i + 3) % 20);
+const sheet = new MemorySheets({
+  Teams: [["Code", "Name", "Emoji", "Primary", "Secondary", "Competition", "Region", "Manager"], ...T.map((t, i) => [t.id, t.name, "", "#112233", "", "", "", i < 12 ? "Someone" : "NPC"])],
+  Players: players, Comps: comps, Settings: [["Setting", "Value"], ["Exhibitions", "Off"]], Schedule: sched, Calendar: [["Real start (ET)", "Sim start"]],
+});
+type Pub = { human: { rows: { id: string; seed: number }[]; played: number }; npc: { rows: { id: string; seed: number }[] }; rounds: { name: string; matches: { k: string; s: number; w: number; a: { id: string | null }; b: { id: string | null } }[] }[] | null };
+const et = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h + 5, m);
+const log = console.log;
+const at = async (now: number) => { await runJob(sheet, "secret", now); console.log = () => {}; try { await build(sheet, "secret", "_site", now); } finally { console.log = log; } return JSON.parse(readFileSync("_site/data/saturnalia.json", "utf8")) as Pub; };
+const scheduled = () => (JSON.parse(readFileSync("_site/data/schedule.json", "utf8")) as { matches: { k: string; s: number; t1: string; t2: string; bo: number }[] }).matches;
+
+for (let h = 6; h < 16; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds, null, "no bracket yet"); assert.deepEqual([d.human.rows, d.npc.rows], [[], []]); }
+let d = await at(et(22, 16, 59));
+assert.equal(d.human.rows.length, 12); assert.deepEqual(d.human.rows.map((x) => x.seed), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+assert.ok(d.human.rows.every((x) => x.id.startsWith("H"))); assert.equal(d.npc.rows.length, 0);
+assert.equal(d.rounds![0]!.matches.flatMap((m) => [m.a.id, m.b.id]).filter(Boolean).length, 12);
+assert.equal(scheduled().length, 32, "no bracket match without both teams");
+for (let h = 17; h < 22; h++) d = await at(et(22, h, 59));
+assert.deepEqual(d.npc.rows.map((x) => x.seed), Array.from({ length: 20 }, (_, i) => 13 + i));
+assert.equal(scheduled().length, 48, "the round of 32 is scheduled");
+{ // Round of 32 order: 16 v 17 up to 1 v 32, two an hour. Later rounds: top to bottom.
+  const seed = (id: string | null) => [...d.human.rows, ...d.npc.rows].find((x) => x.id === id)!.seed;
+  const first = d.rounds![0]!.matches.map((m) => ({ s: m.s, top: seed(m.a.id) })).sort((a, b) => a.s - b.s || b.top - a.top);
+  assert.deepEqual(first.map((x) => x.top), [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.deepEqual(first.map((x) => x.s), first.map((_, i) => et(23, 6 + (i >> 1))));
+  assert.deepEqual(d.rounds![1]!.matches.map((m) => m.s), [14, 14, 15, 15, 16, 16, 17, 17].map((h) => et(23, h)));
+}
+
+// Match day two, every 5 minutes: never more than two matches at once, and no result before its match has ended.
+for (let now = et(23, 5, 50); now <= et(23, 23, 30); now += 300_000) {
+  d = await at(now);
+  const res = new Map((JSON.parse(readFileSync("_site/data/results.json", "utf8")) as { matches: LiveMatch[] }).matches.map((m) => [m.k, m]));
+  for (const m of d.rounds!.flatMap((x) => x.matches)) if (m.w) assert.ok(res.get(m.k)!.e <= now, "no early results");
+}
+const all = d.rounds!.flatMap((x) => x.matches), byStart = new Map<number, number>();
+assert.equal(all.length, 31); assert.ok(all.every((m) => m.w), "every match was played");
+all.forEach((m) => byStart.set(m.s, (byStart.get(m.s) ?? 0) + 1)); assert.ok([...byStart.values()].every((n) => n <= 2));
+assert.equal(all[30]!.s, et(23, 21)); assert.equal(scheduled().find((m) => m.k === "SAT-GF-1")!.bo, 5);
+d.rounds!.slice(1).forEach((x, i) => x.matches.forEach((m, j) => {
+  const from = [0, 1].map((q) => { const f = d.rounds![i]!.matches[2 * j + q]!; return f.w === 1 ? f.a.id : f.b.id; });
+  assert.deepEqual([m.a.id, m.b.id].sort(), from.sort(), "winners advance");
+}));
+console.log("Saturnalia seeding and bracket OK");

@@ -9,9 +9,10 @@ import { exhibitionMatches, exhStats, LIVE_AHEAD, LIVE_BACK, secretFrom } from "
 import { addExhibitions, readExh, writeExh } from "./ratings.js";
 import { queueResult } from "./discord.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
-import { keepExhibitions } from "./history.js";
+import { keepExhibitions, keptExhibitions } from "./history.js";
 import { freeze, officialMatches, playOfficial, readFrozen, scheduleFromSheet } from "./league.js";
 import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./locks.js";
+import { exhibitionWinShare, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
 
@@ -20,9 +21,9 @@ const HOUR = 3600_000;
 export async function runJob(sheet: SheetsApi, secret: string, now = Date.now()): Promise<{ changed: boolean; live: boolean; frozen: string[]; warnings: string[] }> {
   const warnings: string[] = [];
   const [{ teams }, league, settings] = await Promise.all([teamsFromSheet(sheet), loadLeague(sheet), loadSettings(sheet)]);
-  const { matches: sched, warnings: sw } = await scheduleFromSheet(sheet, teams);
+  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, teams);
   warnings.push(...sw);
-  const frozen = readFrozen(), done: string[] = [], locks = locksFor(secret), clock = clockFrom(settings);
+  const frozen = readFrozen(), sched = withBracket(onSheet, frozen, teams, secret, exhibitionWinShare(keptExhibitions())), done: string[] = [], locks = locksFor(secret), clock = clockFrom(settings);
   // Lock every official match and exhibition hour that starts within the next few minutes (or has started), so the
   // builds show the copy played at the start, whatever is edited on the sheet afterwards.
   let locked = 0;
