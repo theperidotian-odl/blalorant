@@ -4,6 +4,11 @@ name: Discord test post
 # channel. Run it by hand from the Actions tab. It records nothing and never posts a real match.
 on:
   workflow_dispatch:
+    inputs:
+      text:
+        description: "Plain text to post instead of the sample match (leave empty for the sample)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -22,3 +27,4 @@ jobs:
       - run: npm run -s announce -- --test
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TEST_TEXT: ${{ inputs.text }}

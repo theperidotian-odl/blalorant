@@ -24,6 +24,12 @@ async function main(): Promise<void> {
   const url = process.env.DISCORD_WEBHOOK_URL ?? "";
   if (!url) { console.log("::warning::DISCORD_WEBHOOK_URL is not set; nothing was posted."); return; }
   const send = webhookSender(url);
+  // A plain text test message (Actions > Discord test post, "Text" box): proves the webhook works without a sample match.
+  const text = (process.env.TEST_TEXT ?? "").trim();
+  if (args.includes("--test") && text) {
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }) });
+    console.log(`Test post: Discord answered ${r.status}`); return;
+  }
   if (args.includes("--test")) { const s = await send([matchEmbed(SAMPLE, undefined, true)]); console.log(`Test post: Discord answered ${s}`); return; }
   const r = await announce(a, send, Date.now());
   saveAnnounce(a);
