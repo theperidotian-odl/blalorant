@@ -9,7 +9,8 @@
 //                        each player's Current Stat on that agent (commissioner 2026-12-14; Valley/Peak stay private)
 //   data/live.dat        official matches from 3 hours ago to 24 hours ahead, plus the exhibitions (scrambled)
 //   data/results.json    every finished official match
-//   data/schedule.json   every match on the Schedule tab
+//   data/schedule.json   every match on the Schedule tab, plus the Saturnalia bracket matches whose teams are known
+//   data/saturnalia.json the Saturnalia Showdown seeding tables and bracket (src/saturnalia.ts)
 // Run: npm run build -- <site folder>   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,6 +24,7 @@ import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFrom
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { ratingsFile, readExh } from "./ratings.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
+import { publicShowdown, showdown, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 
@@ -154,13 +156,14 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   ]);
   tw.forEach(warn);
   const clock = clockFrom(settings);
-  const { matches: sched, warnings: sw } = await scheduleFromSheet(sheet, teams);
+  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, teams);
   sw.forEach(warn);
+  const frozen = readFrozen(), sched = withBracket(onSheet, frozen, teams, secret);
   let c: ReturnType<typeof parseCalendar> = { rows: [], warnings: [] };
   try { c = cal.length ? parseCalendar(cal) : c; } catch (e) { warn(`Calendar tab: ${e instanceof Error ? e.message : String(e)}`); }
   c.warnings.forEach(warn);
 
-  const official = officialMatches(sched, league, secret, clock, readFrozen(), now + LIVE_AHEAD * HOUR, warn);
+  const official = officialMatches(sched, league, secret, clock, frozen, now + LIVE_AHEAD * HOUR, warn);
   const firstOfficial = sched.length ? sched[0]!.start : null;
   const exh = exhibitionMatches(league, secret, now, teams, settings, firstOfficial);
   const scoutAll = /^on$/i.test(settings["scouting for everyone"] ?? ""), pub = (m: LiveMatch) => (scoutAll ? m : hideStats(m));
@@ -195,6 +198,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
   put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
+  // Saturnalia page: the seeding tables and the bracket, from finished matches only.
+  put("data/saturnalia.json", { built: now, ...publicShowdown(showdown(onSheet, frozen, secret)) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;
 }

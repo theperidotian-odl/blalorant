@@ -24,6 +24,7 @@ minutes on those days. Hourly exhibitions run until the first official match on 
 |---|---|
 | `src/engine/` | The match engine (`match.ts`) and the Command Center readers (`data.ts`). |
 | `src/league.ts` | The Schedule tab, official matches, exhibitions, and freezing finished matches in `data/results/`. |
+| `src/saturnalia.ts` | The Saturnalia Showdown: seeding tables, the 32-team bracket, and its matches, made as their teams become known. |
 | `src/build.ts` | Writes the site's data (teams, rosters, live data, results, schedule). |
 | `src/job.ts` | Freezes finished official matches and queues them for Discord. |
 | `src/discord.ts`, `src/announce.ts` | Discord posts (finished official matches only). |
