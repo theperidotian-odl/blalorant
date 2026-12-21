@@ -45,5 +45,7 @@ table.seeds td.l { font-weight: 600; }
 @media (max-width: 640px) {
   table.seeds { width: 100%; }
   table.seeds th, table.seeds td { padding: 6px 5px !important; font-size: .82rem; white-space: normal; }
+  table.seeds th { font-size: .72rem !important; padding: 6px 4px !important; }
+  table.seeds th, table.seeds td { overflow-wrap: normal; }
   table.seeds td:not(.l) { white-space: nowrap; }
 }
