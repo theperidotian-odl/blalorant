@@ -1,6 +1,6 @@
 // Plays the whole Saturnalia Showdown (both days, 32 teams) against an in-memory Command Center, one job and build at a time.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AGENTS } from "./engine/types.js";
@@ -12,7 +12,7 @@ import { MemorySheets } from "./sheet/memory.js";
 process.chdir(mkdtempSync(join(tmpdir(), "sat-")));
 const { build } = await import("./build.js");
 const { runJob } = await import("./job.js");
-const { exhibitionWinShare, seedOrder, showdown } = await import("./saturnalia.js");
+const { exhibitionWinShare, hidesExhibition, seedOrder, showdown } = await import("./saturnalia.js");
 
 const o32 = seedOrder(32);
 assert.deepEqual(o32.slice(0, 4), [1, 32, 16, 17]); assert.equal(new Set(o32).size, 32);
@@ -24,7 +24,7 @@ assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only m
   const add = (a: string, b: string, maps: [number, number][]) => {
     const id = `${a}-${b}`, wins = [0, 1].map((i) => maps.filter((x) => x[i]! > x[1 - i]!).length) as [number, number];
     sched.push({ id, start: 0, comp: "Saturnalia Showdown", stage: "Human seeding round 1", t1: t(a), t2: t(b), bo: 3 });
-    res.set(id, { k: id, t1: { id: a, n: a }, t2: { id: b, n: b }, w: wins[0] > wins[1] ? 1 : 2, wins, m: maps.map((sc) => ({ sc })) } as unknown as LiveMatch);
+    res.set(id, { k: id, s: 0, t1: { id: a, n: a }, t2: { id: b, n: b }, w: wins[0] > wins[1] ? 1 : 2, wins, m: maps.map((sc) => ({ sc })) } as unknown as LiveMatch);
   };
   add("A", "B", [[13, 5], [13, 5]]);            // A: 1 win, +2 maps, +16
   add("C", "D", [[13, 9], [13, 9]]);            // C: 1 win, +2 maps, +8
@@ -67,13 +67,24 @@ const log = console.log;
 const at = async (now: number) => { await runJob(sheet, "secret", now); console.log = () => {}; try { await build(sheet, "secret", "_site", now); } finally { console.log = log; } return JSON.parse(readFileSync("_site/data/saturnalia.json", "utf8")) as Pub; };
 const scheduled = () => (JSON.parse(readFileSync("_site/data/schedule.json", "utf8")) as { matches: { k: string; s: number; t1: string; t2: string; bo: number }[] }).matches;
 
+// Kept exhibitions: in Match history until the last seeding match has finished, then gone from the site but still on file.
+mkdirSync("data/history-exh", { recursive: true });
+const kept = JSON.stringify({ matches: [{ k: "EXH-old", label: "Exhibition", s: et(21, 9), e: et(21, 9, 30), t1: { id: "H0" }, t2: { id: "H1" }, w: 1, wins: [2, 0], m: [], lu: [] }] });
+writeFileSync("data/history-exh/2026-12-21.json", kept);
+const exhShown = () => (JSON.parse(readFileSync("_site/data/history.json", "utf8")) as { matches: { x: number }[] }).matches.filter((m) => m.x).length;
 for (let h = 6; h < 16; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds, null, "no bracket yet"); assert.deepEqual([d.human.rows, d.npc.rows], [[], []]); }
 let d = await at(et(22, 16, 59));
 assert.equal(d.human.rows.length, 12); assert.deepEqual(d.human.rows.map((x) => x.seed), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 assert.ok(d.human.rows.every((x) => x.id.startsWith("H"))); assert.equal(d.npc.rows.length, 0);
 assert.equal(d.rounds![0]!.matches.flatMap((m) => [m.a.id, m.b.id]).filter(Boolean).length, 12);
 assert.equal(scheduled().length, 32, "no bracket match without both teams");
-for (let h = 17; h < 22; h++) d = await at(et(22, h, 59));
+for (let h = 17; h < 21; h++) d = await at(et(22, h, 59));
+await at(et(22, 21, 5)); assert.equal(exhShown(), 1, "exhibitions stay until seeding is over"); assert.ok(existsSync("_site/data/exh/2026-12-21.json"));
+const seedsBefore = JSON.stringify(d.human.rows); rmSync("_site", { recursive: true });
+d = await at(et(22, 21, 59));
+assert.equal(exhShown(), 0, "then they leave Match history"); assert.ok(!existsSync("_site/data/exh/2026-12-21.json"));
+assert.equal(readFileSync("data/history-exh/2026-12-21.json", "utf8"), kept, "still on file");
+assert.equal(JSON.stringify(d.human.rows), seedsBefore, "the human seeds do not move");
 assert.deepEqual(d.npc.rows.map((x) => x.seed), Array.from({ length: 20 }, (_, i) => 13 + i));
 assert.equal(scheduled().length, 48, "the round of 32 is scheduled");
 { // Round of 32 order: 16 v 17 up to 1 v 32, two an hour. Later rounds: top to bottom.
@@ -98,4 +109,7 @@ d.rounds!.slice(1).forEach((x, i) => x.matches.forEach((m, j) => {
   const from = [0, 1].map((q) => { const f = d.rounds![i]!.matches[2 * j + q]!; return f.w === 1 ? f.a.id : f.b.id; });
   assert.deepEqual([m.a.id, m.b.id].sort(), from.sort(), "winners advance");
 }));
+assert.equal(exhShown(), 0);
+assert.ok(hidesExhibition(null, et(24, 0))({ s: et(21, 9) }) && !hidesExhibition(null, et(24, 0))({ s: et(23, 23) }), "hidden for good; later exhibitions show");
+assert.equal(exhibitionWinShare([{ s: et(24, 0), w: 1, t1: { id: "A" }, t2: { id: "B" } } as LiveMatch]).size, 0, "later exhibitions never move a seed");
 console.log("Saturnalia seeding and bracket OK");
