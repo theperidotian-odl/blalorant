@@ -3,7 +3,6 @@
 .st th { position: sticky; top: 0; background: var(--stripe); color: var(--ink); font-weight: 700; }
 .exh { display: inline-flex; gap: 6px; align-items: center; margin: 8px 0; }
 .ratings td.rt { text-align: center; white-space: nowrap; font-weight: 600; }
-.ratings td.rt .cnt { font-size: .7em; font-weight: 400; opacity: .7; margin-left: 3px; vertical-align: super; }
 .ratings td.none { text-align: center; opacity: .5; font-weight: 400; }
 .ratings th.rth { text-align: center; white-space: nowrap; }
 table.st thead th { cursor: pointer; user-select: none; }
@@ -14,3 +13,8 @@ details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .lboards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .lboards .lb h4 { margin: 0 0 4px; padding: 6px 10px; border-radius: 8px 8px 0 0; }
 .lboards .lb .wrap { max-height: none; }
+.views { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.views .pill { font: inherit; font-weight: 700; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.views .pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.stcomps .pill { font-size: .88rem; padding: 5px 13px; }
+.sttitle { font-size: 1.15rem; margin-top: 12px; }

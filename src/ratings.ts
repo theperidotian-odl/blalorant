@@ -49,13 +49,13 @@ export function addExhibitions(r: ExhRatings, matches: LiveMatch[], now: number)
   return done.length;
 }
 
-/** Which season a match counts toward (Peridot 12/21): the Saturnalia Showdown and other events outside the league season
- *  go under OFF//SEASON; anything else under its competition name. Worked out from each frozen match, so it can change. */
-export const OFF_SEASON = "OFF//SEASON";
-const OFF_SEASON_COMPS = [/saturnalia/i];
+/** Which season a match counts toward (Peridot 12/21): Season 0 holds the Saturnalia Showdown (its first competition);
+ *  any other competition is its own season until it is listed here. Worked out from each frozen match, so it can change. */
+const SEASONS: [string, RegExp[]][] = [["Season 0", [/saturnalia/i]]];
 export function seasonOf(m: Pick<LiveMatch, "comp">): string {
   const c = (m.comp ?? "").trim();
-  return !c || OFF_SEASON_COMPS.some((r) => r.test(c)) ? OFF_SEASON : c;
+  if (!c) return SEASONS[0]![0];
+  return SEASONS.find(([, rs]) => rs.some((r) => r.test(c)))?.[0] ?? c;
 }
 
 /** ratings.json: official (frozen) plus exhibitions, with each player's current team; also split by season. */
@@ -63,7 +63,8 @@ export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (pla
   const p: RatingSums = JSON.parse(JSON.stringify(exh.p));
   official.forEach((m) => addMatch(p, m));
   const list = (x: RatingSums) => Object.keys(x).sort().map((n) => ({ n, t: teamOf(n), r: x[n]! }));
-  const bySeason: Record<string, RatingSums> = {};
-  official.forEach((m) => addMatch((bySeason[seasonOf(m)] ??= {}), m));
-  return { players: list(p), seasons: Object.fromEntries(Object.entries(bySeason).map(([k, v]) => [k, list(v)])) };
+  const bySeason: Record<string, RatingSums> = {}, byComp: Record<string, RatingSums> = {};
+  official.forEach((m) => { addMatch((bySeason[seasonOf(m)] ??= {}), m); addMatch((byComp[`${seasonOf(m)}|${m.comp || "Other matches"}`] ??= {}), m); });
+  const out = (x: Record<string, RatingSums>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, list(v)]));
+  return { players: list(p), seasons: out(bySeason), comps: out(byComp) };
 }
