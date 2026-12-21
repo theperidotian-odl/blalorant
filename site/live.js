@@ -171,7 +171,9 @@
     var n = m.veto.filter(function (v) { return v[1] !== "ban"; }).length, maps = "";
     for (var i = 0; i < n; i++) maps += mapBlock(m, m.m[i], i, t, need, st);
     var tint = tintStyle(m);
-    return '<article class="lv-card game' + (tint ? " tinted" : "") + (f ? " followed-card" : "") + (B.colorblind() ? " cb" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + ">" + header(m, st, t) + (t >= m.vt ? players(m, t) + maps : "") + "</article>";
+    var mv = st.done ? mvpOf(m) : null;
+    var mvp = mv ? '<p class="lv-mvp">⭐ <b>MVP:</b> ' + flag(m.w === 1 ? m.t1 : m.t2) + " " + C.pname(mv.name) + ' <span class="muted">(' + esc(mv.agents.join(", ")) + ")</span> · <b>" + mv.r.toFixed(2) + "</b> R</p>" : "";
+    return '<article class="lv-card game' + (tint ? " tinted" : "") + (f ? " followed-card" : "") + (B.colorblind() ? " cb" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + ">" + header(m, st, t) + mvp + (t >= m.vt ? players(m, t) + maps : "") + "</article>";
   }
   function small(m, t) {
     var done = m.e <= t, sc = done ? " <b>" + m.wins[0] + " : " + m.wins[1] + "</b> " : " vs ";
@@ -211,6 +213,22 @@
     // Two teams with nearly the same main colour: the second team uses its other colour (or teal) so the rounds read apart.
     if (near(c1, c2)) { var b2 = B.byId(m.t2.id); c2 = b2 && b2.secondary && !near(c1, b2.secondary) ? b2.secondary : near(c1, "#2fae95") ? "#e05b5b" : "#2fae95"; }
     return [c1, c2];
+  }
+  // MVP (Peridot 12/21, as in the Discord post): on the winning team, the best average R rating over the maps played;
+  // a tie goes to the better single map, then the name.
+  function mvpOf(m) {
+    var by = {};
+    m.m.forEach(function (x) {
+      var r = rrOf(x, m.w - 1), l = m.w === 1 ? x.l1 : x.l2;
+      (l || []).forEach(function (p, i) {
+        var v = r[i]; if (typeof v !== "number" || !isFinite(v)) return;
+        var e = by[p[0]] || (by[p[0]] = { name: p[0], sum: 0, n: 0, best: 0, agents: [] });
+        e.sum += v; e.n++; e.best = Math.max(e.best, v); if (e.agents.indexOf(p[1]) < 0) e.agents.push(p[1]);
+      });
+    });
+    var list = Object.keys(by).map(function (k) { var e = by[k]; e.r = Math.round(e.sum / e.n * 100) / 100; e.avg = e.sum / e.n; return e; });
+    list.sort(function (a, b) { return b.avg - a.avg || b.best - a.best || (a.name < b.name ? -1 : 1); });
+    return list[0] || null;
   }
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function near(a, b) { var x = rgb(a), y = rgb(b); if (!x || !y) return false; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
