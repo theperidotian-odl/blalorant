@@ -99,7 +99,7 @@
     var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
     poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
     var mapList = Object.keys(maps).sort();
-    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: the player’s map rating / the average of all ten players on that map, so 1.00 is average and higher is better), from every official match. The small number is how many maps it is from. Click a column header to sort.</p>';
+    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: the player’s map rating / the average of all ten players on that map, so 1.00 is average and higher is better), from every official match this season. The small number is how many maps it is from. Click a column header to sort.</p>';
     h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
     mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
     return leaderboards(players, lo, hi) + h;
@@ -129,8 +129,21 @@
     rows.forEach(function (r) { tb.appendChild(r); });
   });
 
-  function render(ms) {
-    view.innerHTML = '<h2>Stats</h2>' + ratings() + "<h3>Matches</h3>" + matchStats(ms);
+  // Seasons (Peridot 12/21): stats are kept per season; the Saturnalia Showdown and other off-season events are OFF//SEASON.
+  var season = "", SKEY = "blalorant.statseason";
+  function seasonOf(m) { return m.season || (!m.comp || /saturnalia/i.test(m.comp) ? "OFF//SEASON" : m.comp); }
+  function render(all) {
+    var seasons = [];
+    (all || []).forEach(function (m) { var s = seasonOf(m); if (seasons.indexOf(s) < 0) seasons.push(s); });
+    if (!seasons.length) seasons = ["OFF//SEASON"];
+    try { season = season || sessionStorage.getItem(SKEY) || ""; } catch (e) {}
+    if (seasons.indexOf(season) < 0) season = seasons[seasons.length - 1];
+    var ms = (all || []).filter(function (m) { return seasonOf(m) === season; });
+    var full = ratingsData; if (ratingsData && ratingsData.seasons) ratingsData = { players: ratingsData.seasons[season] || [] };
+    var pick = seasons.length > 1 ? '<label class="tpick">Season <select id="season">' + seasons.map(function (s) { return '<option' + (s === season ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select></label>" : "";
+    var body = ratings(); ratingsData = full;
+    view.innerHTML = '<h2>Stats · ' + esc(season) + "</h2>" + pick + body + "<h3>Matches</h3>" + matchStats(ms);
+    var sel = document.getElementById("season"); if (sel) sel.onchange = function () { season = sel.value; try { sessionStorage.setItem(SKEY, season); } catch (e) {} render(all); };
     var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); };
   }
   function load() { return C.finished(withExh).then(render); }

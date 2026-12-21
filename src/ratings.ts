@@ -49,9 +49,21 @@ export function addExhibitions(r: ExhRatings, matches: LiveMatch[], now: number)
   return done.length;
 }
 
-/** ratings.json: official (frozen) plus exhibitions, with each player's current team. */
+/** Which season a match counts toward (Peridot 12/21): the Saturnalia Showdown and other events outside the league season
+ *  go under OFF//SEASON; anything else under its competition name. Worked out from each frozen match, so it can change. */
+export const OFF_SEASON = "OFF//SEASON";
+const OFF_SEASON_COMPS = [/saturnalia/i];
+export function seasonOf(m: Pick<LiveMatch, "comp">): string {
+  const c = (m.comp ?? "").trim();
+  return !c || OFF_SEASON_COMPS.some((r) => r.test(c)) ? OFF_SEASON : c;
+}
+
+/** ratings.json: official (frozen) plus exhibitions, with each player's current team; also split by season. */
 export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (player: string) => string) {
   const p: RatingSums = JSON.parse(JSON.stringify(exh.p));
   official.forEach((m) => addMatch(p, m));
-  return { players: Object.keys(p).sort().map((n) => ({ n, t: teamOf(n), r: p[n]! })) };
+  const list = (x: RatingSums) => Object.keys(x).sort().map((n) => ({ n, t: teamOf(n), r: x[n]! }));
+  const bySeason: Record<string, RatingSums> = {};
+  official.forEach((m) => addMatch((bySeason[seasonOf(m)] ??= {}), m));
+  return { players: list(p), seasons: Object.fromEntries(Object.entries(bySeason).map(([k, v]) => [k, list(v)])) };
 }
