@@ -124,10 +124,18 @@
 .vh-when:has(> .fv-btn) { padding-right: 44px; }
 button.fv-btn { font: inherit; font-size: 18px; line-height: 1; width: 34px; height: 34px; position: absolute; top: -4px; right: 0; margin: 0; border-radius: 8px; border: 1.5px solid rgba(0,0,0,.35); background: #fff; color: #111; cursor: pointer; }
 button.fv-btn:hover, button.fv-btn:focus-visible { border-color: #000; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-dialog.fs-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--panel, #fff); color: var(--ink); overflow: hidden; }
+dialog.fs-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg, #fff); color: var(--ink); overflow: hidden; }
 dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
-.fs { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: clamp(4px, 1.2dvh, 12px); padding: clamp(6px, 1.6vmin, 18px) clamp(8px, 2.4vmin, 28px); max-width: 1200px; margin: 0 auto; overflow: hidden; font-family: Roboto, Arial, Helvetica, sans-serif; }
-.fs.tinted { background: var(--panel, #fff); }
+.fs-wrap { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: clamp(6px, 2vmin, 28px); background: var(--bg, #fff); --tile: var(--tile-l, none); }
+.fs-wrap.tinted { background: var(--tile, none) 0 0 / 250px 250px repeat, color-mix(in srgb, var(--tint) 15%, var(--bg, #fff)); }
+:root[data-theme="dark"] .fs-wrap.tinted { --tile: var(--tile-d, none); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs-wrap.tinted { --tile: var(--tile-d, none); } }
+:root.noemoji .fs-wrap.tinted { --tile: none !important; }
+/* The pane: opaque, rounded, with a stripe of both team colours along the top. */
+.fs { box-sizing: border-box; width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, 1.2dvh, 12px); padding: calc(clamp(6px, 1.6vmin, 18px) + 6px) clamp(8px, 2.4vmin, 28px) clamp(6px, 1.6vmin, 18px); max-width: 1200px; margin: 0 auto; overflow: hidden; flex: 0 1 auto; font-family: Roboto, Arial, Helvetica, sans-serif;
+  background: linear-gradient(90deg, var(--c1, var(--accent)) 50%, var(--c2, var(--accent)) 50%) top / 100% 6px no-repeat, color-mix(in srgb, var(--tint, transparent) 7%, var(--panel, #fff));
+  border: 2px solid color-mix(in srgb, var(--tint, var(--line)) 40%, var(--line)); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+.fs-map { background: color-mix(in srgb, var(--tint, transparent) 4%, var(--panel, #fff)) !important; }
 .fs-bar { display: flex; align-items: center; gap: 8px; font-size: clamp(11px, 1.8vmin, 15px); color: var(--muted); flex: none; }
 .fs-comp { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs-x { font: inherit; font-size: 18px; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel, #fff); color: var(--ink); cursor: pointer; flex: none; }

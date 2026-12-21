@@ -206,6 +206,8 @@
   var focusDlg = null, focusHtml = "", focusK = "";
   function lineups(m) { return (m.lu && m.lu.length ? m.lu : m.m.map(function (x) { return [x.map, x.c1, x.c2, x.l1, x.l2]; })); }
   function tcol(side, fb) { var b = B.byId(side.id); return b && b.primary ? b.primary : fb; }
+  function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function near(a, b) { var x = rgb(a), y = rgb(b); if (!x || !y) return false; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
   function rrOf(x, s) {
     var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
     return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
@@ -213,6 +215,8 @@
   function focusStage(m, t) {
     var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m), picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
     var c1 = tcol(m.t1, "#e05b5b"), c2 = tcol(m.t2, "#2fae95");
+    // Two teams with nearly the same main colour: the second team uses its other colour (or teal) so the rounds read apart.
+    if (near(c1, c2)) { var b2 = B.byId(m.t2.id); c2 = b2 && b2.secondary && !near(c1, b2.secondary) ? b2.secondary : near(c1, "#2fae95") ? "#e05b5b" : "#2fae95"; }
     // The map on show: the one being played, else the last finished, else the first one up.
     var cur = st.cur, ci = -1;
     if (!cur) { var fin = m.m.filter(function (x) { return x.e <= t; }); cur = fin.length ? fin[fin.length - 1] : null; }
@@ -256,13 +260,15 @@
       body = mapBox + '<div class="fs-lineups">' + pl(0) + pl(1) + "</div>";
     }
     var tint = tintStyle(m);
-    return '<article class="fs' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.clock(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
-      head + '<ul class="fs-maps">' + maps + "</ul>" + body + "</article>";
+    // The pane sits on the viewer's own background (time-of-day theme, light/dark, and the team-emoji pattern unless they
+    // turned it off), tinted with the home team's colour as the live cards are; a stripe of both team colours tops it.
+    return '<div class="fs-wrap' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><article class="fs" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '"><div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.clock(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
+      head + '<ul class="fs-maps">' + maps + "</ul>" + body + "</article></div>";
   }
   function focusRender(t) {
     if (!focusDlg || !focusDlg.open) return;
     var m = (data.matches || []).filter(function (x) { return x.k === focusK; })[0];
-    var h = m ? focusStage(m, t) : '<article class="fs"><div class="fs-bar"><span></span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div><p class="fs-wait">This match is no longer on the live page.</p></article>';
+    var h = m ? focusStage(m, t) : '<div class="fs-wrap"><article class="fs"><div class="fs-bar"><span></span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div><p class="fs-wait">This match is no longer on the live page.</p></article></div>';
     if (h !== focusHtml) { focusDlg.innerHTML = h; focusHtml = h; }
   }
   function openFocus(k) {
