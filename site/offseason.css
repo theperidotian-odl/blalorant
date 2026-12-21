@@ -49,3 +49,24 @@
   .offs table.seeds th, .offs table.seeds td { overflow-wrap: normal; }
   .offs table.seeds td:not(.l) { white-space: nowrap; }
 }
+
+/* The full schedules: one folding list per round, two side by side when there is room. */
+.offs .slists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 10px; align-items: start; margin-top: 8px; }
+.offs .slists details.mday { margin: 0; min-width: 0; }
+.offs table.slist { width: 100%; min-width: 0; border-collapse: collapse; }
+.offs table.slist td { padding: 7px 6px; font-size: .88rem; white-space: normal; overflow-wrap: normal; vertical-align: middle; }
+.offs table.slist tr:last-child td { border-bottom: 0; }
+.offs table.slist .st { text-align: left; white-space: nowrap; width: 1%; }
+.offs table.slist .mn { display: block; font-size: .72rem; color: var(--muted); }
+.offs table.slist .t1 { text-align: right; width: 42%; }
+.offs table.slist .t2 { text-align: left; width: 42%; }
+.offs table.slist .sc { text-align: center; white-space: nowrap; }
+.offs table.slist .act { text-align: right; white-space: nowrap; width: 1%; }
+.offs table.slist .won { font-weight: 800; }
+.offs table.slist .sn { font-size: .75rem; color: var(--muted); }
+.offs table.slist tr.mine td { background: var(--follow); }
+@media (max-width: 640px) {
+  .offs .slists details.mday .hscroll { margin: 0 4px 6px; }
+  .offs table.slist td { padding: 6px 3px; font-size: .8rem; }
+  .offs table.slist button.recap, .offs table.slist a.livenow { padding: 3px 7px; font-size: .72rem; }
+}

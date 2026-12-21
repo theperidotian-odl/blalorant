@@ -165,7 +165,7 @@
         '<button type="button" role="tab" class="pill' + (view_ === "team" ? " on" : "") + '" aria-selected="' + (view_ === "team") + '" data-v="team">By team</button>' +
         '<button type="button" role="tab" class="pill' + (view_ === "hist" ? " on" : "") + '" aria-selected="' + (view_ === "hist") + '" data-v="hist">Match history</button></div>' +
       (view_ === "off" ? "" : '<p class="muted small">' + (view_ === "hist" ? (hist.ms.some(function (m) { return m.x; }) ? "Every finished match, official and exhibition, newest first." : "Every finished official match, newest first.") + " Times are in your time zone." : "Official matches only. Times are in your time zone; Team 1 is the higher seed.") + "</p>") +
-      '<div class="vbody">' + (view_ === "off" ? window.OffSeason.html() : view_ === "hist" ? history(mark) : view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
+      '<div class="vbody">' + (view_ === "off" ? window.OffSeason.html({ ms: data.ms, res: data.res }) : view_ === "hist" ? history(mark) : view_ === "team" ? byTeam(mark) : byDay(mark)) + "</div>";
     brk = view.querySelector(".brk"); if (brk) brk.scrollLeft = brkX;
   }
   view.addEventListener("click", function (e) {

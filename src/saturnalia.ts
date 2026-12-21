@@ -3,7 +3,8 @@
 //    series wins, then map difference, then round difference. Teams still level: human teams by exhibition win %
 //    (then a random draw), NPC teams by a random draw.
 //  - 12/23 round of 32: the NPC v NPC matches first, then up the seeds to 1 v 32. Every later round runs top to bottom.
-//  - The table and the bracket appear once every human seeding match has finished; the NPC teams stay out of it until theirs have.
+//  - The table, and the human teams in the bracket, appear once every human seeding match has finished; the NPC teams stay
+//    out of both until theirs have. The bracket and its full schedule show from the start, with seeds in place of teams.
 //
 // The seeding matches are the Schedule tab's rows with stage "Human seeding ..." / "NPC seeding ...". The bracket's matches are
 // made here, not on the sheet: each one joins the schedule once both of its teams are known. A Schedule row whose Match ID is
@@ -30,8 +31,10 @@ export const ROUNDS = [
 export interface SeedRow { seed: number; id: string; w: number; l: number; mw: number; ml: number; rw: number; rl: number;
   /** Exhibition win share, only on human teams that were level after round difference (it decided their order). */
   exh?: number }
-export interface Slot { seed: number | null; id: string | null }
-export interface BracketMatch { k: string; s: number; bo: number; a: Slot; b: Slot; w: 0 | 1 | 2; wins: [number, number] | null }
+/** from: the number of the match whose winner takes this place (from the round of 16 on). */
+export interface Slot { seed: number | null; id: string | null; from?: number }
+/** n: the match's number, 1 to 31 in playing order. */
+export interface BracketMatch { k: string; n: number; s: number; bo: number; a: Slot; b: Slot; w: 0 | 1 | 2; wins: [number, number] | null }
 export interface Group { rows: SeedRow[]; played: number; total: number; done: boolean }
 export interface Showdown { human: Group; npc: Group; rounds: { name: string; matches: BracketMatch[] }[] | null }
 
@@ -86,11 +89,11 @@ export function showdown(sched: Official[], results: Map<string, LiveMatch>, sec
   const human = group(sched, results, /^human seeding/i, 1, secret, exh);
   if (!human.total) return null;
   const npc = group(sched, results, /^npc seeding/i, human.rows.length + 1, secret, null);
-  if (!human.done || human.rows.length + npc.rows.length !== SEEDS) return { human, npc, rounds: null };
+  if (human.rows.length + npc.rows.length !== SEEDS) return { human, npc, rounds: null };
 
-  const team = new Map([...human.rows, ...(npc.done ? npc.rows : [])].map((r) => [r.seed, r.id]));
+  const team = new Map([...(human.done ? human.rows : []), ...(human.done && npc.done ? npc.rows : [])].map((r) => [r.seed, r.id]));
   let slots: Slot[] = seedOrder(SEEDS).map((seed) => ({ seed, id: team.get(seed) ?? null }));
-  let ends: number[] = slots.map(() => 0), hour = 0;
+  let ends: number[] = slots.map(() => 0), hour = 0, before = 0;
   const rounds = ROUNDS.map((R, ri) => {
     // Playing order: the round of 32 from the lowest top seed (16 v 17) up to 1 v 32, later rounds top to bottom.
     const order = Array.from({ length: slots.length / 2 }, (_, i) => i);
@@ -98,7 +101,7 @@ export function showdown(sched: Official[], results: Map<string, LiveMatch>, sec
     const next: Slot[] = [], nextEnds: number[] = [];
     const matches = Array.from({ length: slots.length / 2 }, (_, i): BracketMatch => {
       // Team 1 is the higher seed (it bans first).
-      const [a, b] = [slots[2 * i]!, slots[2 * i + 1]!].sort((x, y) => (x.seed ?? 99) - (y.seed ?? 99)) as [Slot, Slot];
+      const [a, b] = [slots[2 * i]!, slots[2 * i + 1]!].sort((x, y) => (x.seed ?? 99) - (y.seed ?? 99) || (x.from ?? 0) - (y.from ?? 0)) as [Slot, Slot];
       const k = `SAT-${R.id}-${i + 1}`, own = sched.find((o) => o.id === k), m = results.get(k);
       const late = Math.max(ends[2 * i]!, ends[2 * i + 1]!) + GAP;
       const s = own?.start ?? Math.max(FIRST_SLOT + (hour + Math.floor(order.indexOf(i) / AT_ONCE)) * HOUR, Math.ceil(late / (5 * MIN)) * 5 * MIN);
@@ -106,10 +109,11 @@ export function showdown(sched: Official[], results: Map<string, LiveMatch>, sec
       const at = m && a.id && b.id ? [m.t1.id, m.t2.id].indexOf(a.id) : -1;
       const ok = !!m && at >= 0 && [m.t1.id, m.t2.id].includes(b.id!);
       const w = ok ? ((m.w - 1 === at ? 1 : 2) as 1 | 2) : 0;
-      next.push(w ? (w === 1 ? a : b) : { seed: null, id: null }); nextEnds.push(ok ? m.e : 0);
-      return { k, s, bo: own?.bo ?? R.bo, a, b, w, wins: ok ? [m.wins[at]!, m.wins[1 - at]!] : null };
+      const n = before + order.indexOf(i) + 1;
+      next.push({ ...(w ? (w === 1 ? a : b) : { seed: null, id: null }), from: n }); nextEnds.push(ok ? m.e : 0);
+      return { k, n, s, bo: own?.bo ?? R.bo, a, b, w, wins: ok ? [m.wins[at]!, m.wins[1 - at]!] : null };
     });
-    hour += Math.ceil(matches.length / AT_ONCE); slots = next; ends = nextEnds;
+    before += matches.length; hour += Math.ceil(matches.length / AT_ONCE); slots = next; ends = nextEnds;
     return { name: R.name, matches };
   });
   return { human, npc, rounds };
