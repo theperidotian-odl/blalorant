@@ -206,6 +206,12 @@
   var focusDlg = null, focusHtml = "", focusK = "";
   function lineups(m) { return (m.lu && m.lu.length ? m.lu : m.m.map(function (x) { return [x.map, x.c1, x.c2, x.l1, x.l2]; })); }
   function tcol(side, fb) { var b = B.byId(side.id); return b && b.primary ? b.primary : fb; }
+  function teamColours(m) {
+    var c1 = tcol(m.t1, "#e05b5b"), c2 = tcol(m.t2, "#2fae95");
+    // Two teams with nearly the same main colour: the second team uses its other colour (or teal) so the rounds read apart.
+    if (near(c1, c2)) { var b2 = B.byId(m.t2.id); c2 = b2 && b2.secondary && !near(c1, b2.secondary) ? b2.secondary : near(c1, "#2fae95") ? "#e05b5b" : "#2fae95"; }
+    return [c1, c2];
+  }
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function near(a, b) { var x = rgb(a), y = rgb(b); if (!x || !y) return false; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
   function rrOf(x, s) {
@@ -214,9 +220,7 @@
   }
   function focusStage(m, t) {
     var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m), picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
-    var c1 = tcol(m.t1, "#e05b5b"), c2 = tcol(m.t2, "#2fae95");
-    // Two teams with nearly the same main colour: the second team uses its other colour (or teal) so the rounds read apart.
-    if (near(c1, c2)) { var b2 = B.byId(m.t2.id); c2 = b2 && b2.secondary && !near(c1, b2.secondary) ? b2.secondary : near(c1, "#2fae95") ? "#e05b5b" : "#2fae95"; }
+    var cc = teamColours(m), c1 = cc[0], c2 = cc[1];
     // The map on show: the one being played, else the last finished, else the first one up.
     var cur = st.cur, ci = -1;
     if (!cur) { var fin = m.m.filter(function (x) { return x.e <= t; }); cur = fin.length ? fin[fin.length - 1] : null; }
@@ -242,12 +246,12 @@
       for (var k = 0; k < n; k++) {
         if (k === 12 || (k >= 24 && k % 2 === 0)) cells += '<span class="fs-sw2"></span>';
         var q = r[k], cls = q ? (q[1] === 1 ? "t1" : "t2") + (q[2] === q[1] ? " atk" : " def") : "";
-        cells += '<span class="fs-c ' + cls + '"' + (q ? ' title="Round ' + (k + 1) + ": " + esc(team(q[1] === 1 ? m.t1 : m.t2).name) + (q[2] === q[1] ? " (attack)" : " (defence)") + '"' : "") + "></span>";
+        cells += '<span class="fs-c ' + cls + '"' + (q ? ' title="Round ' + (k + 1) + ": " + esc(team(q[1] === 1 ? m.t1 : m.t2).name) + (q[2] === q[1] ? " (attack)" : " (defence)") + '"' : "") + ">" + (q ? (q[2] === q[1] ? "💣" : "🛡\uFE0F") : "") + "</span>";
       }
       var sub = cur ? (now ? "Round " + (r.length + 1) + (r.length >= 24 ? " · overtime" : "") + " · " + esc(team(side === 1 ? m.t1 : m.t2).name) + " attacking" : "Map " + (ci + 1) + " · final") : "Up next";
       var mapBox = '<div class="fs-map"><div class="fs-mscore"><span class="' + (over && cur.w === 1 ? "w" : "") + '">' + sc[0] + '</span><div class="fs-mname">' + esc(curName) + '<small>' + sub + '</small></div><span class="' + (over && cur.w === 2 ? "w" : "") + '">' + sc[1] + "</span></div>" +
         '<div class="fs-rounds" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '">' + cells + "</div>" +
-        '<p class="fs-key">Each round in the winner\u2019s colour:<i></i>won on attack<i class="def"></i>won on defence</p></div>';
+        '<p class="fs-key">Each round in the winner\u2019s colour: 💣 won on attack · 🛡\uFE0F won on defence</p></div>';
       var lu = lus.filter(function (c) { return c[0] === curName; })[0], rr = over ? [rrOf(cur, 0), rrOf(cur, 1)] : null;
       function pl(s) {
         var sd = s ? m.t2 : m.t1, l = lu ? lu[3 + s] || [] : [];
