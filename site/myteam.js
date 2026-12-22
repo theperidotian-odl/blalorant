@@ -125,6 +125,17 @@
     if (!results.length) return '<p class="muted pad">No finished matches yet.</p>';
     var pct = function (a, b) { return b ? Math.round(100 * a / b) + "%" : "–"; }, byMap = {}, maps = [];
     var count = function (x) { var n = 0, a = 0; (x.r || []).forEach(function (r) { n++; if (r[1] === r[2]) a++; }); return [n, a]; };
+    // Round chance (Peridot 12/22): the chance the engine gave each team to win every round of that map, team strength
+    // over both teams' strength, held to 30-70%. Strengths from the Rolls tab (2 decimals), else the saved map ratings.
+    var str = {};
+    rolls.forEach(function (r) { if (r[2]) { var key = r[0] + "|" + r[1] + "|" + r[3]; str[key] = (str[key] || 0) + Number(r[8]); } });
+    var chance = function (m, x) {
+      var sum = function (a) { return (a || []).reduce(function (t, v) { return t + Number(v); }, 0); };
+      var a = str[m.k + "|" + x.n + "|" + m.t1.id], b = str[m.k + "|" + x.n + "|" + m.t2.id];
+      if (a == null || b == null) { a = sum(x.p1); b = sum(x.p2); }
+      var c = a + b > 0 ? Math.max(0.3, Math.min(0.7, a / (a + b))) : 0.5;
+      return '<td class="num">' + esc(m.t1.id) + " <b>" + (100 * c).toFixed(1) + '%</b></td><td class="num">' + esc(m.t2.id) + " <b>" + (100 * (1 - c)).toFixed(1) + "%</b></td>";
+    };
     var rows = results.slice().sort(function (a, b) { return b.s - a.s; }).map(function (m) {
       var when = esc(new Date(m.s).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }));
       var title = (B.mark(m.t1.id) || "") + " " + esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) + " " + (B.mark(m.t2.id) || "");
@@ -133,7 +144,7 @@
         if (!mm.maps) maps.push(x.map);
         mm.maps++; mm.rounds += c[0]; mm.atk += c[1]; if (t > 24) mm.ot++;
         return "<tr" + (i ? ' class="cont"' : "") + "><td>" + (i ? "" : when) + '</td><th class="rowh">' + (i ? "" : '<button type="button" class="pill dice" data-rolls="' + esc(m.k) + '" title="What every player rolled">🎲</button> ' + title) + "</th><td>" + esc(x.map) + '</td><td class="num">' + x.sc[0] + "–" + x.sc[1] +
-          '</td><td class="num">' + pct(x.sc[0], t) + '</td><td class="num">' + pct(c[1], c[0]) + "</td></tr>";
+          "</td>" + chance(m, x) + "</tr>";
       }).join("");
     }).join("");
     var all = { maps: 0, rounds: 0, atk: 0, ot: 0 };
@@ -143,8 +154,8 @@
       '<tr class="tot"><th class="rowh">All maps</th><td class="num">' + all.maps + '</td><td class="num">' + all.rounds + '</td><td class="num">' + pct(all.atk, all.rounds) + '</td><td class="num">' + pct(all.rounds - all.atk, all.rounds) + '</td><td class="num">' + all.ot + "</td></tr>";
     return '<h4>Round ratios by map</h4><p class="muted small pad">Every finished official map (' + results.length + ' matches): how often the attacking and defending sides won a round, and how many maps went to overtime.</p>' +
       '<div class="scroll"><table class="reqs rounds"><thead><tr><th class="rowh">Map</th><th>Played</th><th>Rounds</th><th>Attack won</th><th>Defence won</th><th>Overtime</th></tr></thead><tbody>' + sum + "</tbody></table></div>" +
-      '<h4>Round ratios per match</h4><p class="muted small pad">Each map of each finished match, newest first: the score (team 1 first), team 1\'s share of rounds, and how often the attacking side won.</p>' +
-      '<div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Map</th><th>Score</th><th>T1 share</th><th>Attack won</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+      '<h4>Round chance per match</h4><p class="muted small pad">Each map of each finished match, newest first: the score (team 1 first) and the chance the engine gave each team to win every round on that map (team strength ÷ both teams\' strength, held between 30% and 70%).</p>' +
+      '<div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Map</th><th>Score</th><th>Team 1 chance</th><th>Team 2 chance</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }
   function commishView() {
     var byTeam = {}, order = [];
