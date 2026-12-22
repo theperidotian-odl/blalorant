@@ -81,7 +81,7 @@
   function leaderboards(players, lo, hi) {
     var ags = meta.length ? meta : [];
     if (!ags.length) return "";
-    return '<h3>Meta agent leaderboards</h3><p class="muted small">Players ranked by average rating on each agent in the comps (all maps). Top 10.</p><div class="lboards">' +
+    return '<p class="muted small">Players ranked by average rating on each agent in the comps (all maps). Top 10.</p><div class="lboards">' +
       ags.map(function (a) {
         var list = players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; })
           .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }).slice(0, 10);
@@ -90,9 +90,30 @@
         return '<section class="lb"><h4 style="' + C.agentStyle(a) + '">' + esc(a) + '</h4><div class="wrap"><table class="st ratings"><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
       }).join("") + "</div>";
   }
-  function ratings() {
+  // "Player Ratings by Agent" (Peridot 12/22): pick a meta agent, see every player who has played it, best first, with
+  // their average on each map.
+  var AKEY = "blalorant.statagent";
+  function byAgent(players, mapList, lo, hi) {
+    var ags = meta.length ? meta : [];
+    if (!ags.length) return '<p class="muted">No meta agents yet.</p>';
+    try { agentSel = agentSel || sessionStorage.getItem(AKEY) || ""; } catch (e) {}
+    if (ags.indexOf(agentSel) < 0) agentSel = ags[0];
+    var btns = '<div class="agpick">' + ags.map(function (a) { return '<button type="button" class="agbtn' + (a === agentSel ? " on" : "") + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>";
+    var list = players.map(function (p) { return { p: p, x: sumOf(p, null, agentSel) }; }).filter(function (e) { return e.x; })
+      .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; });
+    if (!list.length) return btns + '<p class="muted">Nobody has played ' + esc(agentSel) + " yet.</p>";
+    var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>All maps</th>' + mapList.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
+    var body = list.map(function (e, i) {
+      return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
+        mapList.map(function (m) { return heatCell(sumOf(e.p, m, agentSel), lo, hi); }).join("") + "</tr>";
+    }).join("");
+    return btns + '<h3 class="agtitle" id="agent-page"><span class="agent-chip" style="' + C.agentStyle(agentSel) + '">' + esc(agentSel) + "</span> player ratings</h3>" +
+      '<p class="muted small">Average R rating on ' + esc(agentSel) + " (1.00 = map average), best first. Click a column header to sort.</p>" +
+      '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
+  }
+  function ratings(sub) {
     var players = (ratingsData && ratingsData.players) || [];
-    if (!players.length) return "<h3>Player ratings</h3>" + '<p class="muted">No ratings yet: they start with the first finished official match.</p>';
+    if (!players.length) return '<p class="muted">No ratings yet: they start with the first finished official match.</p>';
     players.sort(function (a, b) { var x = B.byId(a.t), y = B.byId(b.t); return (x ? x.name : a.t || "~").localeCompare(y ? y.name : b.t || "~") || a.n.localeCompare(b.n); });
     var maps = {}, agentN = {}, avgs = [];
     players.forEach(function (p) {
@@ -107,7 +128,9 @@
     var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: the player’s map rating / the average of all ten players on that map, so 1.00 is average and higher is better), from every official match in the competition shown. Click a column header to sort.</p>';
     h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
     mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
-    return leaderboards(players, lo, hi) + h;
+    if (sub === "agent") return byAgent(players, mapList, lo, hi);
+    if (sub === "teams") return h;
+    return leaderboards(players, lo, hi);
   }
 
   // ---------- sorting ----------
@@ -136,6 +159,13 @@
 
   // Seasons and competitions (Peridot 12/21): Season 0 holds the Saturnalia Showdown, the first of its competitions; later
   // ones sit beside it. Pick a season, then "All" or one competition.
+  var sub = "", agentSel = "", BKEY = "blalorant.statsub";
+  // Each view, and each agent's page, has its own address (stats.html?view=agent&agent=Neon) that can be shared.
+  (function () { var q = new URLSearchParams(location.search); if (q.get("view")) sub = q.get("view"); if (q.get("agent")) agentSel = q.get("agent"); })();
+  function syncUrl() {
+    var q = new URLSearchParams(location.search); q.set("view", sub); if (sub === "agent" && agentSel) q.set("agent", agentSel); else q.delete("agent");
+    var u = location.pathname + "?" + q.toString(); if (u !== location.pathname + location.search) history.replaceState(null, "", u);
+  }
   var season = "", comp = "", SKEY = "blalorant.statseason", CKEY = "blalorant.statcomp";
   function seasonOf(m) { return m.season || (!m.comp || /saturnalia/i.test(m.comp) ? "Season 0" : m.comp); }
   function compOf(m) { return m.comp || "Other matches"; }
@@ -156,12 +186,20 @@
     var pill = function (kind, v, label, on) { return '<button type="button" class="pill' + (on ? " on" : "") + '" data-' + kind + '="' + esc(v) + '">' + esc(label) + "</button>"; };
     var nav = '<div class="views stseasons" role="tablist" aria-label="Seasons">' + seasons.map(function (x) { return pill("season", x, x, x === season); }).join("") + "</div>" +
       '<div class="views stcomps" aria-label="Competitions">' + (comps.length > 1 ? pill("comp", "all", "All of " + season, comp === "all") : "") + comps.map(function (x) { return pill("comp", x, x, x === comp); }).join("") + "</div>";
-    var body = ratings(); ratingsData = full;
-    view.innerHTML = '<h2>Stats</h2>' + nav + '<h2 class="sttitle">' + esc(season) + " · " + esc(comp === "all" ? "All competitions" : comp) + "</h2>" + body + "<h3>Matches</h3>" + matchStats(ms, comp === "all");
+    try { sub = sub || sessionStorage.getItem(BKEY) || "top"; } catch (e) { sub = sub || "top"; }
+    var subs = [["top", "Top 10 by Agent"], ["agent", "Player Ratings by Agent"], ["teams", "Teams & Maps"]];
+    nav += '<div class="views stsubs" role="tablist" aria-label="Views">' + subs.map(function (x) { return '<button type="button" role="tab" class="pill' + (x[0] === sub ? " on" : "") + '" aria-selected="' + (x[0] === sub) + '" data-sub="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>";
+    if (!/^(top|agent|teams)$/.test(sub)) sub = "top";
+    var body = ratings(sub); ratingsData = full; syncUrl();
+    if (sub === "teams") body = "<h3>Matches</h3>" + matchStats(ms, comp === "all") + "<h3>Player ratings by map</h3>" + body;
+    view.innerHTML = '<h2>Stats</h2>' + nav + '<h2 class="sttitle">' + esc(season) + " · " + esc(comp === "all" ? "All competitions" : comp) + " · " + esc(subs.filter(function (x) { return x[0] === sub; })[0][1]) + "</h2>" + body;
     view.onclick = function (ev) {
-      var b = ev.target.closest && ev.target.closest("button[data-season], button[data-comp]"); if (!b) return;
-      if (b.hasAttribute("data-season")) { season = b.getAttribute("data-season"); comp = ""; } else comp = b.getAttribute("data-comp");
-      try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); } catch (x) {}
+      var b = ev.target.closest && ev.target.closest("button[data-season], button[data-comp], button[data-sub], button[data-agent]"); if (!b) return;
+      if (b.hasAttribute("data-season")) { season = b.getAttribute("data-season"); comp = ""; }
+      else if (b.hasAttribute("data-comp")) comp = b.getAttribute("data-comp");
+      else if (b.hasAttribute("data-sub")) sub = b.getAttribute("data-sub");
+      else agentSel = b.getAttribute("data-agent");
+      try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); sessionStorage.setItem(BKEY, sub); sessionStorage.setItem(AKEY, agentSel); } catch (x) {}
       render(all);
     };
     var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); };

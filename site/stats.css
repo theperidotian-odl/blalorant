@@ -18,3 +18,9 @@ details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .views .pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
 .stcomps .pill { font-size: .88rem; padding: 5px 13px; }
 .sttitle { font-size: 1.15rem; margin-top: 12px; }
+.stsubs { border-top: 1px solid var(--line); padding-top: 8px; }
+.stsubs .pill { font-size: .85rem; padding: 5px 12px; }
+.agpick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.agbtn { font: inherit; font-weight: 700; font-size: .85rem; padding: 5px 12px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; opacity: .75; }
+.agbtn.on { opacity: 1; border-color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.agtitle { display: flex; align-items: center; gap: 8px; }
