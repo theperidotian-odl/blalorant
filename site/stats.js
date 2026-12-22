@@ -8,6 +8,7 @@
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
   var withExh = false, ratingsData = null, meta = [], poolMaps = [];
+  function tname(id) { var t = id && B.byId(id); return t ? t.name : id || "Free agent"; }
   function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + esc(t ? t.name : id); }
   function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "–"; }
   function table(head, rows, cls) {
@@ -85,9 +86,9 @@
       ags.map(function (a) {
         var list = players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; })
           .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }).slice(0, 10);
-        var body = list.length ? list.map(function (e, i) { return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + "</td>" + heatCell(e.x, lo, hi) + "</tr>"; }).join("")
+        var body = list.length ? list.map(function (e, i) { return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + "</td>" + heatCell(e.x, lo, hi) + "</tr>"; }).join("")
           : '<tr><td colspan="4" class="muted">Nobody has played ' + esc(a) + " yet.</td></tr>";
-        return '<section class="lb"><h4 style="' + C.agentStyle(a) + '">' + esc(a) + '</h4><div class="wrap"><table class="st ratings"><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
+        return '<section class="lb"><h4 style="' + C.agentStyle(a) + '">' + esc(a) + '</h4><div class="wrap"><table class="st ratings fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-a"></colgroup><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
       }).join("") + "</div>";
   }
   // "Player Ratings by Agent" (Peridot 12/22): pick a meta agent, see every player who has played it, best first, with
@@ -110,10 +111,10 @@
       var maps = one ? mapList : [];
       var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>' + (one ? "All maps" : "Avg") + "</th>" + maps.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
       var body = list.map(function (e, i) {
-        return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
+        return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
           maps.map(function (m) { return heatCell(sumOf(e.p, m, ag), lo, hi); }).join("") + "</tr>";
       }).join("");
-      return '<section class="agcol">' + title + '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
+      return '<section class="agcol">' + title + '<div class="wrap"><table class="st ratings' + (one ? '"' : ' fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-m"><col class="c-a"></colgroup') + '><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
     }
     return btns + '<div class="agcols' + (one ? " one" : "") + '">' + agentSel.map(table).join("") + "</div>";
   }

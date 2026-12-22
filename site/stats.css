@@ -27,3 +27,10 @@ details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .agcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; align-items: start; }
 .agcols.one { grid-template-columns: 1fr; }
 .agcol { min-width: 0; }
+/* Agent tables line up and keep Avg in view (Peridot 12/22): fixed columns, long names cut with "…" (full name on hover). */
+table.st.fixed { table-layout: fixed; width: 100%; }
+table.st.fixed col.c-n { width: 2.2em; }
+table.st.fixed col.c-p { width: 38%; }
+table.st.fixed col.c-m { width: 3.6em; }
+table.st.fixed col.c-a { width: 4.2em; }
+table.st.fixed th, table.st.fixed td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
