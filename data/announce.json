@@ -1,5 +1,196 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-MOX-N5",
+   "endMs": 1797950280000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 1",
+   "t1": {
+    "id": "MOX",
+    "name": "Team Moxie",
+    "emoji": "💪"
+   },
+   "t2": {
+    "id": "N5",
+    "name": "Nimbu5",
+    "emoji": "☁️"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Bind",
+     "w": 1,
+     "sc": [
+      13,
+      9
+     ]
+    },
+    {
+     "map": "Summit",
+     "w": 2,
+     "sc": [
+      11,
+      13
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 2,
+     "sc": [
+      11,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Hammer",
+    "agents": [
+     "Brimstone",
+     "Omen",
+     "Phoenix"
+    ],
+    "r": 1.23,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "Huge",
+      "maps": [
+       1.44,
+       1.06,
+       1.36
+      ],
+      "avg": 1.29
+     },
+     {
+      "name": "PCPhuman",
+      "maps": [
+       1.49,
+       1.02,
+       0.82
+      ],
+      "avg": 1.11
+     },
+     {
+      "name": "Pixeled",
+      "maps": [
+       0.82,
+       1.1,
+       0.99
+      ],
+      "avg": 0.97
+     },
+     {
+      "name": "Unxle",
+      "maps": [
+       0.84,
+       0.79,
+       1.05
+      ],
+      "avg": 0.89
+     },
+     {
+      "name": "Omi2ance",
+      "maps": [
+       0.7,
+       0.68,
+       0.8
+      ],
+      "avg": 0.73
+     }
+    ],
+    [
+     {
+      "name": "Hammer",
+      "maps": [
+       0.92,
+       1.51,
+       1.26
+      ],
+      "avg": 1.23
+     },
+     {
+      "name": "YonkoDeezNuts",
+      "maps": [
+       1.1,
+       1.2,
+       1.26
+      ],
+      "avg": 1.19
+     },
+     {
+      "name": "Vancouvergasm",
+      "maps": [
+       0.89,
+       1.09,
+       1.17
+      ],
+      "avg": 1.05
+     },
+     {
+      "name": "Santaisreal",
+      "maps": [
+       0.9,
+       0.83,
+       0.73
+      ],
+      "avg": 0.82
+     },
+     {
+      "name": "Yeahman",
+      "maps": [
+       0.9,
+       0.71,
+       0.55
+      ],
+      "avg": 0.72
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Corrode"
+    ],
+    [
+     2,
+     "ban",
+     "Sunset"
+    ],
+    [
+     1,
+     "pick",
+     "Bind"
+    ],
+    [
+     2,
+     "pick",
+     "Summit"
+    ],
+    [
+     1,
+     "ban",
+     "Lotus"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     0,
+     "decider",
+     "Haven"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
