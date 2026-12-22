@@ -16,6 +16,7 @@ import { exhibitionWinShare, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
 import { readNames, trackNames, writeNames } from "./names.js";
+import { recordRolls } from "./rolls.js";
 
 const HOUR = 3600_000;
 
@@ -46,6 +47,12 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     queueResult(m, o, teams);
     done.push(m.k);
   }
+  // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
+  try {
+    const fin = sched.map((o) => [o, frozen.get(o.id) ?? played.find((m) => m.k === o.id && done.includes(m.k))] as const)
+      .filter((x): x is readonly [typeof x[0], NonNullable<typeof x[1]>] => !!x[1]).map(([o, m]) => [o, m] as [typeof o, typeof m]);
+    await recordRolls(sheet, fin, league, secret);
+  } catch (e) { warnings.push(`Rolls tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).

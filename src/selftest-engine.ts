@@ -216,3 +216,17 @@ console.log("original names OK");
   assert.ok(v.r > 1);
 }
 console.log("MVP OK");
+{ // Commissioner rolls: a replay that matches the saved strengths gives every player's roll and nudge; a changed sheet gives "Not recorded".
+  const { rollRows, recordRolls } = await import("./rolls.js");
+  const { playOfficial } = await import("./league.js");
+  const t1 = { id: "GHA", name: "Ghana" } as never, t2 = { id: "ENG", name: "England" } as never;
+  const o = { id: "R1", start: 0, comp: "", stage: "", t1, t2, bo: 3 };
+  const saved = playOfficial(o, league, "sec", { realStart: 0, simStart: 0, speed: 1 } as never);
+  const rows = rollRows(o, saved, league, "sec");
+  assert(rows.length === saved.m.length * 10 && rows.every((r) => typeof r[6] === "number" && (r[6] as number) >= 0.5 && typeof r[7] === "number" && (r[7] as number) >= -0.5 && (r[7] as number) <= 0.6), "rolls for every player on every map");
+  const bad = rollRows(o, saved, league, "other");
+  assert(bad.length === 1 && String(bad[0]![4]).startsWith("Not recorded"), "a replay that doesn't match is not guessed");
+  const ms = new MemorySheets({ Teams: [["a"]] });
+  assert((await recordRolls(ms, [[o, saved]], league, "sec")) === 1 && (await recordRolls(ms, [[o, saved]], league, "sec")) === 0, "rolls recorded once");
+  console.log("commissioner rolls OK");
+}

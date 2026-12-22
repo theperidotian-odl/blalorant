@@ -13,7 +13,7 @@
   function keep(k, v, remember) {
     try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
   }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; commish = null; msg = ""; render(); }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -105,7 +105,37 @@
   // report shows all agents' proficiency, growth rates, Valley and Peak. Edits and approvals stay on the sheet.
   // Round ratios of finished official matches (Peridot 12/22), from the public results file: rounds won by each team, team
   // 1's share, and how often the attacking side won a round, newest first.
-  var results = null;
+  var results = null, rolls = [], rollPick = "";
+  // What each player rolled on each map (Peridot 12/22): the Valley-Peak roll, the nudge and the strength, from the
+  // hidden Rolls tab, sent only to the commissioner login. Pick a match; one table per map.
+  function rollTable() {
+    var by = {}, info = {};
+    rolls.forEach(function (r) { (by[String(r[0])] = by[String(r[0])] || []).push(r); });
+    (results || []).forEach(function (m) { info[m.k] = m; });
+    if (!rollPick) return '<h4 id="rolls">Rolls</h4><p class="muted pad">Pick a match in the table above (🎲) to see what every player rolled on each map.</p>';
+    var m = info[rollPick], rows = by[rollPick] || [], title = m ? esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) : esc(rollPick);
+    var head = '<h4 id="rolls">Rolls · ' + title + "</h4>";
+    if (!rows.length) return head + '<p class="muted pad">Not recorded yet: rolls appear within a few minutes of a match finishing.</p>';
+    if (!rows[0][2]) return head + '<p class="muted pad">' + esc(rows[0][4]) + "</p>";
+    var maps = [], players = [], cell = {};
+    rows.forEach(function (r) {
+      var mk = r[1] + "", pk = r[3] + "|" + r[4];
+      if (maps.indexOf(mk) < 0) maps.push(mk);
+      if (players.indexOf(pk) < 0) players.push(pk);
+      cell[pk + "|" + mk] = r;
+    });
+    var mapName = {}; rows.forEach(function (r) { mapName[r[1] + ""] = r[2]; });
+    var n2 = function (v, d) { return v === "" || v == null ? "–" : Number(v).toFixed(d); };
+    return head + '<p class="muted small pad">Big number: the strength used on that map. Under it: the agent, the roll between the player\'s Valley and Peak (×) and the nudge (−0.50 to +0.60).</p>' +
+      '<div class="scroll"><table class="reqs rolls"><thead><tr><th>Team</th><th class="rowh">Player</th>' + maps.map(function (k) { return "<th>" + esc(k) + ". " + esc(mapName[k]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      players.map(function (pk) {
+        var t = pk.split("|")[0], n = pk.slice(t.length + 1);
+        return "<tr><td>" + (B.mark(t) || "") + " " + esc(t) + '</td><th class="rowh">' + C.pname(n) + "</th>" + maps.map(function (k) {
+          var r = cell[pk + "|" + k]; if (!r) return '<td class="muted">–</td>';
+          return '<td class="num roll"><b>' + n2(r[8], 2) + '</b><span class="rd"><span class="agent-chip" style="' + C.agentStyle(r[5]) + '">' + esc(r[5]) + "</span> ×" + n2(r[6], 3) + " " + (Number(r[7]) > 0 ? "+" : "") + n2(r[7], 2) + "</span></td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>";
+  }
   function loadResults() { C.getJson("data/results.json").then(function (d) { results = (d && d.matches) || []; if (commish) render(); }); }
   function roundTable() {
     if (!results) return '<p class="muted pad">Loading finished matches…</p>';
@@ -119,7 +149,7 @@
         var c = count(x), t = x.sc[0] + x.sc[1], mm = byMap[x.map] || (byMap[x.map] = { maps: 0, rounds: 0, atk: 0, ot: 0 });
         if (!mm.maps) maps.push(x.map);
         mm.maps++; mm.rounds += c[0]; mm.atk += c[1]; if (t > 24) mm.ot++;
-        return "<tr" + (i ? ' class="cont"' : "") + "><td>" + (i ? "" : when) + '</td><th class="rowh">' + (i ? "" : title) + "</th><td>" + esc(x.map) + '</td><td class="num">' + x.sc[0] + "–" + x.sc[1] +
+        return "<tr" + (i ? ' class="cont"' : "") + "><td>" + (i ? "" : when) + '</td><th class="rowh">' + (i ? "" : '<button type="button" class="pill dice" data-rolls="' + esc(m.k) + '" title="What every player rolled">🎲</button> ' + title) + "</th><td>" + esc(x.map) + '</td><td class="num">' + x.sc[0] + "–" + x.sc[1] +
           '</td><td class="num">' + pct(x.sc[0], t) + '</td><td class="num">' + pct(c[1], c[0]) + "</td></tr>";
       }).join("");
     }).join("");
@@ -144,7 +174,7 @@
       order.map(function (k) { return byTeam[k].map(function (p) {
         var id = (B.byName && B.byName(k)) ? B.byName(k).id : "", mk = id ? B.mark(id) : "";
         return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + (mk ? mk + " " : "") + esc(k) + "</td><td>" + esc(p.nat || "") + "</td><td>" + esc(p.lvl || "") + "</td><td>" + f(p.valley) + "</td><td>" + f(p.peak) + "</td></tr>";
-      }).join(""); }).join("") + "</tbody></table></div>" + roundTable() + "</section></div>";
+      }).join(""); }).join("") + "</tbody></table></div>" + roundTable() + rollTable() + "</section></div>";
   }
 
   function render() {
@@ -156,6 +186,9 @@
       var c = document.getElementById("mgrcode").value.trim(), rem = document.getElementById("mgrrem").checked;
       if (!c) return;
       open(c, rem);
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-rolls]"), function (b) {
+      b.addEventListener("click", function () { rollPick = b.getAttribute("data-rolls"); render(); var h = document.getElementById("rolls"); if (h) h.scrollIntoView({ behavior: "smooth" }); });
     });
     var out = document.getElementById("mgrout");
     if (out) out.addEventListener("click", forget);
@@ -177,7 +210,7 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok && r.commish) { code = c; team = null; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); loadResults(); }
+      if (r.ok && r.commish) { code = c; team = null; rolls = r.rolls || []; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); loadResults(); }
       else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();

@@ -111,6 +111,6 @@ export class GoogleSheetsApi implements SheetsApi {
   }
 
   async addTab(title: string, hidden: boolean): Promise<void> {
-    await this.call(":batchUpdate", { method: "POST", body: { requests: [{ addSheet: { properties: { title, hidden, gridProperties: { rowCount: 400, columnCount: 6 } } } }] } });
+    await this.call(":batchUpdate", { method: "POST", body: { requests: [{ addSheet: { properties: { title, hidden, gridProperties: { rowCount: 20000, columnCount: 10 } } } }] } });
   }
 }

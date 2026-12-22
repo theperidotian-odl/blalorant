@@ -130,7 +130,7 @@ function commishLogin(pw) {
   if (!want || !pw) return NO;
   var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
   if (cache.get("commish_locked")) return { ok: false, error: "Too many wrong tries. Try again in 15 minutes." };
-  if (commishHash(pw) === want) return { ok: true, commish: true, players: allPlayers() };
+  if (commishHash(pw) === want) return { ok: true, commish: true, players: allPlayers(), rolls: rollsTab() };
   lock.waitLock(5000);
   try {
     var n = Number(cache.get("commish_fails") || 0) + 1;
@@ -140,6 +140,9 @@ function commishLogin(pw) {
   Utilities.sleep(1500);
   return NO;
 }
+/** The hidden Rolls tab the match job fills: [match, map no., map, team, player, agent, roll, nudge, strength]. */
+function rollsTab() { return sheetRows("Rolls").slice(1).filter(function (r) { return r[0]; }).map(function (r) { return r.slice(0, 9); }); }
+
 /** Every pack player with everything hidden from the public site: all agents' proficiency, growth rates, Valley and Peak. */
 function allPlayers() {
   return packPlayers().map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth, valley: p.valley, peak: p.peak, pulledBy: p.pulledBy }; });

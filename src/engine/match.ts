@@ -86,7 +86,7 @@ export interface MapResult {
   n: number; map: string; pickedBy: 0 | 1 | 2;
   plan1: Plan; plan2: Plan;
   /** Each player's rolled strength on this map (the order of plan1/plan2's picks): shown on the site once the map ends. */
-  str1: number[]; str2: number[];
+  str1: number[]; str2: number[]; det1?: RollDetail[]; det2?: RollDetail[];
   rounds: Round[]; score: [number, number]; winner: 1 | 2;
 }
 export interface MatchResult {
@@ -95,19 +95,26 @@ export interface MatchResult {
   lineups?: { map: string; plan1: Plan; plan2: Plan }[];
 }
 
-/** Each player's strength on this map: stat x Valley-Peak roll + RANDBETWEEN(-50,60)/100. */
-export function mapStrength(plan: Plan, league: League, rng: Rng): number[] {
+/** What made a player's strength on a map: the Valley-Peak roll and the RANDBETWEEN(-50,60)/100 nudge (commissioner only). */
+export interface RollDetail { roll: number; nudge: number }
+
+/** Each player's strength on this map: stat x Valley-Peak roll + RANDBETWEEN(-50,60)/100. `det` (optional) receives
+ *  each player's roll and nudge; it doesn't change the random draws. */
+export function mapStrength(plan: Plan, league: League, rng: Rng, det?: RollDetail[]): number[] {
   return plan.picks.map((pk) => {
     const p = league.players.find((x) => x.name === pk.player)!;
     const roll = p.valley + rng() * (p.peak - p.valley);
-    return Math.max(0, (p.stats[pk.agent] ?? 0) * roll + randBetween(rng, -50, 60) / 100);
+    const nudge = randBetween(rng, -50, 60) / 100;
+    det?.push({ roll, nudge });
+    return Math.max(0, (p.stats[pk.agent] ?? 0) * roll + nudge);
   });
 }
 
 export const clampChance = (s1: number, s2: number) => (s1 + s2 <= 0 ? 0.5 : Math.max(0.3, Math.min(0.7, s1 / (s1 + s2))));
 
 export function playMap(n: number, map: string, pickedBy: 0 | 1 | 2, plans: [Plan, Plan], league: League, rng: Rng, firstAtk: 1 | 2): MapResult {
-  const str: [number[], number[]] = [mapStrength(plans[0], league, rng), mapStrength(plans[1], league, rng)];
+  const det1: RollDetail[] = [], det2: RollDetail[] = [];
+  const str: [number[], number[]] = [mapStrength(plans[0], league, rng, det1), mapStrength(plans[1], league, rng, det2)];
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   const p1 = clampChance(sum(str[0]), sum(str[1]));
   const rounds: Round[] = [], score: [number, number] = [0, 0];
@@ -120,7 +127,7 @@ export function playMap(n: number, map: string, pickedBy: 0 | 1 | 2, plans: [Pla
     const [a, b] = score;
     if ((a >= 13 || b >= 13) && Math.abs(a - b) >= 2) break;
   }
-  return { n, map, pickedBy, plan1: plans[0], plan2: plans[1], str1: str[0], str2: str[1], rounds, score, winner: score[0] > score[1] ? 1 : 2 };
+  return { n, map, pickedBy, plan1: plans[0], plan2: plans[1], str1: str[0], str2: str[1], det1, det2, rounds, score, winner: score[0] > score[1] ? 1 : 2 };
 }
 
 /** A whole match. Team 1 is the home team (the higher seed): it bans first. */
