@@ -269,7 +269,8 @@ function packPlayers() {
     var prof = {}, growth = {};
     AGENT_LIST.forEach(function (a) { var i = col(a), g = col("GR " + a); if (i >= 0) prof[a] = Number(r[i]) || 0; if (g >= 0) growth[a] = Number(r[g]) || 0; });
     return { n: String(r[0]).trim(), team: String(r[col("Team")]).trim(), nat: String(r[col("Nationality")]), lvl: Number(r[col("Level")]) || 0,
-      pulledBy: String(r[col("Pulled by")]).trim().toUpperCase(), prof: prof, growth: growth, row: 0 };
+      pulledBy: String(r[col("Pulled by")]).trim().toUpperCase(), prof: prof, growth: growth, row: 0,
+      valley: Number(r[col("Valley")]) || null, peak: Number(r[col("Peak")]) || null };
   });
 }
 

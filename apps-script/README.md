@@ -68,3 +68,11 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   "📦 Team opened a pack!" with each player's name, nation and top three growth-rate agents (ties go to the agent in
   more comps, then alphabetical). The same text is saved on the **Pack Log** tab, so you can copy it by hand if a post
   fails or no webhook is set.
+
+## Commissioner password (12/22)
+
+Managers > Set the commissioner password… saves a salted hash of the password in the script's properties (never on a
+sheet or in the site). Typing the password into the code box on My Team opens a view-only commissioner view: every
+player's growth rates, proficiency on all agents, Valley and Peak, in the 🪪 reports on every page. Ten wrong tries in
+15 minutes lock the commissioner login (not manager codes) for 15 minutes and ping the commissioner webhook. After
+pasting a new script version, redeploy the web app (Deploy > Manage deployments > edit > New version).

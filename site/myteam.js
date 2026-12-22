@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("myteam");
-  var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", url = "", code = "", team = null, busy = false, msg = "";
+  var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", url = "", code = "", team = null, commish = null, busy = false, msg = "";
 
   function saved() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   // remember: true or false is the manager's choice on the form; undefined is an automatic sign-in with a saved code,
@@ -13,7 +13,7 @@
   function keep(k, v, remember) {
     try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
   }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; msg = ""; render(); }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; commish = null; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -101,13 +101,29 @@
       "<h4>Your requests</h4>" + reqs + "</section></div>";
   }
 
+  // Commissioner view (Peridot 12/22): view-only. Every player's Valley and Peak here; on every page each player's 🪪
+  // report shows all agents' proficiency, growth rates, Valley and Peak. Edits and approvals stay on the sheet.
+  function commishView() {
+    var byTeam = {}, order = [];
+    commish.forEach(function (p) { var k = p.team || "Free Agent"; if (!byTeam[k]) { byTeam[k] = []; order.push(k); } byTeam[k].push(p); });
+    order.sort(function (a, b) { return (a === "Free Agent") - (b === "Free Agent") || a.localeCompare(b); });
+    var f = function (v) { return v == null ? "–" : Number(v).toFixed(2); };
+    return '<div class="teams"><section class="team"><h3>Commissioner view <span class="code">view-only</span> <button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
+      '<p class="muted small pad">Every player\'s 🪪 report, on every page, now shows all agents, growth rates, Valley and Peak. Only you can see this. Edits and approvals stay on the sheet.</p>' +
+      '<div class="scroll"><table class="reqs commish"><thead><tr><th class="rowh">Player</th><th>Team</th><th>Nation</th><th>Lv</th><th>Valley</th><th>Peak</th></tr></thead><tbody>' +
+      order.map(function (k) { return byTeam[k].map(function (p) {
+        var id = (B.byName && B.byName(k)) ? B.byName(k).id : "", mk = id ? B.mark(id) : "";
+        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + (mk ? mk + " " : "") + esc(k) + "</td><td>" + esc(p.nat || "") + "</td><td>" + esc(p.lvl || "") + "</td><td>" + f(p.valley) + "</td><td>" + f(p.peak) + "</td></tr>";
+      }).join(""); }).join("") + "</tbody></table></div></section></div>";
+  }
+
   function render() {
     if (!url) { box.innerHTML = '<p class="muted">Manager sign-in isn\'t switched on yet.</p>'; return; }
-    box.innerHTML = team ? view() : login();
+    box.innerHTML = team ? view() : commish ? commishView() : login();
     var f = document.getElementById("mgrform");
     if (f) f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var c = document.getElementById("mgrcode").value.trim().toUpperCase(), rem = document.getElementById("mgrrem").checked;
+      var c = document.getElementById("mgrcode").value.trim(), rem = document.getElementById("mgrrem").checked;
       if (!c) return;
       open(c, rem);
     });
@@ -131,7 +147,8 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
+      if (r.ok && r.commish) { code = c; team = null; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); }
+      else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });

@@ -62,7 +62,7 @@
   // A player's name, anywhere on the site, goes through pname(). A player the viewer has scouting information on gets a 🪪
   // and opens the full report in a pop-up (same tab). While testing ("Scouting for everyone" On) that is every player;
   // later it will be the logged-in manager's own players and pack pulls. Level, XP, nationality and the equipped item are
-  // public; Valley and Peak are never shown.
+  // public; Valley and Peak are never shown, except to the commissioner (password, via the manager web app).
   var cards = {}, rep = { scouting: "none", meta: [], agents: [] };
   var playersReady = getJson("players.json").then(function (d) {
     if (!d) return;
@@ -80,8 +80,9 @@
       if (!st || !st.managerUrl) return;
       return fetch(st.managerUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "team", code: code }) })
         .then(function (r) { return r.json(); }).then(function (r) {
-          if (!r || !r.ok || !r.team) return;
-          var list = (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
+          if (!r || !r.ok || !(r.team || r.commish)) return;
+          // The commissioner password (view-only) sends every player's hidden details.
+          var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
           scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list })); } catch (e) {}
         });
     }).catch(function () {});
@@ -130,7 +131,8 @@
       (c.orig && c.orig !== c.n ? "<div><dt>Original name</dt><dd>" + esc(c.orig) + "</dd></div>" : "") +
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
-      "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div></dl>";
+      "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div>" +
+      (c.valley != null ? "<div><dt>Valley</dt><dd>" + esc(Number(c.valley).toFixed(2)) + "</dd></div><div><dt>Peak</dt><dd>" + esc(Number(c.peak).toFixed(2)) + "</dd></div>" : "") + "</dl>";
     if (!scouted(n)) return h + '<p class="muted">No scouting information on this player.</p>';
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));
     var idx = {}; (rep.agents || []).forEach(function (a, i) { idx[a] = i; });
@@ -178,6 +180,7 @@
       var c = cards[x.n] || (cards[x.n] = { n: x.n, t: "", nat: x.nat || "", lvl: x.lvl || "", xp: "", item: "" });
       c.prof = rep.agents.map(function (a) { return x.prof[a] != null ? x.prof[a] : 0; });
       c.gr = rep.agents.map(function (a) { return x.growth && x.growth[a] != null ? x.growth[a] : null; });
+      if (x.valley != null) { c.valley = x.valley; c.peak = x.peak; } // commissioner only
     });
   }
   /** Proficiency (Current Stat) of a scouted player on an agent; null when the player isn't scouted (🪪). `shown` is a

@@ -31,6 +31,7 @@ function onOpen() {
     .addItem("Apply approved requests now", "applyApproved")
     .addItem("Turn on instant approvals (and the hourly job)", "installTriggers")
     .addItem("Set the commissioner Discord webhook…", "setCommishWebhook")
+    .addItem("Set the commissioner password…", "setCommishPassword")
     .addToUi();
   packsMenu(ui); // Packs.gs
 }
@@ -93,7 +94,9 @@ function doPost(e) {
   var out;
   try {
     var req = JSON.parse(e.postData.contents || "{}"), team = teamForCode(req.code);
-    if (!team) out = { ok: false, error: "That code doesn't match any team." };
+    // The commissioner password (view-only): every player's hidden details. Only for reading ("team"), never for requests.
+    if (!team && req.action === "team") out = commishLogin(req.code);
+    else if (!team) out = { ok: false, error: "That code doesn't match any team." };
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
     else if (req.action === "sign") out = askSign(team, req);
@@ -101,6 +104,45 @@ function doPost(e) {
     else out = { ok: false, error: "Unknown action." };
   } catch (err) { out = { ok: false, error: "Something went wrong. Try again in a minute." }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- commissioner (Peridot 12/22) ----------
+// One password, set from the menu and kept only as a salted hash in the script's properties (never on the sheet or in
+// the site's code). It unlocks a view-only list of every player's hidden details. Wrong tries are limited: after 10 in
+// 15 minutes the commissioner login stops answering for 15 minutes (manager codes keep working) and the commissioner
+// is pinged.
+var COMMISH_TRIES = 10, COMMISH_WINDOW = 900;
+function commishHash(pw) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt() + "|commissioner|" + String(pw));
+  return bytes.map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, "0"); }).join("");
+}
+function setCommishPassword() {
+  var ui = SpreadsheetApp.getUi(), r = ui.prompt("Commissioner password", "Type the password (capitals count). It is saved only as a hash, so it can't be read back:", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var pw = r.getResponseText();
+  if (pw.length < 8) { ui.alert("Use at least 8 characters."); return; }
+  PropertiesService.getScriptProperties().setProperty("COMMISH_PW_HASH", commishHash(pw));
+  ui.alert("Saved. Type the password into the code box on the site's My Team page to open the commissioner view.");
+}
+function commishLogin(pw) {
+  var NO = { ok: false, error: "That code doesn't match any team." };
+  var want = PropertiesService.getScriptProperties().getProperty("COMMISH_PW_HASH");
+  if (!want || !pw) return NO;
+  var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
+  if (cache.get("commish_locked")) return { ok: false, error: "Too many wrong tries. Try again in 15 minutes." };
+  if (commishHash(pw) === want) return { ok: true, commish: true, players: allPlayers() };
+  lock.waitLock(5000);
+  try {
+    var n = Number(cache.get("commish_fails") || 0) + 1;
+    cache.put("commish_fails", String(n), COMMISH_WINDOW);
+    if (n >= COMMISH_TRIES) { cache.put("commish_locked", "1", COMMISH_WINDOW); cache.remove("commish_fails"); pingCommish("🔒 The commissioner login was locked for 15 minutes after " + n + " wrong tries."); }
+  } finally { lock.releaseLock(); }
+  Utilities.sleep(1500);
+  return NO;
+}
+/** Every pack player with everything hidden from the public site: all agents' proficiency, growth rates, Valley and Peak. */
+function allPlayers() {
+  return packPlayers().map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth, valley: p.valley, peak: p.peak, pulledBy: p.pulledBy }; });
 }
 
 function doGet() { return ContentService.createTextOutput(JSON.stringify({ ok: true, app: "Blalorant managers" })).setMimeType(ContentService.MimeType.JSON); }
