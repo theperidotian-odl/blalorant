@@ -26,7 +26,12 @@ export interface ResultPost {
   mvp?: { name: string; agents: string[]; r: number; maps: number };
   /** Every player's R rating on each map played (null = didn't play it) and their average, per team, best first. */
   ratings?: [PostRating[], PostRating[]];
+  /** Pick/ban in veto order: [team 1|2 (0 = decider), action, map]. */
+  veto?: [number, string, string][];
 }
+/** Map emoji (Peridot 12/22). */
+export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕", Sunset: "🌇", Bind: "🏜\uFE0F", Summit: "🏔\uFE0F", Corrode: "🧂", Abyss: "🕳\uFE0F" };
+const mapLbl = (m: string) => (MAP_EMOJI[m] ? MAP_EMOJI[m] + " " : "") + m;
 export interface PostRating { name: string; avg: number; maps: (number | null)[] }
 export interface AnnounceFile { queue: ResultPost[]; posted: string[] }
 
@@ -90,6 +95,7 @@ export function resultPost(m: LiveMatch, o: Pick<Official, "comp" | "stage">, te
     maps: m.m.map((x) => ({ map: x.map, w: x.w, sc: x.sc })),
     ...(mvpOf(m) ? { mvp: mvpOf(m) } : {}),
     ratings: ratingsOf(m),
+    ...(m.veto?.length ? { veto: m.veto.map(([t, a, map]) => [t, a, map] as [number, string, string]) } : {}),
   };
 }
 
@@ -106,10 +112,15 @@ export interface Embed { title: string; url?: string; description: string; color
 
 export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Embed {
   const lbl = (t: PostTeam) => `${t.emoji ? t.emoji + " " : ""}${t.name}`;
-  const lines = p.maps.map((x, i) => `${NUM[i] ?? `${i + 1}.`} ${x.map}: ${(x.w === 1 ? p.t1 : p.t2).id} ${Math.max(...x.sc)}–${Math.min(...x.sc)}`);
+  const lines = p.maps.map((x, i) => `${NUM[i] ?? `${i + 1}.`} ${mapLbl(x.map)}: ${(x.w === 1 ? p.t1 : p.t2).id} ${Math.max(...x.sc)}–${Math.min(...x.sc)}`);
   const winner = p.w === 1 ? p.t1 : p.t2;
   const colour = winner.colour && /^#[0-9a-f]{6}$/i.test(winner.colour) ? parseInt(winner.colour.slice(1), 16) : undefined;
   const top = [p.competition, p.stage].filter(Boolean).join(" · ");
+  if (p.veto?.length) {
+    const who = (t: number) => (t === 1 ? p.t1.id : t === 2 ? p.t2.id : "");
+    const step = ([t, a, map]: [number, string, string]) => a === "decider" ? `${mapLbl(map)} decider` : `${who(t)} ${a} ${mapLbl(map)}`;
+    lines.unshift(`*${p.veto.map(step).join(" · ")}*`, "");
+  }
   if (p.ratings) {
     // A monospace table per team (Discord has no tables): player, average, then each map played. 1.00 = map average.
     const cols = p.maps.map((x) => x.map.slice(0, 3).padStart(5)).join(""), w = 12;
