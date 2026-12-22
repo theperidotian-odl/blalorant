@@ -1,105 +1,10 @@
 {
- "queue": [
-  {
-   "id": "20261222-WGG-FU",
-   "endMs": 1797942270000,
-   "competition": "Saturnalia Showdown",
-   "stage": "NPC seeding round 1",
-   "t1": {
-    "id": "WGG",
-    "name": "Wild Geese Gaming",
-    "emoji": "🪿",
-    "colour": "#D90B27"
-   },
-   "t2": {
-    "id": "FU",
-    "name": "Fugitives",
-    "emoji": "🏃🏻‍♀️"
-   },
-   "w": 1,
-   "wins": [
-    2,
-    0
-   ],
-   "maps": [
-    {
-     "map": "Haven",
-     "w": 1,
-     "sc": [
-      13,
-      10
-     ]
-    },
-    {
-     "map": "Summit",
-     "w": 1,
-     "sc": [
-      13,
-      9
-     ]
-    }
-   ],
-   "mvp": {
-    "name": "Rippley",
-    "agents": [
-     "Chamber"
-    ],
-    "r": 1.22,
-    "maps": 2
-   }
-  },
-  {
-   "id": "20261222-TAN-FG",
-   "endMs": 1797942420000,
-   "competition": "Saturnalia Showdown",
-   "stage": "NPC seeding round 1",
-   "t1": {
-    "id": "TAN",
-    "name": "Team Tangerine",
-    "emoji": "🍊"
-   },
-   "t2": {
-    "id": "FG",
-    "name": "Frost Giants",
-    "emoji": "🥶"
-   },
-   "w": 1,
-   "wins": [
-    2,
-    0
-   ],
-   "maps": [
-    {
-     "map": "Haven",
-     "w": 1,
-     "sc": [
-      14,
-      12
-     ]
-    },
-    {
-     "map": "Abyss",
-     "w": 1,
-     "sc": [
-      13,
-      11
-     ]
-    }
-   ],
-   "mvp": {
-    "name": "OPAL",
-    "agents": [
-     "Omen",
-     "Harbor"
-    ],
-    "r": 1.22,
-    "maps": 2
-   }
-  }
- ],
+ "queue": [],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
-  "20261222-CEL-NS"
+  "20261222-CEL-NS",
+  "20261222-WGG-FU",
+  "20261222-TAN-FG"
  ]
 }
