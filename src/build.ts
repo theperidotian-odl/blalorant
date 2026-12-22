@@ -23,6 +23,7 @@ import { planFor } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { ratingsFile, readExh, seasonOf } from "./ratings.js";
+import { readNames, renameMap } from "./names.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
 import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
@@ -86,6 +87,7 @@ export function parseDetails(rows: string[][]): Map<string, { xp: number; item: 
 export function renamed(ms: LiveMatch[], packs: string[][], log: string[][]): LiveMatch[] {
   const now = new Set(packs.slice(1).map((r) => (r[0] ?? "").trim()).filter(Boolean)), map = new Map<string, string>();
   for (const [cur, orig] of originalNames(packs, log)) if (orig !== cur && !now.has(orig)) map.set(orig, cur);
+  for (const [o, cur] of renameMap(readNames(), packs)) map.set(o, cur);
   if (!map.size) return ms;
   const walk = (x: unknown): unknown => typeof x === "string" ? map.get(x) ?? x : Array.isArray(x) ? x.map(walk)
     : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : x;

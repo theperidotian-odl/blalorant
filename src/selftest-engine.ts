@@ -196,6 +196,14 @@ console.log("history OK");
   assert.equal(o.get("fwizeo"), "RIZEO-05"); assert.equal(o.get("Ghidorah"), "DTIYP-40"); assert.equal(o.get("Same-01"), "Same-01");
   const bad = originalNames([["Player", "Nationality", "Pack"], ["x", "Peru", "P1"]], log); assert.equal(bad.size, 0, "nationality mismatch: no guess");
 }
+{ // later renames: every name a pack row has had maps to its current name
+  const { trackNames, renameMap } = await import("./names.js");
+  const h: Record<string, string[]> = { "P#0": ["OLDID-01", "Barcalonia"] };
+  const pk = [["Player", "Team", "Pack"], ["Barcalonian", "FU", "P"], ["Other", "FU", "P"]];
+  assert(trackNames(h, pk) && h["P#0"]!.join() === "OLDID-01,Barcalonia,Barcalonian" && !trackNames(h, pk), "name history grows once per rename");
+  const mp = renameMap(h, pk);
+  assert(mp.get("Barcalonia") === "Barcalonian" && mp.get("OLDID-01") === "Barcalonian" && !mp.has("Other"), "old names map to the current one");
+}
 console.log("original names OK");
 { // MVP: winning team's best average R rating.
   const { mvpOf } = await import("./discord.js");

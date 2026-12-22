@@ -15,6 +15,7 @@ import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./lock
 import { exhibitionWinShare, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
+import { readNames, trackNames, writeNames } from "./names.js";
 
 const HOUR = 3600_000;
 
@@ -52,9 +53,13 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   if (added) writeExh(exhR);
   // Match history: keep every finished exhibition forever (only locked hours: those are the ones actually shown).
   const kept = keepExhibitions([...locks.hours.values()].flat(), now);
+  // Player renames: remember every name each pack player has had, so saved matches show their current name.
+  const names = readNames(), packRows = await sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]);
+  const renamed = packRows.length > 1 && trackNames(names, packRows);
+  if (renamed) writeNames(names);
   const pruned = pruneLocks(locks, new Set([...frozen.keys(), ...done]), now);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
-  return { changed: done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
+  return { changed: renamed || done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
 }
 
 async function main(): Promise<void> {
