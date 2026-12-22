@@ -13,7 +13,7 @@
   function keep(k, v, remember) {
     try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
   }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); sessionStorage.removeItem("blalorant.scout2"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -117,24 +117,7 @@
     var head = '<h4 id="rolls">Rolls · ' + title + "</h4>";
     if (!rows.length) return head + '<p class="muted pad">Not recorded yet: rolls appear within a few minutes of a match finishing.</p>';
     if (!rows[0][2]) return head + '<p class="muted pad">' + esc(rows[0][4]) + "</p>";
-    var maps = [], players = [], cell = {};
-    rows.forEach(function (r) {
-      var mk = r[1] + "", pk = r[3] + "|" + r[4];
-      if (maps.indexOf(mk) < 0) maps.push(mk);
-      if (players.indexOf(pk) < 0) players.push(pk);
-      cell[pk + "|" + mk] = r;
-    });
-    var mapName = {}; rows.forEach(function (r) { mapName[r[1] + ""] = r[2]; });
-    var n2 = function (v, d) { return v === "" || v == null ? "–" : Number(v).toFixed(d); };
-    return head + '<p class="muted small pad">Big number: the strength used on that map. Under it: the agent, the roll between the player\'s Valley and Peak (×) and the nudge (−0.50 to +0.60).</p>' +
-      '<div class="scroll"><table class="reqs rolls"><thead><tr><th>Team</th><th class="rowh">Player</th>' + maps.map(function (k) { return "<th>" + esc(k) + ". " + esc(mapName[k]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-      players.map(function (pk) {
-        var t = pk.split("|")[0], n = pk.slice(t.length + 1);
-        return "<tr><td>" + (B.mark(t) || "") + " " + esc(t) + '</td><th class="rowh">' + C.pname(n) + "</th>" + maps.map(function (k) {
-          var r = cell[pk + "|" + k]; if (!r) return '<td class="muted">–</td>';
-          return '<td class="num roll"><b>' + n2(r[8], 2) + '</b><span class="rd"><span class="agent-chip" style="' + C.agentStyle(r[5]) + '">' + esc(r[5]) + "</span> ×" + n2(r[6], 3) + " " + (Number(r[7]) > 0 ? "+" : "") + n2(r[7], 2) + "</span></td>";
-        }).join("") + "</tr>";
-      }).join("") + "</tbody></table></div>";
+    return head + C.rollGrid(rows, B.mark);
   }
   function loadResults() { C.getJson("data/results.json").then(function (d) { results = (d && d.matches) || []; if (commish) render(); }); }
   function roundTable() {

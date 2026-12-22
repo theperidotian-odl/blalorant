@@ -33,8 +33,13 @@
       document.body.appendChild(dlg);
     }
     lastFocus = document.activeElement;
-    dlg.innerHTML = '<div class="pr-body"><div class="pr-head"><h2>Recap: ' + esc(tname(m.t1.id)) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(tname(m.t2.id)) + '</h2><button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
+    // Commissioner only (Peridot 12/22): 🎲 shows what every player rolled on each map.
+    var rr = C.rollsFor(k), dice = rr ? '<button type="button" class="pill dice" data-dice aria-expanded="false" title="What every player rolled">🎲 Rolls</button>' : "";
+    dlg.innerHTML = '<div class="pr-body"><div class="pr-head"><h2>Recap: ' + esc(tname(m.t1.id)) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(tname(m.t2.id)) + '</h2>' + dice + '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
+      (rr ? '<div class="recap-rolls" hidden>' + (!rr.length ? '<p class="muted pad">Not recorded yet: rolls appear within a few minutes of a match finishing.</p>' : !rr[0][2] ? '<p class="muted pad">' + esc(rr[0][4]) + "</p>" : C.rollGrid(rr, B.mark)) + "</div>" : "") +
       '<div class="lv-list">' + window.LiveCard.card(m, C.now()) + "</div></div>";
+    var db = dlg.querySelector("[data-dice]"), rb = dlg.querySelector(".recap-rolls");
+    if (db && rb) db.addEventListener("click", function () { rb.hidden = !rb.hidden; db.setAttribute("aria-expanded", String(!rb.hidden)); });
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
     var x = dlg.querySelector(".pr-x"); if (x) x.focus();
   }

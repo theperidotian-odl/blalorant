@@ -71,11 +71,11 @@
   // A manager logged in on My Team (code saved in this browser) has scouting information on their own players and the
   // players they pulled from packs: on every page, ask the manager web app for it (kept for 10 minutes in this tab), so
   // their 🪪 reports and proficiency show everywhere. Everyone else sees no proficiency once "Scouting for everyone" is Off.
-  var SKEY = "blalorant.scout";
+  var SKEY = "blalorant.scout2", rollRows = null;
   function managerScouting() {
     var code = ""; try { code = sessionStorage.getItem("blalorant.mgrcode") || localStorage.getItem("blalorant.mgrcode") || ""; } catch (e) {}
     if (!code) { try { sessionStorage.removeItem(SKEY); } catch (e) {} return; }
-    try { var c = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if (c && c.code === code && Date.now() - c.at < 600000) { scout(c.list); return; } } catch (e) {}
+    try { var c = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if (c && c.code === code && Date.now() - c.at < 600000) { rollRows = c.rolls || null; scout(c.list); return; } } catch (e) {}
     var ask = getJson("site.json").then(function (st) {
       if (!st || !st.managerUrl) return;
       return fetch(st.managerUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "team", code: code }) })
@@ -83,11 +83,36 @@
           if (!r || !r.ok || !(r.team || r.commish)) return;
           // The commissioner password (view-only) sends every player's hidden details.
           var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
-          scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list })); } catch (e) {}
+          rollRows = r.commish ? r.rolls || [] : null;
+          scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list, rolls: rollRows })); } catch (e) {}
         });
     }).catch(function () {});
     // Don't hold the page up for long if the manager service is slow.
     return Promise.race([ask, new Promise(function (ok) { setTimeout(ok, 6000); })]);
+  }
+  // Commissioner only (Peridot 12/22): what every player rolled on each map of a finished match, from the hidden Rolls
+  // tab the manager web app sends after the commissioner password; null for everyone else. rollGrid: players down,
+  // maps across, strength big with the agent, Valley-Peak roll and nudge under it. No proficiency.
+  function rollsFor(k) { return rollRows ? rollRows.filter(function (r) { return String(r[0]) === k; }) : null; }
+  function rollGrid(rows, mark) {
+    var maps = [], players = [], cell = {};
+    rows.forEach(function (r) {
+      var mk = r[1] + "", pk = r[3] + "|" + r[4];
+      if (maps.indexOf(mk) < 0) maps.push(mk);
+      if (players.indexOf(pk) < 0) players.push(pk);
+      cell[pk + "|" + mk] = r;
+    });
+    var mapName = {}; rows.forEach(function (r) { mapName[r[1] + ""] = r[2]; });
+    var n2 = function (v, d) { return v === "" || v == null ? "–" : Number(v).toFixed(d); };
+    return '<p class="muted small pad">Big number: the strength used on that map. Under it: the agent, the roll between the player\'s Valley and Peak (×) and the nudge (−0.50 to +0.60).</p>' +
+      '<div class="scroll"><table class="reqs rolls"><thead><tr><th>Team</th><th class="rowh">Player</th>' + maps.map(function (k) { return "<th>" + esc(k) + ". " + esc(mapName[k]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      players.map(function (pk) {
+        var t = pk.split("|")[0], n = pk.slice(t.length + 1);
+        return "<tr><td>" + ((mark && mark(t)) || "") + " " + esc(t) + '</td><th class="rowh">' + pname(n) + "</th>" + maps.map(function (k) {
+          var r = cell[pk + "|" + k]; if (!r) return '<td class="muted">–</td>';
+          return '<td class="num roll"><b>' + n2(r[8], 2) + '</b><span class="rd"><span class="agent-chip" style="' + agentStyle(r[5]) + '">' + esc(r[5]) + "</span> ×" + n2(r[6], 3) + " " + (Number(r[7]) > 0 ? "+" : "") + n2(r[7], 2) + "</span></td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div>";
   }
   function scouted(n) { var c = cards[n]; return !!(c && c.prof); }
   function pname(n) {
@@ -191,5 +216,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, rollsFor: rollsFor, rollGrid: rollGrid, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

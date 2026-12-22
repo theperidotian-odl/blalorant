@@ -19,8 +19,3 @@
 .team table.reqs td.st.wait { color: #b26a00; font-weight: 700; }
 .team table.reqs td.st.yes { color: #1e8a4a; font-weight: 700; }
 .team table.reqs td.st.no { color: #c0392b; font-weight: 700; }
-/* Commissioner rolls (12/22): strength with the agent, roll and nudge under it. */
-table.rolls td.roll { text-align: center; line-height: 1.25; }
-table.rolls td.roll .rd { display: block; font-size: .78em; color: var(--muted, #666); white-space: nowrap; }
-table.rolls td.roll .agent-chip { font-size: .9em; padding: 0 4px; }
-button.pill.dice { padding: 0 6px; font-size: .95em; }

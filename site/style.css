@@ -220,3 +220,9 @@ dialog.recap-dialog .lv-list { padding: 0; }
 .hscroll::-webkit-scrollbar, .scroll::-webkit-scrollbar { height: 10px; }
 .hscroll::-webkit-scrollbar-track, .scroll::-webkit-scrollbar-track { background: var(--stripe); border-radius: 6px; }
 .hscroll::-webkit-scrollbar-thumb, .scroll::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 6px; }
+/* Commissioner rolls (12/22): strength with the agent, roll and nudge under it. */
+table.rolls td.roll { text-align: center; line-height: 1.25; }
+table.rolls td.roll .rd { display: block; font-size: .78em; color: var(--muted, #666); white-space: nowrap; }
+table.rolls td.roll .agent-chip { font-size: .9em; padding: 0 4px; }
+button.pill.dice { padding: 0 6px; font-size: .95em; }
+table.rolls th, table.rolls td { padding: 4px 6px; }
