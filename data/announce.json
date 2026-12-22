@@ -1,5 +1,196 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-MGZ-PI",
+   "endMs": 1797979080000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 2",
+   "t1": {
+    "id": "MGZ",
+    "name": "MongrelZ",
+    "emoji": "🐶"
+   },
+   "t2": {
+    "id": "PI",
+    "name": "Pi Division",
+    "emoji": "🥧"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Sunset",
+     "w": 2,
+     "sc": [
+      12,
+      14
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 1,
+     "sc": [
+      13,
+      7
+     ]
+    },
+    {
+     "map": "Bind",
+     "w": 2,
+     "sc": [
+      11,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Airconwincon",
+    "agents": [
+     "Sage",
+     "Sova",
+     "Viper"
+    ],
+    "r": 1.29,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "Zaq",
+      "maps": [
+       1.22,
+       1.26,
+       1.55
+      ],
+      "avg": 1.34
+     },
+     {
+      "name": "Glugginwater",
+      "maps": [
+       0.96,
+       0.89,
+       1.29
+      ],
+      "avg": 1.05
+     },
+     {
+      "name": "Abuela",
+      "maps": [
+       0.92,
+       1.28,
+       0.6
+      ],
+      "avg": 0.93
+     },
+     {
+      "name": "GORMFULL",
+      "maps": [
+       0.92,
+       0.7,
+       0.86
+      ],
+      "avg": 0.83
+     },
+     {
+      "name": "EatAzz",
+      "maps": [
+       0.63,
+       0.7,
+       0.73
+      ],
+      "avg": 0.69
+     }
+    ],
+    [
+     {
+      "name": "Airconwincon",
+      "maps": [
+       1.54,
+       1.36,
+       0.99
+      ],
+      "avg": 1.3
+     },
+     {
+      "name": "Mixin",
+      "maps": [
+       1.35,
+       1.08,
+       1.11
+      ],
+      "avg": 1.18
+     },
+     {
+      "name": "OMO",
+      "maps": [
+       0.84,
+       1,
+       1.11
+      ],
+      "avg": 0.98
+     },
+     {
+      "name": "Maplewill",
+      "maps": [
+       0.75,
+       0.97,
+       0.95
+      ],
+      "avg": 0.89
+     },
+     {
+      "name": "Jusforu",
+      "maps": [
+       0.87,
+       0.76,
+       0.81
+      ],
+      "avg": 0.81
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Corrode"
+    ],
+    [
+     2,
+     "ban",
+     "Summit"
+    ],
+    [
+     1,
+     "pick",
+     "Sunset"
+    ],
+    [
+     2,
+     "pick",
+     "Haven"
+    ],
+    [
+     1,
+     "ban",
+     "Lotus"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     0,
+     "decider",
+     "Bind"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
