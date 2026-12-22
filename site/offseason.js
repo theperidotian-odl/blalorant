@@ -25,7 +25,7 @@
 
   function tied(rows) {
     var t = rows.filter(function (r) { return r.exh !== undefined; });
-    return t.length ? " Exhibition win % decided: " + t.map(function (r) { return esc(name(r.id)) + " " + (100 * r.exh).toFixed(1) + "%"; }).join(", ") + "." : "";
+    return t.length ? " Exhibition win % decided: " + t.map(function (r) { return esc(name(r.id)) + " " + (100 * r.exh).toFixed(1) + "%" + (r.noExh ? " (no exhibitions played)" : ""); }).join(", ") + "." : "";
   }
 
   // A place in the bracket: the team, or the seed or the match it comes from while the team isn't known.

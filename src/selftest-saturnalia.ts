@@ -37,6 +37,8 @@ assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only m
   add("P", "Q", [[13, 9], [13, 9]]); add("R", "S", [[13, 9], [13, 9]]);
   exh = new Map([["P", 0.4], ["R", 0.6], ["Q", 0.55], ["S", 0.5]]);
   assert.equal(order(), "RPQS"); assert.equal(showdown(sched, res, "x", exh)!.human.rows[0]!.exh, 0.6);
+  exh.delete("P"); // never played one: counts as 50%, between R (60%) and a 40% team
+  assert.equal(order()[0], "R"); exh.set("R", 0.4); assert.equal(order()[0], "P"); assert.ok(showdown(sched, res, "x", exh)!.human.rows[0]!.noExh);
   // NPC teams: a random draw, the same on every build, and exhibitions play no part.
   for (const o of sched) o.stage = "NPC seeding round 1";
   sched.push({ ...sched[0]!, id: "h", stage: "Human seeding round 1" });
@@ -46,19 +48,20 @@ assert.ok(o32.indexOf(1) < 16 && o32.indexOf(2) >= 16, "seeds 1 and 2 can only m
 }
 
 const MAPS = ["Lotus", "Haven", "Sunset", "Bind", "Summit", "Corrode", "Abyss"], r = makeRng("saturnalia fixture");
-const T = Array.from({ length: 32 }, (_, i) => ({ id: `${i < 12 ? "H" : "N"}${i}`, name: `Team ${i}` }));
+const T = Array.from({ length: 32 }, (_, i) => ({ id: `${i < 14 ? "H" : "N"}${i}`, name: `Team ${i}` }));
 const players: string[][] = [["Player", "Team", "Nationality", "Level", "Valley", "Peak", ...AGENTS]];
 for (const t of T) for (let i = 0; i < 5; i++) players.push([`${t.id}-${i}`, t.name, "X", "10", "0.7", "1.3", ...AGENTS.map(() => String(1 + Math.floor(r() * 9)))]);
 const comps: string[][] = [["Map", "Comp", "1", "2", "3", "4", "5"]];
 for (const m of MAPS) comps.push([m, "Comp 1", ...[...AGENTS].sort(() => r() - 0.5).slice(0, 5)]);
 const sched: string[][] = [["Date", "Time (ET)", "Competition", "Stage", "Team 1", "Team 2", "Best of", "Match ID"]];
 const put = (hour: number, stage: string, a: number, b: number) => sched.push(["2026-12-22", `${hour}:00`, "Saturnalia Showdown", stage, T[a]!.id, T[b]!.id, "3"]);
-for (let i = 0; i < 10; i++) put(6 + (i >> 1), "NPC seeding round 1", 12 + 2 * i, 13 + 2 * i);
-for (let i = 0; i < 6; i++) put(11 + (i >> 1), "Human seeding round 1", 2 * i, 2 * i + 1);
-for (let i = 0; i < 6; i++) put(14 + (i >> 1), "Human seeding round 2", 2 * i, (2 * i + 3) % 12);
-for (let i = 0; i < 10; i++) put(17 + (i >> 1), "NPC seeding round 2", 12 + 2 * i, 12 + (2 * i + 3) % 20);
+// As on 12/22: 14 human and 18 NPC teams; the last human round 1 match is in the same hour as the first of round 2.
+for (let i = 0; i < 9; i++) put(6 + (i >> 1), "NPC seeding round 1", 14 + 2 * i, 15 + 2 * i);
+for (let i = 0; i < 7; i++) put(11 + (i >> 1), "Human seeding round 1", 2 * i, 2 * i + 1);
+for (let i = 0; i < 7; i++) put(14 + ((i + 1) >> 1), "Human seeding round 2", 2 * i, (2 * i + 3) % 14);
+for (let i = 0; i < 9; i++) put(18 + (i >> 1), "NPC seeding round 2", 14 + 2 * i, 14 + (2 * i + 3) % 18);
 const sheet = new MemorySheets({
-  Teams: [["Code", "Name", "Emoji", "Primary", "Secondary", "Competition", "Region", "Manager"], ...T.map((t, i) => [t.id, t.name, "", "#112233", "", "", "", i < 12 ? "Someone" : "NPC"])],
+  Teams: [["Code", "Name", "Emoji", "Primary", "Secondary", "Competition", "Region", "Manager"], ...T.map((t, i) => [t.id, t.name, "", "#112233", "", "", "", i < 14 ? "Someone" : "NPC"])],
   Players: players, Comps: comps, Settings: [["Setting", "Value"], ["Exhibitions", "Off"]], Schedule: sched, Calendar: [["Real start (ET)", "Sim start"]],
 });
 type Pub = { human: { rows: { id: string; seed: number }[]; played: number }; npc: { rows: { id: string; seed: number }[] }; rounds: { name: string; matches: { k: string; n: number; s: number; w: number; a: { id: string | null; from?: number }; b: { id: string | null; from?: number } }[] }[] | null };
@@ -72,20 +75,20 @@ mkdirSync("data/history-exh", { recursive: true });
 const kept = JSON.stringify({ matches: [{ k: "EXH-old", label: "Exhibition", s: et(21, 9), e: et(21, 9, 30), t1: { id: "H0" }, t2: { id: "H1" }, w: 1, wins: [2, 0], m: [], lu: [] }] });
 writeFileSync("data/history-exh/2026-12-21.json", kept);
 const exhShown = () => (JSON.parse(readFileSync("_site/data/history.json", "utf8")) as { matches: { x: number }[] }).matches.filter((m) => m.x).length;
-for (let h = 6; h < 16; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds!.flatMap((x) => x.matches).length, 31); assert.ok(d.rounds!.every((x) => x.matches.every((m) => !m.a.id && !m.b.id)), "no teams in the bracket yet"); assert.deepEqual([d.human.rows, d.npc.rows], [[], []]); }
-let d = await at(et(22, 16, 59));
-assert.equal(d.human.rows.length, 12); assert.deepEqual(d.human.rows.map((x) => x.seed), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+for (let h = 6; h < 17; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds!.flatMap((x) => x.matches).length, 31); assert.ok(d.rounds!.every((x) => x.matches.every((m) => !m.a.id && !m.b.id)), "no teams in the bracket yet"); assert.deepEqual([d.human.rows, d.npc.rows], [[], []]); }
+let d = await at(et(22, 17, 59));
+assert.equal(d.human.rows.length, 14); assert.deepEqual(d.human.rows.map((x) => x.seed), Array.from({ length: 14 }, (_, i) => 1 + i));
 assert.ok(d.human.rows.every((x) => x.id.startsWith("H"))); assert.equal(d.npc.rows.length, 0);
-assert.equal(d.rounds![0]!.matches.flatMap((m) => [m.a.id, m.b.id]).filter(Boolean).length, 12);
+assert.equal(d.rounds![0]!.matches.flatMap((m) => [m.a.id, m.b.id]).filter(Boolean).length, 14);
 assert.equal(scheduled().length, 32, "no bracket match without both teams");
-for (let h = 17; h < 21; h++) d = await at(et(22, h, 59));
-await at(et(22, 21, 5)); assert.equal(exhShown(), 1, "exhibitions stay until seeding is over"); assert.ok(existsSync("_site/data/exh/2026-12-21.json"));
+for (let h = 18; h < 22; h++) d = await at(et(22, h, 59));
+await at(et(22, 22, 5)); assert.equal(exhShown(), 1, "exhibitions stay until seeding is over"); assert.ok(existsSync("_site/data/exh/2026-12-21.json"));
 const seedsBefore = JSON.stringify(d.human.rows); rmSync("_site", { recursive: true });
-d = await at(et(22, 21, 59));
+d = await at(et(22, 22, 59));
 assert.equal(exhShown(), 0, "then they leave Match history"); assert.ok(!existsSync("_site/data/exh/2026-12-21.json"));
 assert.equal(readFileSync("data/history-exh/2026-12-21.json", "utf8"), kept, "still on file");
 assert.equal(JSON.stringify(d.human.rows), seedsBefore, "the human seeds do not move");
-assert.deepEqual(d.npc.rows.map((x) => x.seed), Array.from({ length: 20 }, (_, i) => 13 + i));
+assert.deepEqual(d.npc.rows.map((x) => x.seed), Array.from({ length: 18 }, (_, i) => 15 + i));
 assert.equal(scheduled().length, 48, "the round of 32 is scheduled");
 { // Round of 32 order: 16 v 17 up to 1 v 32, two an hour. Later rounds: top to bottom.
   const seed = (id: string | null) => [...d.human.rows, ...d.npc.rows].find((x) => x.id === id)!.seed;
