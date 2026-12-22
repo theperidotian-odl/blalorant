@@ -1,4 +1,176 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-GYO-SDP",
+   "endMs": 1797939300000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 1",
+   "t1": {
+    "id": "GYO",
+    "name": "GYO",
+    "emoji": "🐟"
+   },
+   "t2": {
+    "id": "SDP",
+    "name": "Serendipity Summit",
+    "emoji": "⛰️"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    1
+   ],
+   "maps": [
+    {
+     "map": "Summit",
+     "w": 1,
+     "sc": [
+      13,
+      10
+     ]
+    },
+    {
+     "map": "Lotus",
+     "w": 2,
+     "sc": [
+      5,
+      13
+     ]
+    },
+    {
+     "map": "Sunset",
+     "w": 1,
+     "sc": [
+      13,
+      10
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "JYQCO-37",
+    "agents": [
+     "Sage",
+     "Chamber"
+    ],
+    "r": 1.28,
+    "maps": 3
+   }
+  },
+  {
+   "id": "20261222-CLG-CUTI",
+   "endMs": 1797939270000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 1",
+   "t1": {
+    "id": "CLG",
+    "name": "Chilly Chilly Gaming",
+    "emoji": "🧊"
+   },
+   "t2": {
+    "id": "CUTI",
+    "name": "Cutie Infinity",
+    "emoji": "❤️"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Lotus",
+     "w": 1,
+     "sc": [
+      13,
+      11
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 2,
+     "sc": [
+      3,
+      13
+     ]
+    },
+    {
+     "map": "Abyss",
+     "w": 2,
+     "sc": [
+      10,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "MPNBX-48",
+    "agents": [
+     "Chamber",
+     "Phoenix",
+     "Astra"
+    ],
+    "r": 1.16,
+    "maps": 3
+   }
+  },
+  {
+   "id": "20261222-CEL-NS",
+   "endMs": 1797939300000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 1",
+   "t1": {
+    "id": "CEL",
+    "name": "Celtinels",
+    "emoji": "☘️",
+    "colour": "#007A33"
+   },
+   "t2": {
+    "id": "NS",
+    "name": "Nonsense",
+    "emoji": "🤡"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    1
+   ],
+   "maps": [
+    {
+     "map": "Corrode",
+     "w": 1,
+     "sc": [
+      13,
+      11
+     ]
+    },
+    {
+     "map": "Lotus",
+     "w": 2,
+     "sc": [
+      5,
+      13
+     ]
+    },
+    {
+     "map": "Bind",
+     "w": 1,
+     "sc": [
+      13,
+      9
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "WaxednPaved",
+    "agents": [
+     "Vyse",
+     "Chamber",
+     "Brimstone"
+    ],
+    "r": 1.09,
+    "maps": 3
+   }
+  }
+ ],
  "posted": []
 }
