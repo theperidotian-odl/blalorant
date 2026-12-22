@@ -103,6 +103,25 @@
 
   // Commissioner view (Peridot 12/22): view-only. Every player's Valley and Peak here; on every page each player's 🪪
   // report shows all agents' proficiency, growth rates, Valley and Peak. Edits and approvals stay on the sheet.
+  // Round ratios of finished official matches (Peridot 12/22), from the public results file: rounds won by each team, team
+  // 1's share, and how often the attacking side won a round, newest first.
+  var results = null;
+  function loadResults() { C.getJson("data/results.json").then(function (d) { results = (d && d.matches) || []; if (commish) render(); }); }
+  function roundTable() {
+    if (!results) return '<p class="muted pad">Loading finished matches…</p>';
+    if (!results.length) return '<p class="muted pad">No finished matches yet.</p>';
+    var all = 0, atk = 0, pct = function (a, b) { return b ? Math.round(100 * a / b) + "%" : "–"; };
+    var rows = results.slice().sort(function (a, b) { return b.s - a.s; }).map(function (m) {
+      var w = [0, 0], n = 0, a = 0;
+      (m.m || []).forEach(function (x) { w[0] += x.sc[0]; w[1] += x.sc[1]; (x.r || []).forEach(function (r) { n++; if (r[1] === r[2]) a++; }); });
+      all += n; atk += a;
+      var maps = (m.m || []).map(function (x) { return esc(x.map) + " " + x.sc[0] + "–" + x.sc[1]; }).join(", ");
+      return '<tr><td>' + esc(new Date(m.s).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })) + '</td><th class="rowh">' + (B.mark(m.t1.id) || "") + " " + esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) + " " + (B.mark(m.t2.id) || "") +
+        '</th><td class="num">' + w[0] + "–" + w[1] + '</td><td class="num">' + pct(w[0], w[0] + w[1]) + '</td><td class="num">' + pct(a, n) + '</td><td class="maps">' + maps + "</td></tr>";
+    }).join("");
+    return '<h4>Round ratios of finished matches</h4><p class="muted small pad">Rounds won by each team (team 1 first), team 1\'s share, and how often the attacking side won a round. All ' +
+      results.length + " matches: attack won " + pct(atk, all) + " of " + all + ' rounds.</p><div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Rounds</th><th>T1 share</th><th>Attack won</th><th>Maps</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
   function commishView() {
     var byTeam = {}, order = [];
     commish.forEach(function (p) { var k = p.team || "Free Agent"; if (!byTeam[k]) { byTeam[k] = []; order.push(k); } byTeam[k].push(p); });
@@ -114,7 +133,7 @@
       order.map(function (k) { return byTeam[k].map(function (p) {
         var id = (B.byName && B.byName(k)) ? B.byName(k).id : "", mk = id ? B.mark(id) : "";
         return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + (mk ? mk + " " : "") + esc(k) + "</td><td>" + esc(p.nat || "") + "</td><td>" + esc(p.lvl || "") + "</td><td>" + f(p.valley) + "</td><td>" + f(p.peak) + "</td></tr>";
-      }).join(""); }).join("") + "</tbody></table></div></section></div>";
+      }).join(""); }).join("") + "</tbody></table></div>" + roundTable() + "</section></div>";
   }
 
   function render() {
@@ -147,7 +166,7 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok && r.commish) { code = c; team = null; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); }
+      if (r.ok && r.commish) { code = c; team = null; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); loadResults(); }
       else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
