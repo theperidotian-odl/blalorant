@@ -1,5 +1,5 @@
 // OFF//SEASON, a view on the Schedule page (schedule.js draws it): events outside the league season. First one, the Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
-// from finished matches only). Human teams appear once all their seeding matches are done, NPC teams once theirs are.
+// from finished matches only). The table is live standings; the bracket names a group's teams once its seeding matches are done.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, data = null;
@@ -13,14 +13,17 @@
 
   function seeding(d) {
     var h = d.human, n = d.npc, fol = B.followed && B.followed();
-    if (!h.done) return '<p class="wait">The seeding table appears once every human team has played its seeding matches. <b>' + h.played + " of " + h.total + "</b> are finished.</p>";
     var row = function (r) {
       return '<tr class="' + (r.id === fol ? "followed" : "") + '"><td class="sd">' + r.seed + '</td><td class="l">' + tl(r.id) + "</td><td>" + r.w + "–" + r.l + "</td><td>" + r.mw + "–" + r.ml + "</td><td>" + diff(r.mw, r.ml) + "</td><td>" + r.rw + "–" + r.rl + "</td><td>" + diff(r.rw, r.rl) + "</td></tr>";
     };
+    // One heading row per group: final, or provisional with how many matches are in.
+    var part = function (label, g) {
+      return g.rows.length ? '<tr class="grp"><td class="l" colspan="7"><b>' + label + "</b> · " + (g.done ? "final" : "provisional, " + g.played + " of " + g.total + " matches finished") + "</td></tr>" + g.rows.map(row).join("") : "";
+    };
     return '<div class="hscroll"><table class="seeds"><thead><tr><th>Seed</th><th class="l">Team</th><th>Series</th><th>Maps</th><th>Map diff</th><th>Rounds</th><th>Round diff</th></tr></thead><tbody>' +
-      h.rows.concat(n.rows).map(row).join("") + "</tbody></table></div>" +
-      '<p class="muted small">Ranked by series wins, then map diff, then round diff. Human teams still level are split by exhibition win %, NPC teams by a random draw.' + tied(h.rows) +
-      (n.done || !n.total ? "" : " Seeds " + (h.rows.length + 1) + " to 32 go to the NPC teams once their seeding matches are finished (" + n.played + " of " + n.total + " so far).") + "</p>";
+      part("Human teams", h) + part("NPC teams", n) + "</tbody></table></div>" +
+      '<p class="muted small">' + (h.done && n.done ? "" : "Live standings: they update a few minutes after each match finishes, and seeds are provisional until a group has played all its matches. ") +
+      "Ranked by series wins, then map diff, then round diff. Human teams still level are split by exhibition win %, NPC teams by a random draw." + (h.done ? tied(h.rows) : "") + "</p>";
   }
 
   function tied(rows) {
