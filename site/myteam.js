@@ -8,7 +8,11 @@
   var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", url = "", code = "", team = null, busy = false, msg = "";
 
   function saved() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
-  function save(c, remember) { try { sessionStorage.setItem(KEY, c); if (remember) localStorage.setItem(KEY, c); else localStorage.removeItem(KEY); } catch (e) {} }
+  // remember: true or false is the manager's choice on the form; undefined is an automatic sign-in with a saved code,
+  // which leaves whatever is remembered on this device as it is.
+  function keep(k, v, remember) {
+    try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
+  }
   function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); } catch (e) {} code = ""; team = null; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
@@ -127,7 +131,7 @@
     busy = true; msg = ""; render();
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
-      if (r.ok) { code = c; team = r.team; scoutAll(); save(c, remember); try { sessionStorage.setItem(KEY_T, team.id); if (remember) localStorage.setItem(KEY_T, team.id); else localStorage.removeItem(KEY_T); } catch (e) {} }
+      if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });
@@ -168,6 +172,6 @@
   B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("site.json"); }).then(function (s) {
     url = (s && s.managerUrl) || "";
     var c = saved();
-    if (url && c) open(c, false); else render();
+    if (url && c) open(c); else render();
   });
 })();
