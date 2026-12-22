@@ -122,16 +122,16 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
     lines.unshift(`*${p.veto.map(step).join(" · ")}*`, "");
   }
   if (p.ratings) {
-    // A monospace table per team (Discord has no tables): player, average, then each map played. 1.00 = map average.
-    // Header per map: emoji + first three letters, e.g. "🪷Lot" (Peridot 12/22); an emoji is about two characters wide
-    // in Discord's code font, so each map column is six wide.
-    const cols = p.maps.map((x) => " " + (MAP_EMOJI[x.map] ?? "  ") + x.map.slice(0, 3)).join(""), w = 12;
-    const cut = (n: string) => (n.length > w ? n.slice(0, w - 1) + "…" : n).padEnd(w);
-    const f = (v: number | null, n = 6) => (v === null ? "–" : v.toFixed(2)).padStart(n);
+    // One line per player, no table: Discord on phones wraps code blocks, so nothing may depend on columns lining up
+    // (Peridot 12/22). Average in bold, then each map played with its emoji.
     lines.push("", "**R rating** (1.00 = map average)");
     [p.t1, p.t2].forEach((t, k) => {
-      const rows = p.ratings![k as 0 | 1].map((r) => `${cut(r.name)}${f(r.avg, 5)} ${r.maps.map((v) => f(v)).join("")}`);
-      lines.push(`${t.emoji ? t.emoji + " " : ""}**${t.name}**`, "```", `${"".padEnd(w)}  Avg ${cols}`, ...rows, "```");
+      if (k) lines.push("");
+      lines.push(`${t.emoji ? t.emoji + " " : ""}__**${t.name}**__`);
+      p.ratings![k as 0 | 1].forEach((r) => {
+        const per = r.maps.map((v, i) => v === null ? "" : `${MAP_EMOJI[p.maps[i]!.map] ?? p.maps[i]!.map.slice(0, 3)}${v.toFixed(2)}`).filter(Boolean).join(" ");
+        lines.push(`${r.name} **${r.avg.toFixed(2)}** (${per})`);
+      });
     });
   }
   if (p.mvp) lines.push("", `⭐ **MVP:** ${winner.emoji ? winner.emoji + " " : ""}${p.mvp.name} (${p.mvp.agents.join(", ")}) · ${p.mvp.r.toFixed(2)} R`);
