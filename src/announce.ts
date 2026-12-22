@@ -12,6 +12,12 @@ const SAMPLE: ResultPost = {
   t1: { id: "GHA", name: "Ghana", emoji: "🇬🇭", colour: "#006B3F" }, t2: { id: "ENG", name: "England", emoji: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
   maps: [{ map: "Haven", w: 1, sc: [13, 9] }, { map: "Abyss", w: 2, sc: [11, 13] }, { map: "Bind", w: 1, sc: [14, 12] }],
   mvp: { name: "GHA-101", agents: ["Neon", "Jett"], r: 1.31, maps: 3 },
+  ratings: [
+    [{ name: "GHA-101", avg: 1.31, maps: [1.42, 1.18, 1.33] }, { name: "GHA-103", avg: 1.12, maps: [1.05, 1.21, 1.1] }, { name: "GHA-100", avg: 1.01, maps: [0.97, 1.08, 0.98] },
+     { name: "GHA-104", avg: 0.94, maps: [1.02, 0.81, 0.99] }, { name: "GHA-102", avg: 0.88, maps: [0.91, 0.79, 0.94] }],
+    [{ name: "ENG-102", avg: 1.18, maps: [1.09, 1.35, 1.1] }, { name: "ENG-100", avg: 1.03, maps: [0.96, 1.12, 1.01] }, { name: "ENG-104", avg: 0.95, maps: [0.88, 1.04, 0.93] },
+     { name: "ENG-101", avg: 0.86, maps: [0.83, 0.95, 0.8] }, { name: "ENG-103", avg: 0.79, maps: [0.74, 0.86, 0.77] }],
+  ],
 };
 
 async function main(): Promise<void> {

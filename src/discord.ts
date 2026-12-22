@@ -24,7 +24,10 @@ export interface ResultPost {
   maps: { map: string; w: 1 | 2; sc: [number, number] }[];
   /** MVP (Peridot 12/21): the winning team's player with the highest average R rating over the maps they played. */
   mvp?: { name: string; agents: string[]; r: number; maps: number };
+  /** Every player's R rating on each map played (null = didn't play it) and their average, per team, best first. */
+  ratings?: [PostRating[], PostRating[]];
 }
+export interface PostRating { name: string; avg: number; maps: (number | null)[] }
 export interface AnnounceFile { queue: ResultPost[]; posted: string[] }
 
 export function loadAnnounce(file = ANNOUNCE_FILE): AnnounceFile {
@@ -61,6 +64,24 @@ export function mvpOf(m: LiveMatch): ResultPost["mvp"] {
   return top ? { name: top.name, agents: top.e.agents, r: Math.round(top.avg * 100) / 100, maps: top.e.n } : undefined;
 }
 
+/** R ratings for all ten players: one per map played (same as the site) plus each player's average over their maps. */
+export function ratingsOf(m: LiveMatch): [PostRating[], PostRating[]] {
+  const side = (k: 1 | 2): PostRating[] => {
+    const by = new Map<string, (number | null)[]>();
+    m.m.forEach((x, mi) => {
+      const r = rRatings(x.p1 ?? [], x.p2 ?? [])[k - 1]!, l = k === 1 ? x.l1 : x.l2;
+      l.forEach(([name], i) => {
+        const v = r[i]; if (typeof v !== "number" || !Number.isFinite(v)) return;
+        const row = by.get(name) ?? m.m.map(() => null); row[mi] = Math.round(v * 100) / 100; by.set(name, row);
+      });
+    });
+    return [...by].map(([name, maps]) => { const ok = maps.filter((v): v is number => v !== null);
+      return { name, maps, avg: Math.round((ok.reduce((a, b) => a + b, 0) / (ok.length || 1)) * 100) / 100 }; })
+      .sort((a, b) => b.avg - a.avg || a.name.localeCompare(b.name));
+  };
+  return [side(1), side(2)];
+}
+
 export function resultPost(m: LiveMatch, o: Pick<Official, "comp" | "stage">, teams: BrandTeam[]): ResultPost {
   const find = (id: string) => teams.find((t) => t.id === id);
   return {
@@ -68,6 +89,7 @@ export function resultPost(m: LiveMatch, o: Pick<Official, "comp" | "stage">, te
     t1: postTeam(find(m.t1.id), m.t1.id, m.t1.n), t2: postTeam(find(m.t2.id), m.t2.id, m.t2.n), w: m.w, wins: m.wins,
     maps: m.m.map((x) => ({ map: x.map, w: x.w, sc: x.sc })),
     ...(mvpOf(m) ? { mvp: mvpOf(m) } : {}),
+    ratings: ratingsOf(m),
   };
 }
 
@@ -88,6 +110,17 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   const winner = p.w === 1 ? p.t1 : p.t2;
   const colour = winner.colour && /^#[0-9a-f]{6}$/i.test(winner.colour) ? parseInt(winner.colour.slice(1), 16) : undefined;
   const top = [p.competition, p.stage].filter(Boolean).join(" · ");
+  if (p.ratings) {
+    // A monospace table per team (Discord has no tables): player, average, then each map played. 1.00 = map average.
+    const cols = p.maps.map((x) => x.map.slice(0, 3).padStart(5)).join(""), w = 12;
+    const cut = (n: string) => (n.length > w ? n.slice(0, w - 1) + "…" : n).padEnd(w);
+    const f = (v: number | null) => (v === null ? "    –" : v.toFixed(2).padStart(5));
+    lines.push("", "**R rating** (1.00 = map average)");
+    [p.t1, p.t2].forEach((t, k) => {
+      const rows = p.ratings![k as 0 | 1].map((r) => `${cut(r.name)}${f(r.avg)} ${r.maps.map(f).join("")}`);
+      lines.push(`${t.emoji ? t.emoji + " " : ""}**${t.name}**`, "```", `${"".padEnd(w)}  Avg ${cols}`, ...rows, "```");
+    });
+  }
   if (p.mvp) lines.push("", `⭐ **MVP:** ${winner.emoji ? winner.emoji + " " : ""}${p.mvp.name} (${p.mvp.agents.join(", ")}) · ${p.mvp.r.toFixed(2)} R`);
   return {
     ...(top || test ? { author: { name: `${test ? "Test post · " : ""}${top}` } } : {}),
