@@ -1,5 +1,5 @@
 // OFF//SEASON, a view on the Schedule page (schedule.js draws it): events outside the league season. First one, the Saturnalia Showdown: prizes, the seeding table and the 12/23 bracket (data/saturnalia.json, made by src/saturnalia.ts
-// from finished matches only). Human teams appear once all their seeding matches are done, NPC teams once theirs are.
+// from finished matches only). The table is live standings; the bracket names a group's teams once its seeding matches are done.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, data = null;
