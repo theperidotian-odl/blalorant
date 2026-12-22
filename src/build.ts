@@ -81,6 +81,17 @@ export function parseDetails(rows: string[][]): Map<string, { xp: number; item: 
 /** Original (pack-roll) names, Peridot 12/19: a pulled player keeps the random ID they were rolled with (e.g. RIZEO-05)
  *  even after a manager renames them. From the Pack Log's Discord text: the n-th "**NAME** · ... Nation" line of a pack is
  *  the n-th row of that pack on Pack Players (checked by nationality). An "Original name" column on Pack Players wins. */
+/** Matches saved before Peridot renamed a pack player keep the old pack-roll name (e.g. LDYOT-04) in their line-ups.
+ *  Show them under the player's current name everywhere (ratings, recaps, stats), without touching the saved files. */
+export function renamed(ms: LiveMatch[], packs: string[][], log: string[][]): LiveMatch[] {
+  const now = new Set(packs.slice(1).map((r) => (r[0] ?? "").trim()).filter(Boolean)), map = new Map<string, string>();
+  for (const [cur, orig] of originalNames(packs, log)) if (orig !== cur && !now.has(orig)) map.set(orig, cur);
+  if (!map.size) return ms;
+  const walk = (x: unknown): unknown => typeof x === "string" ? map.get(x) ?? x : Array.isArray(x) ? x.map(walk)
+    : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, walk(v)])) : x;
+  return ms.map((m) => walk(m) as LiveMatch);
+}
+
 export function originalNames(packs: string[][], log: string[][]): Map<string, string> {
   const out = new Map<string, string>(), head = (packs[0] ?? []).map((h) => h.trim().toLowerCase());
   const cP = head.indexOf("player"), cK = head.indexOf("pack"), cN = head.indexOf("nationality"), cO = head.indexOf("original name");
@@ -163,7 +174,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   try { c = cal.length ? parseCalendar(cal) : c; } catch (e) { warn(`Calendar tab: ${e instanceof Error ? e.message : String(e)}`); }
   c.warnings.forEach(warn);
 
-  const official = officialMatches(sched, league, secret, clock, frozen, now + LIVE_AHEAD * HOUR, warn);
+  const official = renamed(officialMatches(sched, league, secret, clock, frozen, now + LIVE_AHEAD * HOUR, warn), packs, packLog);
   const firstOfficial = sched.length ? sched[0]!.start : null;
   const exh = exhibitionMatches(league, secret, now, teams, settings, firstOfficial);
   const scoutAll = /^on$/i.test(settings["scouting for everyone"] ?? ""), pub = (m: LiveMatch) => (scoutAll ? m : hideStats(m));
