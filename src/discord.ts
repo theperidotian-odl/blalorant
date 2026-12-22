@@ -123,7 +123,8 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   }
   if (p.ratings) {
     // A monospace table per team (Discord has no tables): player, average, then each map played. 1.00 = map average.
-    const cols = p.maps.map((x) => x.map.slice(0, 3).padStart(5)).join(""), w = 12;
+    // Map emoji in the header (Peridot 12/22); an emoji is about two characters wide in Discord's code font.
+    const cols = p.maps.map((x) => (MAP_EMOJI[x.map] ? "   " + MAP_EMOJI[x.map] : x.map.slice(0, 3).padStart(5))).join(""), w = 12;
     const cut = (n: string) => (n.length > w ? n.slice(0, w - 1) + "…" : n).padEnd(w);
     const f = (v: number | null) => (v === null ? "    –" : v.toFixed(2).padStart(5));
     lines.push("", "**R rating** (1.00 = map average)");
