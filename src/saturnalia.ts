@@ -1,6 +1,8 @@
 // The Saturnalia Showdown: seeding (12/22) and the 32-team bracket (12/23). Commissioner, 2026-12-21:
-//  - The teams with a human manager take seeds 1-12, the NPC teams seeds 13-32, each group ranked by its own seeding matches:
-//    series wins, then map difference, then round difference. Teams still level: human teams by exhibition win %
+//  - The teams with a human manager take the top seeds, the NPC teams the rest down to 32 (14 human and 18 NPC teams since
+//    12/21), each group ranked by its own seeding matches:
+//    series wins, then map difference, then round difference. Teams still level: human teams by exhibition win %, where a
+//    team that never played one counts as 50%
 //    (then a random draw), NPC teams by a random draw.
 //  - 12/23 round of 32: the NPC v NPC matches first, then up the seeds to 1 v 32. Every later round runs top to bottom.
 //  - The table, and the human teams in the bracket, appear once every human seeding match has finished; the NPC teams stay
@@ -23,6 +25,8 @@ const FIRST_SLOT = easternToMs(2026, 12, 23, 6, 0);
 const SEEDS = 32, AT_ONCE = 2;
 /** A match whose teams come from matches that ran long starts this long after the later one ends. */
 const GAP = 10 * MIN;
+/** Win share used in a tie for a team with no exhibitions (it joined after they stopped): neither helped nor hurt. */
+const NO_EXH = 0.5;
 export const ROUNDS = [
   { id: "R32", name: "Round of 32", bo: 3 }, { id: "R16", name: "Round of 16", bo: 3 }, { id: "QF", name: "Quarterfinals", bo: 3 },
   { id: "SF", name: "Semifinals", bo: 3 }, { id: "GF", name: "Grand final", bo: 5 },
@@ -30,7 +34,9 @@ export const ROUNDS = [
 
 export interface SeedRow { seed: number; id: string; w: number; l: number; mw: number; ml: number; rw: number; rl: number;
   /** Exhibition win share, only on human teams that were level after round difference (it decided their order). */
-  exh?: number }
+  exh?: number;
+  /** The team never played an exhibition, so exh is the neutral NO_EXH. */
+  noExh?: true }
 /** from: the number of the match whose winner takes this place (from the round of 16 on). */
 export interface Slot { seed: number | null; id: string | null; from?: number }
 /** n: the match's number, 1 to 31 in playing order. */
@@ -63,8 +69,8 @@ function group(sched: Official[], results: Map<string, LiveMatch>, stage: RegExp
   }
   const draw = new Map([...by.keys()].map((id) => [id, makeRng(`${secret}|saturnalia-seed-draw|${id}`)()]));
   const level = (x: SeedRow, y: SeedRow) => y.w - x.w || (y.mw - y.ml) - (x.mw - x.ml) || (y.rw - y.rl) - (x.rw - x.rl);
-  const rows = [...by.values()].sort((x, y) => level(x, y) || (exh ? (exh.get(y.id) ?? 0) - (exh.get(x.id) ?? 0) : 0) || draw.get(x.id)! - draw.get(y.id)!);
-  if (exh) for (const r of rows) if (rows.some((o) => o !== r && level(o, r) === 0)) r.exh = exh.get(r.id) ?? 0;
+  const rows = [...by.values()].sort((x, y) => level(x, y) || (exh ? (exh.get(y.id) ?? NO_EXH) - (exh.get(x.id) ?? NO_EXH) : 0) || draw.get(x.id)! - draw.get(y.id)!);
+  if (exh) for (const r of rows) if (rows.some((o) => o !== r && level(o, r) === 0)) { r.exh = exh.get(r.id) ?? NO_EXH; if (!exh.has(r.id)) r.noExh = true; }
   rows.forEach((r, i) => { r.seed = firstSeed + i; });
   return { rows, played, total: ms.length, done: ms.length > 0 && played === ms.length };
 }
