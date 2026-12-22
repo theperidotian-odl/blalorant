@@ -72,13 +72,26 @@
   // players they pulled from packs: on every page, ask the manager web app for it (kept for 10 minutes in this tab), so
   // their 🪪 reports and proficiency show everywhere. Everyone else sees no proficiency once "Scouting for everyone" is Off.
   var SKEY = "blalorant.scout";
+  // A random ID for this browser, sent with a manager's code so the manager service can tell when one code is used on
+  // many browsers. It says nothing about the person or the device, and is only made once a code is used.
+  function browserId() {
+    var k = "blalorant.browser";
+    try {
+      var id = localStorage.getItem(k);
+      if (!/^[0-9a-f]{12}$/.test(id || "")) {
+        id = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(6)), function (b) { return (b + 256).toString(16).slice(1); }).join("");
+        localStorage.setItem(k, id);
+      }
+      return id;
+    } catch (e) { return ""; }
+  }
   function managerScouting() {
     var code = ""; try { code = sessionStorage.getItem("blalorant.mgrcode") || localStorage.getItem("blalorant.mgrcode") || ""; } catch (e) {}
     if (!code) { try { sessionStorage.removeItem(SKEY); } catch (e) {} return; }
     try { var c = JSON.parse(sessionStorage.getItem(SKEY) || "null"); if (c && c.code === code && Date.now() - c.at < 600000) { scout(c.list); return; } } catch (e) {}
     var ask = getJson("site.json").then(function (st) {
       if (!st || !st.managerUrl) return;
-      return fetch(st.managerUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "team", code: code }) })
+      return fetch(st.managerUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "team", code: code, browser: browserId() }) })
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok || !r.team) return;
           var list = (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
@@ -188,5 +201,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
+  window.Common = { browserId: browserId, metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day };
 })();

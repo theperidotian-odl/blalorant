@@ -31,6 +31,7 @@ function onOpen() {
     .addItem("Apply approved requests now", "applyApproved")
     .addItem("Turn on instant approvals (and the hourly job)", "installTriggers")
     .addItem("Set the commissioner Discord webhook…", "setCommishWebhook")
+    .addItem("Turn on the daily shared-code check", "installLoginCheck")
     .addToUi();
   packsMenu(ui); // Packs.gs
 }
@@ -81,8 +82,9 @@ function makeCode(team) {
   function n() { return String(10 + Math.floor(Math.random() * 90)); }
   var code = w() + "-" + n() + "-" + w() + "-" + n();
   var sh = SpreadsheetApp.getActive().getSheetByName("Managers"), rows = sh.getDataRange().getValues();
-  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === team) { sh.getRange(i + 1, 2).setValue(hash(code)); return code; }
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === team) { sh.getRange(i + 1, 2).setValue(hash(code)); forgetLogins(team); return code; }
   sh.appendRow([team, hash(code), 0]);
+  forgetLogins(team);
   return code;
 }
 
@@ -93,6 +95,7 @@ function doPost(e) {
   var out;
   try {
     var req = JSON.parse(e.postData.contents || "{}"), team = teamForCode(req.code);
+    if (team) logLogin(team, req.browser);
     if (!team) out = { ok: false, error: "That code doesn't match any team." };
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
@@ -275,13 +278,111 @@ function setCommishWebhook() {
   ui.alert("Saved. A test message was sent to the channel.");
 }
 
+/** Returns true when Discord took the post. */
 function pingCommish(text) {
-  var props = PropertiesService.getScriptProperties(), u = props.getProperty("COMMISH_WEBHOOK"); if (!u) return;
+  var props = PropertiesService.getScriptProperties(), u = props.getProperty("COMMISH_WEBHOOK"); if (!u) return false;
   var id = props.getProperty("COMMISH_ID"), body = { content: ((id ? "<@" + id + "> " : "") + text).slice(0, 1990), allowed_mentions: id ? { users: [id] } : { parse: [] } };
-  try { UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(body) }); } catch (e) { /* a failed ping never blocks a request */ }
+  try { return UrlFetchApp.fetch(u, { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(body) }).getResponseCode() < 300; }
+  catch (e) { return false; /* a failed ping never blocks a request */ }
 }
 
 function teamLabel(code) { var t = teamRow(code); return t ? (t[2] ? String(t[2]).trim() + " " : "") + String(t[1]) + " (" + code + ")" : code; }
+
+// ---------- shared-code check ----------
+
+/** Each sign-in is logged as time, team and a random ID the site makes for the browser (no IP address, no location).
+ *  The commissioner asked not to come across this log, so it is never on a sheet or in a menu: it is kept packed in the
+ *  script's properties, one per team, for 30 days. Once a day checkLogins looks for codes that seem to be shared and posts
+ *  to the commissioner channel only when it finds one.
+ *
+ *  One person can be several browsers (phone, computer, an app's built-in browser, private windows), so a team is flagged at
+ *  LOGIN_LIMIT browsers, either all new since the last check, or each used on two or more days in the last two weeks
+ *  (which leaves out one-off private windows). A flagged team isn't flagged again for a week. */
+var LOGIN_LIMIT = 4, LOGIN_KEEP_DAYS = 30, LOGIN_STEADY_DAYS = 14, LOGIN_QUIET_DAYS = 7, DAY_MIN = 1440;
+
+function loginKey(team) { return "LOGINS_" + team; }
+function nowMin() { return Math.floor(Date.now() / 60000); }
+
+/** {first: {browser: minute first seen}, log: [[minute, browser]], flagged: minute} */
+function readLogins(raw) {
+  if (!raw) return { first: {}, log: [], flagged: 0 };
+  return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(raw), "application/x-gzip")).getDataAsString());
+}
+/** Drops old entries, then the oldest ones until it fits in one script property (9 KB). */
+function packLogins(d) {
+  var cut = nowMin() - LOGIN_KEEP_DAYS * DAY_MIN, out;
+  d.log = d.log.filter(function (x) { return x[0] >= cut; });
+  for (;;) {
+    var kept = {}; d.log.forEach(function (x) { if (d.first[x[1]] !== undefined) kept[x[1]] = d.first[x[1]]; });
+    d.first = kept;
+    out = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(d))).getBytes());
+    if (out.length <= 8500 || !d.log.length) return out;
+    d.log = d.log.slice(Math.ceil(d.log.length / 10));
+  }
+}
+
+/** At most one entry an hour per team and browser. A problem here never gets in the way of signing in. */
+function logLogin(team, browser) {
+  try {
+    var id = String(browser || ""); if (!/^[0-9a-f]{12}$/.test(id)) return; // an old cached page sends none
+    var cache = CacheService.getScriptCache(), ck = "login|" + team + "|" + id;
+    if (cache.get(ck)) return;
+    var lock = LockService.getScriptLock(); if (!lock.tryLock(2000)) return;
+    try {
+      var props = PropertiesService.getScriptProperties(), d = readLogins(props.getProperty(loginKey(team))), t = nowMin();
+      if (d.first[id] === undefined) d.first[id] = t;
+      d.log.push([t, id]);
+      props.setProperty(loginKey(team), packLogins(d));
+      cache.put(ck, "1", 3600);
+    } finally { lock.releaseLock(); }
+  } catch (e) { /* signing in matters more than the log */ }
+}
+
+/** A new code starts a clean log, so browsers that used the old code don't count against it. */
+function forgetLogins(team) { PropertiesService.getScriptProperties().deleteProperty(loginKey(team)); }
+
+/** How many browsers make this team's code look shared, or 0. */
+function sharedBrowsers(d, since, now) {
+  if (d.flagged && now - d.flagged < LOGIN_QUIET_DAYS * DAY_MIN) return 0;
+  var fresh = Object.keys(d.first).filter(function (b) { return d.first[b] > since; }).length, days = {};
+  d.log.forEach(function (x) {
+    if (x[0] < now - LOGIN_STEADY_DAYS * DAY_MIN) return;
+    (days[x[1]] = days[x[1]] || {})[Utilities.formatDate(new Date(x[0] * 60000), TZ, "yyyy-MM-dd")] = true;
+  });
+  var steady = Object.keys(days).filter(function (b) { return Object.keys(days[b]).length >= 2; }).length;
+  var most = Math.max(fresh, steady);
+  return most >= LOGIN_LIMIT ? most : 0;
+}
+
+/** Runs daily around 8 AM Eastern. Says nothing on a clean day. If a flag can't be posted it throws, so Google emails the
+ *  script's owner about the failed run, and the next run tries again. */
+function checkLogins() {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = nowMin();
+    var since = Number(all.LOGINS_CHECKED) || now - DAY_MIN, found = [];
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf("LOGINS_") !== 0 || k === "LOGINS_CHECKED") return;
+      var d = readLogins(all[k]), n = sharedBrowsers(d, since, now);
+      if (n) found.push({ key: k, team: k.slice(7), d: d, n: n });
+    });
+    if (found.length) {
+      var text = "🔑 Possible shared code:\n" + found.map(function (f) { return "- **" + teamLabel(f.team) + "**: used on " + f.n + " different browsers."; }).join("\n") +
+        "\nIt could still be one person with several devices, so ask the manager first. To cut off anyone else, use Managers > New code for a team… and send them the new code.";
+      if (!pingCommish(text)) throw new Error("A shared-code flag couldn't be posted. Check Managers > Set the commissioner Discord webhook…");
+      found.forEach(function (f) { f.d.flagged = now; props.setProperty(f.key, packLogins(f.d)); });
+    }
+    props.setProperty("LOGINS_CHECKED", String(now));
+  } finally { lock.releaseLock(); }
+}
+
+function installLoginCheck() {
+  var ui = SpreadsheetApp.getUi();
+  if (!PropertiesService.getScriptProperties().getProperty("COMMISH_WEBHOOK")) { ui.alert("Set the commissioner Discord webhook first (Managers menu), so a flag has somewhere to go. Then choose this again."); return; }
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "checkLogins") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("checkLogins").timeBased().atHour(8).nearMinute(0).everyDays(1).inTimezone(TZ).create();
+  ui.alert("The daily check is on. It runs around 8 AM Eastern and only posts to your commissioner channel if a team's code looks shared.");
+}
 
 // ---------- approvals ----------
 

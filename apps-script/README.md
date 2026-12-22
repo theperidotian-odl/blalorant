@@ -39,6 +39,14 @@ to buy, use or sign (go approve it on Pending), when an approved buy goes throug
 balance now 10"), when an approved use needs carrying out, and when a signing goes through or fails. Pack openings
 use their own webhook (Packs menu).
 
+## Shared-code check
+
+**Managers > Turn on the daily shared-code check** (once, after the webhook is set). Sign-ins are logged as time, team and a
+random browser ID, in the script's properties and never on a sheet, for 30 days. Around 8 AM Eastern the check posts to the
+commissioner channel only if a team's code looks shared: 4 or more new browsers since the last check, or 4 or more browsers
+each used on two or more days in the last two weeks. A flagged team stays quiet for a week, and a new code clears its log.
+The limits are at the top of that section in `Managers.gs`.
+
 ## What managers see
 
 Their own players only: combined growth rates (ODL Player Stats), proficiency on off-meta agents (agents in no comp on the Comps tab;

@@ -17,6 +17,7 @@
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
+    body.browser = C.browserId();
     return fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
       .catch(function () { return { ok: false, error: "Couldn't reach the manager service. Try again in a minute." }; });
