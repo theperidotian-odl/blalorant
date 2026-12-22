@@ -1,5 +1,197 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-TEAM-MUCK",
+   "endMs": 1797964650000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Human seeding round 1",
+   "t1": {
+    "id": "TEAM",
+    "name": "All Team Esports Corps Division Gamers 2",
+    "emoji": "🎮",
+    "colour": "#7F00FF"
+   },
+   "t2": {
+    "id": "MUCK",
+    "name": "Luh Schmuck",
+    "emoji": "👹",
+    "colour": "#000000"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Haven",
+     "w": 2,
+     "sc": [
+      9,
+      13
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 1,
+     "sc": [
+      13,
+      10
+     ]
+    },
+    {
+     "map": "Summit",
+     "w": 2,
+     "sc": [
+      11,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "VPWMO-19",
+    "agents": [
+     "Hush",
+     "Harbor"
+    ],
+    "r": 1.14,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "tigreloco",
+      "maps": [
+       1.34,
+       1.13,
+       1.11
+      ],
+      "avg": 1.19
+     },
+     {
+      "name": "pastryBOY",
+      "maps": [
+       1.11,
+       1.08,
+       1.08
+      ],
+      "avg": 1.09
+     },
+     {
+      "name": "blago",
+      "maps": [
+       0.8,
+       1.07,
+       1.11
+      ],
+      "avg": 0.99
+     },
+     {
+      "name": "velvet",
+      "maps": [
+       1.01,
+       0.97,
+       0.92
+      ],
+      "avg": 0.97
+     },
+     {
+      "name": "maozinha",
+      "maps": [
+       1.08,
+       0.68,
+       0.63
+      ],
+      "avg": 0.8
+     }
+    ],
+    [
+     {
+      "name": "VPWMO-19",
+      "maps": [
+       1.17,
+       1.08,
+       1.17
+      ],
+      "avg": 1.14
+     },
+     {
+      "name": "HVTRA-67",
+      "maps": [
+       0.89,
+       0.91,
+       1.33
+      ],
+      "avg": 1.04
+     },
+     {
+      "name": "EMOKP-42",
+      "maps": [
+       1.03,
+       1.02,
+       0.91
+      ],
+      "avg": 0.99
+     },
+     {
+      "name": "CPCYE-84",
+      "maps": [
+       0.9,
+       1.08,
+       0.84
+      ],
+      "avg": 0.94
+     },
+     {
+      "name": "XOKIT-59",
+      "maps": [
+       0.66,
+       0.98,
+       0.89
+      ],
+      "avg": 0.84
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Bind"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     1,
+     "pick",
+     "Haven"
+    ],
+    [
+     2,
+     "pick",
+     "Corrode"
+    ],
+    [
+     1,
+     "ban",
+     "Lotus"
+    ],
+    [
+     2,
+     "ban",
+     "Sunset"
+    ],
+    [
+     0,
+     "decider",
+     "Summit"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
