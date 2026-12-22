@@ -24,3 +24,6 @@ details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .agbtn { font: inherit; font-weight: 700; font-size: .85rem; padding: 5px 12px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; opacity: .75; }
 .agbtn.on { opacity: 1; border-color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 .agtitle { display: flex; align-items: center; gap: 8px; }
+.agcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; align-items: start; }
+.agcols.one { grid-template-columns: 1fr; }
+.agcol { min-width: 0; }

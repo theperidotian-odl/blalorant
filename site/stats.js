@@ -96,20 +96,26 @@
   function byAgent(players, mapList, lo, hi) {
     var ags = meta.length ? meta : [];
     if (!ags.length) return '<p class="muted">No meta agents yet.</p>';
-    try { agentSel = agentSel || sessionStorage.getItem(AKEY) || ""; } catch (e) {}
-    if (ags.indexOf(agentSel) < 0) agentSel = ags[0];
-    var btns = '<div class="agpick">' + ags.map(function (a) { return '<button type="button" class="agbtn' + (a === agentSel ? " on" : "") + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>";
-    var list = players.map(function (p) { return { p: p, x: sumOf(p, null, agentSel) }; }).filter(function (e) { return e.x; })
-      .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; });
-    if (!list.length) return btns + '<p class="muted">Nobody has played ' + esc(agentSel) + " yet.</p>";
-    var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>All maps</th>' + mapList.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
-    var body = list.map(function (e, i) {
-      return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
-        mapList.map(function (m) { return heatCell(sumOf(e.p, m, agentSel), lo, hi); }).join("") + "</tr>";
-    }).join("");
-    return btns + '<h3 class="agtitle" id="agent-page"><span class="agent-chip" style="' + C.agentStyle(agentSel) + '">' + esc(agentSel) + "</span> player ratings</h3>" +
-      '<p class="muted small">Average R rating on ' + esc(agentSel) + " (1.00 = map average), best first. Click a column header to sort.</p>" +
-      '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
+    try { if (!agentSel.length) agentSel = (sessionStorage.getItem(AKEY) || "").split(",").filter(Boolean); } catch (e) {}
+    agentSel = agentSel.filter(function (a) { return ags.indexOf(a) >= 0; });
+    if (!agentSel.length) agentSel = [ags[0]];
+    var btns = '<div class="agpick" aria-label="Agents: turn on one or several">' + ags.map(function (a) { var on = agentSel.indexOf(a) >= 0; return '<button type="button" class="agbtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>" +
+      '<p class="muted small">Turn on one agent for its own page, or several to compare them side by side. Average R rating (1.00 = map average), best first. Click a column header to sort.</p>';
+    var one = agentSel.length === 1;
+    function table(ag) {
+      var list = players.map(function (p) { return { p: p, x: sumOf(p, null, ag) }; }).filter(function (e) { return e.x; })
+        .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; });
+      var title = '<h3 class="agtitle"><span class="agent-chip" style="' + C.agentStyle(ag) + '">' + esc(ag) + "</span> player ratings</h3>";
+      if (!list.length) return '<section class="agcol">' + title + '<p class="muted">Nobody has played ' + esc(ag) + " yet.</p></section>";
+      var maps = one ? mapList : [];
+      var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>' + (one ? "All maps" : "Avg") + "</th>" + maps.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
+      var body = list.map(function (e, i) {
+        return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + "</th><td>" + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
+          maps.map(function (m) { return heatCell(sumOf(e.p, m, ag), lo, hi); }).join("") + "</tr>";
+      }).join("");
+      return '<section class="agcol">' + title + '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
+    }
+    return btns + '<div class="agcols' + (one ? " one" : "") + '">' + agentSel.map(table).join("") + "</div>";
   }
   function ratings(sub) {
     var players = (ratingsData && ratingsData.players) || [];
@@ -159,11 +165,11 @@
 
   // Seasons and competitions (Peridot 12/21): Season 0 holds the Saturnalia Showdown, the first of its competitions; later
   // ones sit beside it. Pick a season, then "All" or one competition.
-  var sub = "", agentSel = "", BKEY = "blalorant.statsub";
+  var sub = "", agentSel = [], BKEY = "blalorant.statsub";
   // Each view, and each agent's page, has its own address (stats.html?view=agent&agent=Neon) that can be shared.
-  (function () { var q = new URLSearchParams(location.search); if (q.get("view")) sub = q.get("view"); if (q.get("agent")) agentSel = q.get("agent"); })();
+  (function () { var q = new URLSearchParams(location.search); if (q.get("view")) sub = q.get("view"); if (q.get("agent")) agentSel = q.get("agent").split(",").filter(Boolean); })();
   function syncUrl() {
-    var q = new URLSearchParams(location.search); q.set("view", sub); if (sub === "agent" && agentSel) q.set("agent", agentSel); else q.delete("agent");
+    var q = new URLSearchParams(location.search); q.set("view", sub); if (sub === "agent" && agentSel.length) q.set("agent", agentSel.join(",")); else q.delete("agent");
     var u = location.pathname + "?" + q.toString(); if (u !== location.pathname + location.search) history.replaceState(null, "", u);
   }
   var season = "", comp = "", SKEY = "blalorant.statseason", CKEY = "blalorant.statcomp";
@@ -198,8 +204,8 @@
       if (b.hasAttribute("data-season")) { season = b.getAttribute("data-season"); comp = ""; }
       else if (b.hasAttribute("data-comp")) comp = b.getAttribute("data-comp");
       else if (b.hasAttribute("data-sub")) sub = b.getAttribute("data-sub");
-      else agentSel = b.getAttribute("data-agent");
-      try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); sessionStorage.setItem(BKEY, sub); sessionStorage.setItem(AKEY, agentSel); } catch (x) {}
+      else { var ag = b.getAttribute("data-agent"), i = agentSel.indexOf(ag); if (i < 0) agentSel.push(ag); else if (agentSel.length > 1) agentSel.splice(i, 1); }
+      try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); sessionStorage.setItem(BKEY, sub); sessionStorage.setItem(AKEY, agentSel.join(",")); } catch (x) {}
       render(all);
     };
     var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); };
