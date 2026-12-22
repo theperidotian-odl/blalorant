@@ -124,7 +124,7 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   if (p.ratings) {
     // One line per player, no table: Discord on phones wraps code blocks, so nothing may depend on columns lining up
     // (Peridot 12/22). Average in bold, then each map played with its emoji.
-    lines.push("", "**R rating** (1.00 = map average)");
+    lines.push("", "**R rating**");
     [p.t1, p.t2].forEach((t, k) => {
       if (k) lines.push("");
       lines.push(`${t.emoji ? t.emoji + " " : ""}__**${t.name}**__`);
