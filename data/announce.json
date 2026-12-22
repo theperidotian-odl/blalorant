@@ -1,5 +1,350 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-LLTS-TKW",
+   "endMs": 1797960150000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Human seeding round 1",
+   "t1": {
+    "id": "LLTS",
+    "name": "The Lovely Ladies Tea Society and Croquet Club",
+    "emoji": "🩷",
+    "colour": "#FFFCF5"
+   },
+   "t2": {
+    "id": "TKW",
+    "name": "Tanuki Warriors",
+    "emoji": "🦝",
+    "colour": "#E0E2EF"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    0
+   ],
+   "maps": [
+    {
+     "map": "Corrode",
+     "w": 1,
+     "sc": [
+      13,
+      4
+     ]
+    },
+    {
+     "map": "Summit",
+     "w": 1,
+     "sc": [
+      13,
+      11
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "0|SMD|0",
+    "agents": [
+     "Neon"
+    ],
+    "r": 1.1,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "0|SMD|0",
+      "maps": [
+       1.03,
+       1.18
+      ],
+      "avg": 1.11
+     },
+     {
+      "name": "Rozco",
+      "maps": [
+       0.9,
+       1.25
+      ],
+      "avg": 1.08
+     },
+     {
+      "name": "lazerPJ_93",
+      "maps": [
+       1.03,
+       1.03
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "m1n1 tr1x1e",
+      "maps": [
+       1.3,
+       0.7
+      ],
+      "avg": 1
+     },
+     {
+      "name": "w.w.j.d.",
+      "maps": [
+       1.02,
+       0.79
+      ],
+      "avg": 0.91
+     }
+    ],
+    [
+     {
+      "name": "Marceline",
+      "maps": [
+       1.25,
+       1.34
+      ],
+      "avg": 1.3
+     },
+     {
+      "name": "Spidaman",
+      "maps": [
+       1.14,
+       0.93
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "Metagross",
+      "maps": [
+       0.96,
+       1.07
+      ],
+      "avg": 1.02
+     },
+     {
+      "name": "AllMike",
+      "maps": [
+       0.68,
+       1.15
+      ],
+      "avg": 0.92
+     },
+     {
+      "name": "Barthropod",
+      "maps": [
+       0.69,
+       0.56
+      ],
+      "avg": 0.63
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Lotus"
+    ],
+    [
+     1,
+     "pick",
+     "Corrode"
+    ],
+    [
+     2,
+     "pick",
+     "Summit"
+    ],
+    [
+     1,
+     "ban",
+     "Bind"
+    ],
+    [
+     2,
+     "ban",
+     "Haven"
+    ],
+    [
+     0,
+     "decider",
+     "Abyss"
+    ]
+   ]
+  },
+  {
+   "id": "20261222-FFC-DRGR",
+   "endMs": 1797960150000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Human seeding round 1",
+   "t1": {
+    "id": "FFC",
+    "name": "Filly Finatic",
+    "emoji": "🐡",
+    "colour": "#BA19F0"
+   },
+   "t2": {
+    "id": "DRGR",
+    "name": "Draugr Gaming",
+    "emoji": "💀",
+    "colour": "#0096FF"
+   },
+   "w": 2,
+   "wins": [
+    0,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Lotus",
+     "w": 2,
+     "sc": [
+      10,
+      13
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 2,
+     "sc": [
+      5,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "JMMUN-98",
+    "agents": [
+     "Viper"
+    ],
+    "r": 1.22,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "whoopie",
+      "maps": [
+       1.01,
+       1.14
+      ],
+      "avg": 1.08
+     },
+     {
+      "name": "jennifer",
+      "maps": [
+       0.66,
+       1.47
+      ],
+      "avg": 1.07
+     },
+     {
+      "name": "kaladin",
+      "maps": [
+       1.17,
+       0.79
+      ],
+      "avg": 0.98
+     },
+     {
+      "name": "thefallen",
+      "maps": [
+       1.05,
+       0.6
+      ],
+      "avg": 0.83
+     },
+     {
+      "name": "forgettable",
+      "maps": [
+       0.74,
+       0.83
+      ],
+      "avg": 0.78
+     }
+    ],
+    [
+     {
+      "name": "JMMUN-98",
+      "maps": [
+       1.23,
+       1.21
+      ],
+      "avg": 1.22
+     },
+     {
+      "name": "WKBDF-77",
+      "maps": [
+       1.31,
+       0.91
+      ],
+      "avg": 1.11
+     },
+     {
+      "name": "NSTMH-12",
+      "maps": [
+       0.88,
+       1.32
+      ],
+      "avg": 1.1
+     },
+     {
+      "name": "MJZUP-12",
+      "maps": [
+       1.06,
+       0.89
+      ],
+      "avg": 0.98
+     },
+     {
+      "name": "ULJHS-77",
+      "maps": [
+       0.89,
+       0.85
+      ],
+      "avg": 0.87
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Abyss"
+    ],
+    [
+     2,
+     "ban",
+     "Summit"
+    ],
+    [
+     1,
+     "pick",
+     "Lotus"
+    ],
+    [
+     2,
+     "pick",
+     "Corrode"
+    ],
+    [
+     1,
+     "ban",
+     "Bind"
+    ],
+    [
+     2,
+     "ban",
+     "Sunset"
+    ],
+    [
+     0,
+     "decider",
+     "Haven"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
