@@ -110,17 +110,28 @@
   function roundTable() {
     if (!results) return '<p class="muted pad">Loading finished matches…</p>';
     if (!results.length) return '<p class="muted pad">No finished matches yet.</p>';
-    var all = 0, atk = 0, pct = function (a, b) { return b ? Math.round(100 * a / b) + "%" : "–"; };
+    var pct = function (a, b) { return b ? Math.round(100 * a / b) + "%" : "–"; }, byMap = {}, maps = [];
+    var count = function (x) { var n = 0, a = 0; (x.r || []).forEach(function (r) { n++; if (r[1] === r[2]) a++; }); return [n, a]; };
     var rows = results.slice().sort(function (a, b) { return b.s - a.s; }).map(function (m) {
-      var w = [0, 0], n = 0, a = 0;
-      (m.m || []).forEach(function (x) { w[0] += x.sc[0]; w[1] += x.sc[1]; (x.r || []).forEach(function (r) { n++; if (r[1] === r[2]) a++; }); });
-      all += n; atk += a;
-      var maps = (m.m || []).map(function (x) { return esc(x.map) + " " + x.sc[0] + "–" + x.sc[1]; }).join(", ");
-      return '<tr><td>' + esc(new Date(m.s).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })) + '</td><th class="rowh">' + (B.mark(m.t1.id) || "") + " " + esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) + " " + (B.mark(m.t2.id) || "") +
-        '</th><td class="num">' + w[0] + "–" + w[1] + '</td><td class="num">' + pct(w[0], w[0] + w[1]) + '</td><td class="num">' + pct(a, n) + '</td><td class="maps">' + maps + "</td></tr>";
+      var when = esc(new Date(m.s).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }));
+      var title = (B.mark(m.t1.id) || "") + " " + esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) + " " + (B.mark(m.t2.id) || "");
+      return (m.m || []).map(function (x, i) {
+        var c = count(x), t = x.sc[0] + x.sc[1], mm = byMap[x.map] || (byMap[x.map] = { maps: 0, rounds: 0, atk: 0, ot: 0 });
+        if (!mm.maps) maps.push(x.map);
+        mm.maps++; mm.rounds += c[0]; mm.atk += c[1]; if (t > 24) mm.ot++;
+        return "<tr" + (i ? ' class="cont"' : "") + "><td>" + (i ? "" : when) + '</td><th class="rowh">' + (i ? "" : title) + "</th><td>" + esc(x.map) + '</td><td class="num">' + x.sc[0] + "–" + x.sc[1] +
+          '</td><td class="num">' + pct(x.sc[0], t) + '</td><td class="num">' + pct(c[1], c[0]) + "</td></tr>";
+      }).join("");
     }).join("");
-    return '<h4>Round ratios of finished matches</h4><p class="muted small pad">Rounds won by each team (team 1 first), team 1\'s share, and how often the attacking side won a round. All ' +
-      results.length + " matches: attack won " + pct(atk, all) + " of " + all + ' rounds.</p><div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Rounds</th><th>T1 share</th><th>Attack won</th><th>Maps</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+    var all = { maps: 0, rounds: 0, atk: 0, ot: 0 };
+    maps.sort();
+    var sum = maps.map(function (k) { var v = byMap[k]; all.maps += v.maps; all.rounds += v.rounds; all.atk += v.atk; all.ot += v.ot;
+      return '<tr><th class="rowh">' + esc(k) + '</th><td class="num">' + v.maps + '</td><td class="num">' + v.rounds + '</td><td class="num">' + pct(v.atk, v.rounds) + '</td><td class="num">' + pct(v.rounds - v.atk, v.rounds) + '</td><td class="num">' + v.ot + "</td></tr>"; }).join("") +
+      '<tr class="tot"><th class="rowh">All maps</th><td class="num">' + all.maps + '</td><td class="num">' + all.rounds + '</td><td class="num">' + pct(all.atk, all.rounds) + '</td><td class="num">' + pct(all.rounds - all.atk, all.rounds) + '</td><td class="num">' + all.ot + "</td></tr>";
+    return '<h4>Round ratios by map</h4><p class="muted small pad">Every finished official map (' + results.length + ' matches): how often the attacking and defending sides won a round, and how many maps went to overtime.</p>' +
+      '<div class="scroll"><table class="reqs rounds"><thead><tr><th class="rowh">Map</th><th>Played</th><th>Rounds</th><th>Attack won</th><th>Defence won</th><th>Overtime</th></tr></thead><tbody>' + sum + "</tbody></table></div>" +
+      '<h4>Round ratios per match</h4><p class="muted small pad">Each map of each finished match, newest first: the score (team 1 first), team 1\'s share of rounds, and how often the attacking side won.</p>' +
+      '<div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Map</th><th>Score</th><th>T1 share</th><th>Attack won</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }
   function commishView() {
     var byTeam = {}, order = [];
