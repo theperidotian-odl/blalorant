@@ -5,8 +5,8 @@
 //    team that never played one counts as 50%
 //    (then a random draw), NPC teams by a random draw.
 //  - 12/23 round of 32: the NPC v NPC matches first, then up the seeds to 1 v 32. Every later round runs top to bottom.
-//  - The table, and the human teams in the bracket, appear once every human seeding match has finished; the NPC teams stay
-//    out of both until theirs have. The bracket and its full schedule show from the start, with seeds in place of teams.
+//  - The table is live standings, updated after every finished match (12/22). The human teams enter the bracket once every
+//    human seeding match has finished, the NPC teams once theirs have. The bracket and its full schedule show from the start, with seeds in place of teams.
 //
 // The seeding matches are the Schedule tab's rows with stage "Human seeding ..." / "NPC seeding ...". The bracket's matches are
 // made here, not on the sheet: each one joins the schedule once both of its teams are known. A Schedule row whose Match ID is
@@ -136,9 +136,6 @@ export function withBracket(sched: Official[], results: Map<string, LiveMatch>, 
   return out.sort((x, y) => x.start - y.start);
 }
 
-/** data/saturnalia.json: a group's rows are left out until its seeding is finished (the page shows how many are played). */
-export function publicShowdown(sd: Showdown | null) {
-  if (!sd) return {};
-  const pub = (g: Group) => ({ ...g, rows: g.done ? g.rows : [] });
-  return { human: pub(sd.human), npc: pub(sd.npc.done && !sd.human.done ? { ...sd.npc, rows: [] } : sd.npc), rounds: sd.rounds };
-}
+/** data/saturnalia.json. The tables are live standings (commissioner 12/22): they count every finished match, and a group's
+ *  seeds are provisional until it is done. The bracket names a team only once its seed is final. */
+export function publicShowdown(sd: Showdown | null) { return sd ?? {}; }

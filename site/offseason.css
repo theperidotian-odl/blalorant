@@ -70,3 +70,6 @@
   .offs table.slist td { padding: 6px 3px; font-size: .8rem; }
   .offs table.slist button.recap, .offs table.slist a.livenow { padding: 3px 7px; font-size: .72rem; }
 }
+/* Seeding table: the heading row of each group. */
+.offs table.seeds tr.grp td { background: var(--stripe); font-weight: 400; font-size: .85rem; color: var(--muted); white-space: normal; }
+.offs table.seeds tr.grp b { color: var(--ink); }

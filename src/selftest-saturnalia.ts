@@ -64,7 +64,8 @@ const sheet = new MemorySheets({
   Teams: [["Code", "Name", "Emoji", "Primary", "Secondary", "Competition", "Region", "Manager"], ...T.map((t, i) => [t.id, t.name, "", "#112233", "", "", "", i < 14 ? "Someone" : "NPC"])],
   Players: players, Comps: comps, Settings: [["Setting", "Value"], ["Exhibitions", "Off"]], Schedule: sched, Calendar: [["Real start (ET)", "Sim start"]],
 });
-type Pub = { human: { rows: { id: string; seed: number }[]; played: number }; npc: { rows: { id: string; seed: number }[] }; rounds: { name: string; matches: { k: string; n: number; s: number; w: number; a: { id: string | null; from?: number }; b: { id: string | null; from?: number } }[] }[] | null };
+type G = { rows: { id: string; seed: number; w: number }[]; played: number; done: boolean };
+type Pub = { human: G; npc: G; rounds: { name: string; matches: { k: string; n: number; s: number; w: number; a: { id: string | null; from?: number }; b: { id: string | null; from?: number } }[] }[] | null };
 const et = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h + 5, m);
 const log = console.log;
 const at = async (now: number) => { await runJob(sheet, "secret", now); console.log = () => {}; try { await build(sheet, "secret", "_site", now); } finally { console.log = log; } return JSON.parse(readFileSync("_site/data/saturnalia.json", "utf8")) as Pub; };
@@ -75,10 +76,14 @@ mkdirSync("data/history-exh", { recursive: true });
 const kept = JSON.stringify({ matches: [{ k: "EXH-old", label: "Exhibition", s: et(21, 9), e: et(21, 9, 30), t1: { id: "H0" }, t2: { id: "H1" }, w: 1, wins: [2, 0], m: [], lu: [] }] });
 writeFileSync("data/history-exh/2026-12-21.json", kept);
 const exhShown = () => (JSON.parse(readFileSync("_site/data/history.json", "utf8")) as { matches: { x: number }[] }).matches.filter((m) => m.x).length;
-for (let h = 6; h < 17; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds!.flatMap((x) => x.matches).length, 31); assert.ok(d.rounds!.every((x) => x.matches.every((m) => !m.a.id && !m.b.id)), "no teams in the bracket yet"); assert.deepEqual([d.human.rows, d.npc.rows], [[], []]); }
+for (let h = 6; h < 17; h++) { const d = await at(et(22, h, 55)); assert.equal(d.rounds!.flatMap((x) => x.matches).length, 31); assert.ok(d.rounds!.every((x) => x.matches.every((m) => !m.a.id && !m.b.id)), "no teams in the bracket yet"); 
+  // Live standings: every team from the start, counting finished matches only.
+  assert.deepEqual([d.human.rows.length, d.npc.rows.length, d.human.done, d.npc.done], [14, 18, false, false]);
+  const w = [...d.human.rows, ...d.npc.rows].reduce((n, x) => n + x.w, 0); assert.equal(w, d.human.played + d.npc.played);
+}
 let d = await at(et(22, 17, 59));
 assert.equal(d.human.rows.length, 14); assert.deepEqual(d.human.rows.map((x) => x.seed), Array.from({ length: 14 }, (_, i) => 1 + i));
-assert.ok(d.human.rows.every((x) => x.id.startsWith("H"))); assert.equal(d.npc.rows.length, 0);
+assert.ok(d.human.rows.every((x) => x.id.startsWith("H"))); assert.equal(d.human.done, true); assert.equal(d.npc.done, false);
 assert.equal(d.rounds![0]!.matches.flatMap((m) => [m.a.id, m.b.id]).filter(Boolean).length, 14);
 assert.equal(scheduled().length, 32, "no bracket match without both teams");
 for (let h = 18; h < 22; h++) d = await at(et(22, h, 59));
