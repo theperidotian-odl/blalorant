@@ -1,5 +1,198 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-R16-5",
+   "endMs": 1798061910000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Round of 16",
+   "t1": {
+    "id": "ADS",
+    "name": "ADS Aimbots",
+    "emoji": "🎯",
+    "colour": "#2D2D2D"
+   },
+   "t2": {
+    "id": "CEL",
+    "name": "Celtinels",
+    "emoji": "☘️",
+    "colour": "#007A33"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Bind",
+     "w": 1,
+     "sc": [
+      13,
+      6
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 2,
+     "sc": [
+      12,
+      14
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 2,
+     "sc": [
+      12,
+      14
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "WaxednPaved",
+    "agents": [
+     "Brimstone",
+     "Cypher",
+     "Vyse"
+    ],
+    "r": 1.14,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "WPHUW-56",
+      "maps": [
+       1.16,
+       1.18,
+       0.86
+      ],
+      "avg": 1.07
+     },
+     {
+      "name": "VIFUU-20",
+      "maps": [
+       0.76,
+       1,
+       1.42
+      ],
+      "avg": 1.06
+     },
+     {
+      "name": "MXZTO-27",
+      "maps": [
+       1.05,
+       0.83,
+       1.28
+      ],
+      "avg": 1.05
+     },
+     {
+      "name": "YHNVG-39",
+      "maps": [
+       1.27,
+       1.03,
+       0.69
+      ],
+      "avg": 1
+     },
+     {
+      "name": "SOEBN-94",
+      "maps": [
+       0.85,
+       0.89,
+       1.09
+      ],
+      "avg": 0.94
+     }
+    ],
+    [
+     {
+      "name": "WaxednPaved",
+      "maps": [
+       1.37,
+       1.21,
+       0.84
+      ],
+      "avg": 1.14
+     },
+     {
+      "name": "Southwave",
+      "maps": [
+       1,
+       1.09,
+       0.9
+      ],
+      "avg": 1
+     },
+     {
+      "name": "JamadaM",
+      "maps": [
+       0.88,
+       0.84,
+       1.09
+      ],
+      "avg": 0.94
+     },
+     {
+      "name": "Porb",
+      "maps": [
+       0.96,
+       0.89,
+       0.95
+      ],
+      "avg": 0.93
+     },
+     {
+      "name": "Rye",
+      "maps": [
+       0.7,
+       1.03,
+       0.88
+      ],
+      "avg": 0.87
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Lotus"
+    ],
+    [
+     1,
+     "pick",
+     "Bind"
+    ],
+    [
+     2,
+     "pick",
+     "Haven"
+    ],
+    [
+     1,
+     "ban",
+     "Summit"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     0,
+     "decider",
+     "Corrode"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
