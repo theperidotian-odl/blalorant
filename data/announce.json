@@ -1,5 +1,197 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-R32-4",
+   "endMs": 1798037310000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Round of 32",
+   "t1": {
+    "id": "100R",
+    "name": "100 Raccoons",
+    "emoji": "🦝",
+    "colour": "#EF3232"
+   },
+   "t2": {
+    "id": "SWT",
+    "name": "Sweet Comrades",
+    "emoji": "🍭"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    1
+   ],
+   "maps": [
+    {
+     "map": "Abyss",
+     "w": 2,
+     "sc": [
+      22,
+      24
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 1,
+     "sc": [
+      13,
+      9
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 1,
+     "sc": [
+      13,
+      10
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "PTGES-44",
+    "agents": [
+     "Astra",
+     "Omen",
+     "Chamber"
+    ],
+    "r": 1.1,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "PTGES-44",
+      "maps": [
+       1.35,
+       0.86,
+       1.08
+      ],
+      "avg": 1.1
+     },
+     {
+      "name": "IZYNS-05",
+      "maps": [
+       1.15,
+       0.86,
+       1.12
+      ],
+      "avg": 1.04
+     },
+     {
+      "name": "ZGJIN-71",
+      "maps": [
+       0.93,
+       1.18,
+       0.75
+      ],
+      "avg": 0.95
+     },
+     {
+      "name": "OGMXT-12",
+      "maps": [
+       0.7,
+       0.8,
+       1.17
+      ],
+      "avg": 0.89
+     },
+     {
+      "name": "LCKAD-41",
+      "maps": [
+       0.83,
+       0.89,
+       0.72
+      ],
+      "avg": 0.81
+     }
+    ],
+    [
+     {
+      "name": "DDfftt",
+      "maps": [
+       1.6,
+       1.23,
+       1.13
+      ],
+      "avg": 1.32
+     },
+     {
+      "name": "SPF65",
+      "maps": [
+       1.06,
+       1.09,
+       1.09
+      ],
+      "avg": 1.08
+     },
+     {
+      "name": "4Bananas",
+      "maps": [
+       0.84,
+       1.28,
+       1.05
+      ],
+      "avg": 1.06
+     },
+     {
+      "name": "Leaden",
+      "maps": [
+       0.71,
+       1.02,
+       1.08
+      ],
+      "avg": 0.94
+     },
+     {
+      "name": "PVPkiller",
+      "maps": [
+       0.82,
+       0.79,
+       0.8
+      ],
+      "avg": 0.8
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Bind"
+    ],
+    [
+     1,
+     "pick",
+     "Abyss"
+    ],
+    [
+     2,
+     "pick",
+     "Haven"
+    ],
+    [
+     1,
+     "ban",
+     "Summit"
+    ],
+    [
+     2,
+     "ban",
+     "Lotus"
+    ],
+    [
+     0,
+     "decider",
+     "Corrode"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
