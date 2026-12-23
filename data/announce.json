@@ -1,5 +1,177 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-R32-15",
+   "endMs": 1798043040000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Round of 32",
+   "t1": {
+    "id": "ELYS",
+    "name": "Elysium",
+    "emoji": "🏛️",
+    "colour": "#C2C8FD"
+   },
+   "t2": {
+    "id": "GYO",
+    "name": "GYO",
+    "emoji": "🐟"
+   },
+   "w": 2,
+   "wins": [
+    0,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Abyss",
+     "w": 2,
+     "sc": [
+      12,
+      14
+     ]
+    },
+    {
+     "map": "Summit",
+     "w": 2,
+     "sc": [
+      5,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Lydiot",
+    "agents": [
+     "Harbor"
+    ],
+    "r": 1.24,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "Noxen",
+      "maps": [
+       0.87,
+       1.74
+      ],
+      "avg": 1.31
+     },
+     {
+      "name": "BongWater",
+      "maps": [
+       1.19,
+       0.86
+      ],
+      "avg": 1.02
+     },
+     {
+      "name": "Oblivion",
+      "maps": [
+       1.07,
+       0.83
+      ],
+      "avg": 0.95
+     },
+     {
+      "name": "MISCLICKED",
+      "maps": [
+       0.88,
+       0.96
+      ],
+      "avg": 0.92
+     },
+     {
+      "name": "Crunchwrap",
+      "maps": [
+       0.92,
+       0.79
+      ],
+      "avg": 0.86
+     }
+    ],
+    [
+     {
+      "name": "Lydiot",
+      "maps": [
+       1.49,
+       0.99
+      ],
+      "avg": 1.24
+     },
+     {
+      "name": "Bueno-o",
+      "maps": [
+       1.46,
+       0.99
+      ],
+      "avg": 1.23
+     },
+     {
+      "name": "Jackalko",
+      "maps": [
+       0.8,
+       1.32
+      ],
+      "avg": 1.06
+     },
+     {
+      "name": "Geezert",
+      "maps": [
+       0.76,
+       0.73
+      ],
+      "avg": 0.75
+     },
+     {
+      "name": "Pjckle",
+      "maps": [
+       0.57,
+       0.79
+      ],
+      "avg": 0.68
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Bind"
+    ],
+    [
+     2,
+     "ban",
+     "Haven"
+    ],
+    [
+     1,
+     "pick",
+     "Abyss"
+    ],
+    [
+     2,
+     "pick",
+     "Summit"
+    ],
+    [
+     1,
+     "ban",
+     "Corrode"
+    ],
+    [
+     2,
+     "ban",
+     "Lotus"
+    ],
+    [
+     0,
+     "decider",
+     "Sunset"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
