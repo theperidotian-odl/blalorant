@@ -33,6 +33,10 @@
 .offs .side.won { font-weight: 800; }
 .offs .side.lost { color: var(--muted); }
 .offs .side.mine { background: var(--follow); box-shadow: inset 4px 0 0 var(--accent); }
+/* A team with colours: its row is filled with them (branding.js rowStyle). The followed team gets a ring instead of a fill. */
+.offs .side.tc { padding-right: 13px; }
+.offs .side.tc .sd { color: inherit; }
+.offs .side.tc.mine { outline: 3px solid var(--accent); outline-offset: -3px; }
 .offs .tbd { color: var(--muted); }
 /* Connector lines: out of each match, joined in pairs, into the next round. */
 .offs .round:not(:last-child) .mwrap::after { content: ""; position: absolute; right: 12px; width: 12px; border: 0 solid var(--muted); border-right-width: 1px; }
@@ -73,3 +77,14 @@
 /* Seeding table: the heading row of each group. */
 .offs table.seeds tr.grp td { background: var(--stripe); font-weight: 400; font-size: .85rem; color: var(--muted); white-space: normal; }
 .offs table.seeds tr.grp b { color: var(--ink); }
+/* The copy of the bracket at the top of the Live page: a box that scrolls both ways, with the round names kept in view. */
+#mainevent .mehead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#mainevent .mehead h2 { margin-right: auto; }
+#mainevent .metoggle { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+#mainevent .brk { margin-top: 0; max-height: min(60vh, 560px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; }
+#mainevent .bracket { padding: 0 0 6px; }
+#mainevent .round h3 { position: sticky; top: 0; z-index: 1; margin-top: 0; border-radius: 0 0 8px 8px; }
+#mainevent .match .when b { color: #e0245e; }
+/* The loser's score is plain, so who won still reads on colour-filled rows; the time line stays on one line while live. */
+.offs .side.lost .sc { font-weight: 400; }
+.offs .match.live .when { white-space: nowrap; letter-spacing: -.02em; padding-inline: 6px; }

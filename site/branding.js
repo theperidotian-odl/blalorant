@@ -20,6 +20,9 @@
     return withBlack >= withWhite ? "#000000" : "#ffffff";
   }
 
+  /** Contrast ratio of two colours (WCAG): 4.5 or more reads well as text. */
+  function contrast(a, b) { var x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
   function cb() { return !!(window.Prefs && window.Prefs.colorblind()); }
 
   // The viewer's choices, in the page header: the team to follow and colorblind mode, saved on this device (theme.js).
@@ -192,6 +195,16 @@
       return "background:linear-gradient(90deg," + t.primary + " 0," + t.primary + " 88%," + sec + " 88%," + sec + " 100%);color:" + textOn(t.primary) + ";--on2:" + textOn(sec) + ";";
     },
     textOn: textOn,
+    /** Inline style for a team's row in a bracket (Peridot 12/23): the main colour as the fill, the second colour as the text
+     *  when it reads well on it (4.5 to 1), else black or white, and a second-colour stripe at the right edge. "" for a team
+     *  without colours. In colorblind mode the row stays on the page colours with both colours as a stripe at its left edge. */
+    rowStyle: function (id) {
+      var t = byId[id];
+      if (!t || !t.primary) return "";
+      var sec = t.secondary || t.primary;
+      if (cb()) return "border-left:5px solid " + t.primary + ";box-shadow:inset 4px 0 0 " + sec + ";";
+      return "background:" + t.primary + ";color:" + (contrast(t.primary, sec) >= 4.5 ? sec : textOn(t.primary)) + ";box-shadow:inset -5px 0 0 " + sec + ";";
+    },
     /** The team the viewer follows on this device ("" for none). */
     followed: function () { return window.Prefs ? window.Prefs.followed() : ""; },
     /** True when the game, row or team involves the followed team. Takes team ids or names. */

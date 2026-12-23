@@ -307,6 +307,8 @@
   if (!document.body.classList.contains("livepage")) return;
   view.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-focus]"); if (b) { e.preventDefault(); e.stopPropagation(); openFocus(b.getAttribute("data-focus")); } });
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
+  // The Main Event bracket on top is drawn apart from the matches, so a new round never redraws it.
+  window.OffSeason.livePanel(document.getElementById("mainevent"));
   function load() { return C.live().then(function (d) { data = d; loadedAt = Date.now(); lastHtml = ""; }); }
   B.ready.then(function () { return C.playersReady; }).then(load).then(function () {
     render();
