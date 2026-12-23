@@ -1,5 +1,179 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-R16-3",
+   "endMs": 1798057470000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Round of 16",
+   "t1": {
+    "id": "DRGR",
+    "name": "Draugr Gaming",
+    "emoji": "💀",
+    "colour": "#0096FF"
+   },
+   "t2": {
+    "id": "PSM",
+    "name": "Persimmon",
+    "emoji": "🍅",
+    "colour": "#FFA571"
+   },
+   "w": 2,
+   "wins": [
+    0,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Abyss",
+     "w": 2,
+     "sc": [
+      11,
+      13
+     ]
+    },
+    {
+     "map": "Lotus",
+     "w": 2,
+     "sc": [
+      8,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Katorade",
+    "agents": [
+     "Astra",
+     "Chamber"
+    ],
+    "r": 1.26,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "MJZUP-12",
+      "maps": [
+       1.27,
+       0.88
+      ],
+      "avg": 1.08
+     },
+     {
+      "name": "WKBDF-77",
+      "maps": [
+       1.01,
+       1.04
+      ],
+      "avg": 1.02
+     },
+     {
+      "name": "JMMUN-98",
+      "maps": [
+       0.76,
+       1.25
+      ],
+      "avg": 1
+     },
+     {
+      "name": "NSTMH-12",
+      "maps": [
+       1.26,
+       0.62
+      ],
+      "avg": 0.94
+     },
+     {
+      "name": "ULJHS-77",
+      "maps": [
+       0.7,
+       0.67
+      ],
+      "avg": 0.69
+     }
+    ],
+    [
+     {
+      "name": "Katorade",
+      "maps": [
+       1.21,
+       1.31
+      ],
+      "avg": 1.26
+     },
+     {
+      "name": "PhillipKDick",
+      "maps": [
+       0.83,
+       1.47
+      ],
+      "avg": 1.15
+     },
+     {
+      "name": "r0nny",
+      "maps": [
+       0.92,
+       1.31
+      ],
+      "avg": 1.12
+     },
+     {
+      "name": "another_sky",
+      "maps": [
+       1.27,
+       0.79
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "quakerOats",
+      "maps": [
+       0.77,
+       0.66
+      ],
+      "avg": 0.72
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Summit"
+    ],
+    [
+     2,
+     "ban",
+     "Bind"
+    ],
+    [
+     1,
+     "pick",
+     "Abyss"
+    ],
+    [
+     2,
+     "pick",
+     "Lotus"
+    ],
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Haven"
+    ],
+    [
+     0,
+     "decider",
+     "Corrode"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
