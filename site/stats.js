@@ -1,7 +1,7 @@
 // Stats. From finished matches: team records (matches, maps, rounds), maps (how often played, attack vs defence round wins)
 // and agent picks; official matches only, unless "Include recent exhibitions" is on (the last few hours of exhibitions in
 // the live data). Player ratings come from data/ratings.json (every official match and every exhibition, kept as they
-// finish): each player's average R rating (map rating / that map's average, as in the box on Live once a map ends) on each agent, for
+// finish): each player's average R rating (as in the box on Live once a map ends) on each agent, for
 // all maps and for each map, plus a leaderboard per meta agent. Ratings are public; proficiency is not.
 // Every table sorts by clicking a column header.
 (function () {
@@ -132,7 +132,7 @@
     var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
     poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
     var mapList = Object.keys(maps).sort();
-    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: the player’s map rating / the average of all ten players on that map, so 1.00 is average and higher is better), from every official match in the competition shown. Click a column header to sort.</p>';
+    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: it goes up with the rounds the team won and the player’s part in them; 1.00 is average and higher is better), from every official match in the competition shown. Click a column header to sort.</p>';
     h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
     mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
     if (sub === "agent") return byAgent(players, mapList, lo, hi);

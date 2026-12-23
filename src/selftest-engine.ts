@@ -208,12 +208,21 @@ console.log("original names OK");
 { // MVP: winning team's best average R rating.
   const { mvpOf } = await import("./discord.js");
   const fake = { w: 2, m: [
-    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [5, 5], p2: [9, 3] },
-    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Raze", null], ["D", "Omen", null]], p1: [5, 5], p2: [3, 9] },
-    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [4, 4], p2: [8, 4] },
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [5, 5], p2: [9, 3], sc: [11, 13] },
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Raze", null], ["D", "Omen", null]], p1: [5, 5], p2: [3, 9], sc: [13, 10] },
+    { l1: [["A", "Jett", null], ["B", "Sage", null]], l2: [["C", "Neon", null], ["D", "Omen", null]], p1: [4, 4], p2: [8, 4], sc: [5, 13] },
   ] } as unknown as LiveMatch;
   const v = mvpOf(fake)!; assert.equal(v.name, "C"); assert.deepEqual(v.agents, ["Neon", "Raze"]); assert.equal(v.maps, 3);
   assert.ok(v.r > 1);
+}
+{ // R rating follows the rounds: Astral Wardens 13-10 Perfect65 on Summit (12/23), where strengths alone looked like a rout.
+  const { rRatings } = await import("./ratings.js");
+  const avg = (r: number[]) => r.reduce((a, b) => a + b, 0) / r.length, near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  const p1 = [9.2, 8.7, 10.5, 8, 7.5], p2 = [7.7, 6, 6.9, 4.7, 4.7], [a, b] = rRatings({ p1, p2, sc: [13, 10] });
+  near(avg(a), 0.5 + 13 / 23); near(avg(b), 0.5 + 10 / 23); near(avg([...a, ...b]), 1);
+  assert.ok(p1.every((v, i) => p1.every((w, j) => (v > w) === (a[i]! > a[j]!))), "stronger players still rate higher than their teammates");
+  const [c, d] = rRatings({ p1, p2, sc: [11, 13] });
+  assert.ok(avg(c) < avg(d), "the team that won the map has the higher average, whatever the strengths");
 }
 console.log("MVP OK");
 { // Commissioner rolls: a replay that matches the saved strengths gives every player's roll and nudge; a changed sheet gives "Not recorded".
