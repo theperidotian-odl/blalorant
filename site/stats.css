@@ -29,8 +29,14 @@ details.rgrid > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .agcol { min-width: 0; }
 /* Agent tables line up and keep Avg in view (Peridot 12/22): fixed columns, long names cut with "…" (full name on hover). */
 table.st.fixed { table-layout: fixed; width: 100%; }
-table.st.fixed col.c-n { width: 2.2em; }
+table.st.fixed col.c-n { width: 2.8em; }
 table.st.fixed col.c-p { width: 38%; }
 table.st.fixed col.c-m { width: 3.6em; }
 table.st.fixed col.c-a { width: 4.2em; }
 table.st.fixed th, table.st.fixed td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "All agents" (every player's overall R): the button and its Top 10 card use the accent colour, like the pills. */
+.agbtn.allag, .lboards .lb h4.allag { background: var(--accent); color: var(--accent-ink); }
+.ratings.overall td.ags { min-width: 13em; white-space: normal; line-height: 1.9; }
+.ratings td.tm.cut { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* On a phone the team is cut short so Overall R shows without scrolling sideways. */
+@media (max-width: 600px) { .agcol .ratings td.tm.cut { max-width: 4em; } .ratings.overall th, .ratings.overall td { padding-left: 6px; padding-right: 6px; } }

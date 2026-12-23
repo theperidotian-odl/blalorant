@@ -79,33 +79,58 @@
     }).join("");
     return '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
   }
+  // Overall R across every agent (Peridot 12/23): the plain average over every map played, so an agent played more counts
+  // for more. Only players with MIN_MAPS maps get a rank; the rest follow without one.
+  var ALL = "all", MIN_MAPS = 5;
+  function byR(u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }
+  function overall(players) {
+    var list = players.map(function (p) { return { p: p, x: sumOf(p, null, null) }; }).filter(function (e) { return e.x; }).sort(byR);
+    return { ranked: list.filter(function (e) { return e.x[1] >= MIN_MAPS; }), rest: list.filter(function (e) { return e.x[1] < MIN_MAPS; }) };
+  }
+  function agentsPlayed(p) {
+    var n = {};
+    Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { n[a] = (n[a] || 0) + p.r[m][a][1]; }); });
+    return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || a.localeCompare(b); }).map(function (a) { return [a, n[a]]; });
+  }
+  function allAgents(players, maps, lo, hi) {
+    var o = overall(players);
+    var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>Overall R</th><th>Agents played</th>' + maps.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
+    var body = o.ranked.concat(o.rest).map(function (e, i) {
+      var ags = agentsPlayed(e.p), rank = i < o.ranked.length ? '<td data-v="' + (i + 1) + '">' + (i + 1) + "</td>" : '<td class="muted">–</td>';
+      return "<tr>" + rank + '<th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm cut" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
+        '<td class="ags" data-v="' + ags.length + '">' + ags.map(function (a) { return C.agentChip(a[0], "×" + a[1]); }).join(" ") + "</td>" +
+        maps.map(function (m) { return heatCell(sumOf(e.p, m, null), lo, hi); }).join("") + "</tr>";
+    }).join("");
+    return '<section class="agcol"><h3 class="agtitle">All agents player ratings</h3><div class="wrap"><table class="st ratings overall"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
+  }
   function leaderboards(players, lo, hi) {
     var ags = meta.length ? meta : [];
     if (!ags.length) return "";
-    return '<p class="muted small">Players ranked by average rating on each agent in the comps (all maps). Top 10.</p><div class="lboards">' +
-      ags.map(function (a) {
-        var list = players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; })
-          .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }).slice(0, 10);
+    return '<p class="muted small">Players ranked by average rating across all agents (at least ' + MIN_MAPS + ' maps played), then on each agent in the comps (all maps). Top 10.</p><div class="lboards">' +
+      [ALL].concat(ags).map(function (a) {
+        var all = a === ALL, list = (all ? overall(players).ranked : players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; }).sort(byR)).slice(0, 10);
         var body = list.length ? list.map(function (e, i) { return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + "</td>" + heatCell(e.x, lo, hi) + "</tr>"; }).join("")
-          : '<tr><td colspan="4" class="muted">Nobody has played ' + esc(a) + " yet.</td></tr>";
-        return '<section class="lb"><h4 style="' + C.agentStyle(a) + '">' + esc(a) + '</h4><div class="wrap"><table class="st ratings fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-a"></colgroup><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
+          : '<tr><td colspan="4" class="muted">Nobody has played ' + (all ? MIN_MAPS + " maps" : esc(a)) + " yet.</td></tr>";
+        return '<section class="lb"><h4' + (all ? ' class="allag">All agents' : ' style="' + C.agentStyle(a) + '">' + esc(a)) + '</h4><div class="wrap"><table class="st ratings fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-a"></colgroup><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
       }).join("") + "</div>";
   }
   // "Player Ratings by Agent" (Peridot 12/22): pick a meta agent, see every player who has played it, best first, with
-  // their average on each map.
+  // their average on each map. "All agents" (Peridot 12/23) opens first: every player's overall R.
   var AKEY = "blalorant.statagent";
   function byAgent(players, mapList, lo, hi) {
     var ags = meta.length ? meta : [];
     if (!ags.length) return '<p class="muted">No meta agents yet.</p>';
     try { if (!agentSel.length) agentSel = (sessionStorage.getItem(AKEY) || "").split(",").filter(Boolean); } catch (e) {}
     agentSel = agentSel.filter(function (a) { return ags.indexOf(a) >= 0; });
-    if (!agentSel.length) agentSel = [ags[0]];
-    var btns = '<div class="agpick" aria-label="Agents: turn on one or several">' + ags.map(function (a) { var on = agentSel.indexOf(a) >= 0; return '<button type="button" class="agbtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>" +
-      '<p class="muted small">Turn on one agent for its own page, or several to compare them side by side. Average R rating (1.00 = map average), best first. Click a column header to sort.</p>';
+    if (!agentSel.length) agentSel = [ALL];
+    var every = agentSel[0] === ALL;
+    var btns = '<div class="agpick" aria-label="Agents: all, or turn on one or several"><button type="button" class="agbtn allag' + (every ? " on" : "") + '" aria-pressed="' + every + '" data-agent="' + ALL + '">All agents</button>' + ags.map(function (a) { var on = agentSel.indexOf(a) >= 0; return '<button type="button" class="agbtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>" +
+      '<p class="muted small">' + (every ? "Every player’s average R rating over all the maps they played, on any agent (1.00 = average), best first. Players with fewer than " + MIN_MAPS + " maps are listed last, without a rank. Turn on an agent for its own page. Click a column header to sort."
+        : "Turn on one agent for its own page, or several to compare them side by side. Average R rating (1.00 = map average), best first. Click a column header to sort.") + "</p>";
+    if (every) return btns + allAgents(players, mapList, lo, hi);
     var one = agentSel.length === 1;
     function table(ag) {
-      var list = players.map(function (p) { return { p: p, x: sumOf(p, null, ag) }; }).filter(function (e) { return e.x; })
-        .sort(function (u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; });
+      var list = players.map(function (p) { return { p: p, x: sumOf(p, null, ag) }; }).filter(function (e) { return e.x; }).sort(byR);
       var title = '<h3 class="agtitle"><span class="agent-chip" style="' + C.agentStyle(ag) + '">' + esc(ag) + "</span> player ratings</h3>";
       if (!list.length) return '<section class="agcol">' + title + '<p class="muted">Nobody has played ' + esc(ag) + " yet.</p></section>";
       var maps = one ? mapList : [];
@@ -205,7 +230,9 @@
       if (b.hasAttribute("data-season")) { season = b.getAttribute("data-season"); comp = ""; }
       else if (b.hasAttribute("data-comp")) comp = b.getAttribute("data-comp");
       else if (b.hasAttribute("data-sub")) sub = b.getAttribute("data-sub");
-      else { var ag = b.getAttribute("data-agent"), i = agentSel.indexOf(ag); if (i < 0) agentSel.push(ag); else if (agentSel.length > 1) agentSel.splice(i, 1); }
+      else { var ag = b.getAttribute("data-agent"), i = agentSel.indexOf(ag);
+        // "All agents" stands alone: it turns the others off, an agent turns it off, and turning the last agent off brings it back.
+        if (ag === ALL) agentSel = [ALL]; else if (i < 0) agentSel = agentSel.filter(function (a) { return a !== ALL; }).concat(ag); else { agentSel.splice(i, 1); if (!agentSel.length) agentSel = [ALL]; } }
       try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); sessionStorage.setItem(BKEY, sub); sessionStorage.setItem(AKEY, agentSel.join(",")); } catch (x) {}
       render(all);
     };
