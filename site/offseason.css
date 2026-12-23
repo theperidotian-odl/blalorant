@@ -73,3 +73,11 @@
 /* Seeding table: the heading row of each group. */
 .offs table.seeds tr.grp td { background: var(--stripe); font-weight: 400; font-size: .85rem; color: var(--muted); white-space: normal; }
 .offs table.seeds tr.grp b { color: var(--ink); }
+/* The copy of the bracket at the top of the Live page: a box that scrolls both ways, with the round names kept in view. */
+#mainevent .mehead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#mainevent .mehead h2 { margin-right: auto; }
+#mainevent .metoggle { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+#mainevent .brk { margin-top: 0; max-height: min(60vh, 560px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; }
+#mainevent .bracket { padding: 0 0 6px; }
+#mainevent .round h3 { position: sticky; top: 0; z-index: 1; margin-top: 0; border-radius: 0 0 8px 8px; }
+#mainevent .match .when b { color: #e0245e; }
