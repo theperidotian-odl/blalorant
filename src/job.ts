@@ -5,7 +5,7 @@
 // Run: npm run job   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { exhibitionMatches, exhStats, LIVE_AHEAD, LIVE_BACK, secretFrom } from "./build.js";
+import { exhibitionMatches, exhStats, LIVE_AHEAD, LIVE_BACK, renamed, secretFrom } from "./build.js";
 import { addExhibitions, readExh, writeExh } from "./ratings.js";
 import { queueResult } from "./discord.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
@@ -39,12 +39,17 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     if (!locks.hours.has(h)) byHour.set(h, [...(byHour.get(h) ?? []), m]);
   }
   for (const [h, ms] of byHour) { lockHour(secret, h, ms); locks.hours.set(h, ms); locked++; }
+  // Player renames: remember every name each pack player has had, so saved matches show their current name. Done before
+  // results are queued, so a match locked under an old name is posted to Discord under the current one.
+  const names = readNames(), packRows = await sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]);
+  const newNames = packRows.length > 1 && trackNames(names, packRows);
+  if (newNames) writeNames(names);
   const played = officialMatches(sched, league, secret, clock, frozen, now, (s) => warnings.push(s));
   for (const m of played) {
     if (frozen.has(m.k) || m.e > now) continue;
     freeze(m);
     const o = sched.find((x) => x.id === m.k)!;
-    queueResult(m, o, teams);
+    queueResult(renamed([m], packRows, [])[0]!, o, teams);
     done.push(m.k);
   }
   // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
@@ -60,13 +65,9 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   if (added) writeExh(exhR);
   // Match history: keep every finished exhibition forever (only locked hours: those are the ones actually shown).
   const kept = keepExhibitions([...locks.hours.values()].flat(), now);
-  // Player renames: remember every name each pack player has had, so saved matches show their current name.
-  const names = readNames(), packRows = await sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]);
-  const renamed = packRows.length > 1 && trackNames(names, packRows);
-  if (renamed) writeNames(names);
   const pruned = pruneLocks(locks, new Set([...frozen.keys(), ...done]), now);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
-  return { changed: renamed || done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
+  return { changed: newNames || done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
 }
 
 async function main(): Promise<void> {
