@@ -67,8 +67,8 @@
   }
 
   function side(s, m, i, fol) {
-    var won = m.w === i + 1, lost = m.w && !won;
-    return '<div class="side' + (won ? " won" : lost ? " lost" : "") + (s.id && s.id === fol ? " mine" : "") + '"><span class="sd">' + (s.id && s.seed ? s.seed : "") + '</span><span class="tn"' + (s.id ? ' title="' + esc(name(s.id)) + '"' : "") + ">" + place(s) + "</span>" +
+    var won = m.w === i + 1, lost = m.w && !won, st = s.id ? B.rowStyle(s.id) : "";
+    return '<div class="side' + (won ? " won" : lost ? " lost" : "") + (s.id && s.id === fol ? " mine" : "") + (st ? " tc" : "") + '"' + (st ? ' style="' + st + '"' : "") + '><span class="sd">' + (s.id && s.seed ? s.seed : "") + '</span><span class="tn"' + (s.id ? ' title="' + esc(name(s.id)) + '"' : "") + ">" + place(s) + "</span>" +
       (m.wins ? '<span class="sc">' + m.wins[i] + "</span>" : "") + "</div>";
   }
   // The bracket itself. On the Live page (onLive) "Live now" is plain text, since the match is already on that page.
