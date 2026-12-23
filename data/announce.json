@@ -1,5 +1,196 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-R32-3",
+   "endMs": 1798039950000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Round of 32",
+   "t1": {
+    "id": "MUCK",
+    "name": "Luh Schmuck",
+    "emoji": "👹",
+    "colour": "#000000"
+   },
+   "t2": {
+    "id": "PI",
+    "name": "Pi Division",
+    "emoji": "🥧"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    1
+   ],
+   "maps": [
+    {
+     "map": "Sunset",
+     "w": 2,
+     "sc": [
+      6,
+      13
+     ]
+    },
+    {
+     "map": "Lotus",
+     "w": 1,
+     "sc": [
+      13,
+      7
+     ]
+    },
+    {
+     "map": "Abyss",
+     "w": 1,
+     "sc": [
+      13,
+      7
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "EMOKP-42",
+    "agents": [
+     "Sova",
+     "Viper"
+    ],
+    "r": 1.26,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "EMOKP-42",
+      "maps": [
+       1.34,
+       1.14,
+       1.31
+      ],
+      "avg": 1.26
+     },
+     {
+      "name": "CPCYE-84",
+      "maps": [
+       0.87,
+       1.28,
+       1.26
+      ],
+      "avg": 1.14
+     },
+     {
+      "name": "HVTRA-67",
+      "maps": [
+       0.98,
+       1.16,
+       0.89
+      ],
+      "avg": 1.01
+     },
+     {
+      "name": "VPWMO-19",
+      "maps": [
+       0.97,
+       0.83,
+       0.93
+      ],
+      "avg": 0.91
+     },
+     {
+      "name": "XOKIT-59",
+      "maps": [
+       0.88,
+       0.88,
+       0.66
+      ],
+      "avg": 0.81
+     }
+    ],
+    [
+     {
+      "name": "Airconwincon",
+      "maps": [
+       1.58,
+       0.87,
+       1.42
+      ],
+      "avg": 1.29
+     },
+     {
+      "name": "Jusforu",
+      "maps": [
+       0.82,
+       1.21,
+       1.01
+      ],
+      "avg": 1.01
+     },
+     {
+      "name": "Mixin",
+      "maps": [
+       1.16,
+       1.05,
+       0.73
+      ],
+      "avg": 0.98
+     },
+     {
+      "name": "Maplewill",
+      "maps": [
+       0.78,
+       0.83,
+       0.82
+      ],
+      "avg": 0.81
+     },
+     {
+      "name": "OMO",
+      "maps": [
+       0.63,
+       0.76,
+       0.99
+      ],
+      "avg": 0.79
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Corrode"
+    ],
+    [
+     2,
+     "ban",
+     "Bind"
+    ],
+    [
+     1,
+     "pick",
+     "Sunset"
+    ],
+    [
+     2,
+     "pick",
+     "Lotus"
+    ],
+    [
+     1,
+     "ban",
+     "Haven"
+    ],
+    [
+     2,
+     "ban",
+     "Summit"
+    ],
+    [
+     0,
+     "decider",
+     "Abyss"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
