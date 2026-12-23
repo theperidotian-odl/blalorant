@@ -124,7 +124,7 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   if (p.ratings) {
     // One line per player, no table: Discord on phones wraps code blocks, so nothing may depend on columns lining up
     // (Peridot 12/22). Average in bold, then each map played with its emoji.
-    lines.push("", "**R rating**");
+    lines.push(""); // no "R rating" label (Peridot 12/22)
     [p.t1, p.t2].forEach((t, k) => {
       if (k) lines.push("");
       lines.push(`${t.emoji ? t.emoji + " " : ""}__**${t.name}**__`);
@@ -134,7 +134,7 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
       });
     });
   }
-  if (p.mvp) lines.push("", `⭐ **MVP:** ${winner.emoji ? winner.emoji + " " : ""}${p.mvp.name} (${p.mvp.agents.join(", ")}) · ${p.mvp.r.toFixed(2)} R`);
+  if (p.mvp) lines.push("", `⭐ **MVP:** ${winner.emoji ? winner.emoji + " " : ""}${p.mvp.name} (${p.mvp.agents.join(", ")}) · ${p.mvp.r.toFixed(2)}`);
   return {
     ...(top || test ? { author: { name: `${test ? "Test post · " : ""}${top}` } } : {}),
     title: `${lbl(p.t1)} ${p.wins[0]}–${p.wins[1]} ${p.t2.name}${p.t2.emoji ? " " + p.t2.emoji : ""}`,
