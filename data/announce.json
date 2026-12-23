@@ -1,5 +1,177 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "20261222-TAN-SDP",
+   "endMs": 1797988890000,
+   "competition": "Saturnalia Showdown",
+   "stage": "NPC seeding round 2",
+   "t1": {
+    "id": "TAN",
+    "name": "Team Tangerine",
+    "emoji": "🍊"
+   },
+   "t2": {
+    "id": "SDP",
+    "name": "Serendipity Summit",
+    "emoji": "⛰️"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    0
+   ],
+   "maps": [
+    {
+     "map": "Bind",
+     "w": 1,
+     "sc": [
+      13,
+      7
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 1,
+     "sc": [
+      13,
+      6
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "OPAL",
+    "agents": [
+     "Viper",
+     "Omen"
+    ],
+    "r": 1.26,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "OPAL",
+      "maps": [
+       0.93,
+       1.58
+      ],
+      "avg": 1.26
+     },
+     {
+      "name": "Georgian",
+      "maps": [
+       1.48,
+       0.99
+      ],
+      "avg": 1.23
+     },
+     {
+      "name": "AVVVALANCHE",
+      "maps": [
+       1.26,
+       1.03
+      ],
+      "avg": 1.15
+     },
+     {
+      "name": "Uddermadnes",
+      "maps": [
+       1.17,
+       0.9
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "Strix",
+      "maps": [
+       0.58,
+       1.12
+      ],
+      "avg": 0.85
+     }
+    ],
+    [
+     {
+      "name": "AFED",
+      "maps": [
+       1.11,
+       1.12
+      ],
+      "avg": 1.12
+     },
+     {
+      "name": "Axolotl",
+      "maps": [
+       1.01,
+       0.88
+      ],
+      "avg": 0.95
+     },
+     {
+      "name": "Syckomode",
+      "maps": [
+       1.04,
+       0.74
+      ],
+      "avg": 0.89
+     },
+     {
+      "name": "Qozybear",
+      "maps": [
+       0.56,
+       1.02
+      ],
+      "avg": 0.79
+     },
+     {
+      "name": "Whattabouttaaa",
+      "maps": [
+       0.87,
+       0.62
+      ],
+      "avg": 0.75
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Lotus"
+    ],
+    [
+     1,
+     "pick",
+     "Bind"
+    ],
+    [
+     2,
+     "pick",
+     "Haven"
+    ],
+    [
+     1,
+     "ban",
+     "Summit"
+    ],
+    [
+     2,
+     "ban",
+     "Corrode"
+    ],
+    [
+     0,
+     "decider",
+     "Abyss"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
