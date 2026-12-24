@@ -1,0 +1,36 @@
+/* The Archive page. It shares the event look of OFF//SEASON (offseason.css) and the folding lists of Schedule (schedule.css). */
+.arch .ar-format { max-width: 820px; margin: 6px 0 12px; }
+.arch .ar-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+.arch .ar-facts .wide { grid-column: 1 / -1; }
+.arch .prize p.muted { font-size: .88rem; margin-top: 2px; }
+.ar-comp { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0; }
+.arch table.seeds td.pl span { display: inline-block; margin-right: 14px; font-weight: 400; }
+.arch table.seeds td.pl .idcard { margin: 0; }
+.arch table.seeds td.mg { font-weight: 400; }
+.arch table.ar-ros { width: 100%; }
+.arch table.ar-ros td.l { white-space: normal; }
+.arch table.ar-ros td.mg { white-space: nowrap; }
+.arch p.small { margin-bottom: 8px; }
+.arch table.seeds td.pl span { white-space: nowrap; }
+.ar-ros .mg-m { display: none; }
+.ar-ms { list-style: none; margin: 0; padding: 0 12px 6px; }
+.ar-m { padding: 9px 4px; border-top: 1px solid var(--line); }
+.ar-m.mine { background: var(--follow); box-shadow: inset 4px 0 0 var(--accent); padding-left: 10px; }
+.ar-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.ar-line .a { text-align: right; }
+.ar-line .sc { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ar-line .won { font-weight: 800; }
+.ar-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; margin-top: 5px; font-size: .85rem; }
+.ar-sub .muted { margin: 0; }
+.ar-sub .hmap { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .arch .ar-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arch .ar-facts .prize { padding: 10px 12px; }
+  .arch .ar-facts .prize:nth-child(3) { grid-column: 1 / -1; }
+  /* On a phone the manager goes under the team, so the players fit without scrolling sideways. */
+  .ar-ros .mg { display: none; }
+  .ar-ros .mg-m { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); }
+  .arch table.ar-maps { width: 100%; }
+  .arch table.seeds td.pl span { margin-right: 8px; }
+  .ar-ms { padding: 0 6px 6px; }
+}
