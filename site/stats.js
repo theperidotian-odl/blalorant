@@ -9,7 +9,7 @@
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
   var withExh = false, ratingsData = null, meta = [], poolMaps = [];
   function tname(id) { var t = id && B.byId(id); return t ? t.name : id || "Free agent"; }
-  function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + esc(t ? t.name : id); }
+  function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + C.teamName(id); }
   function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "–"; }
   function table(head, rows, cls) {
     return '<div class="wrap"><table class="st' + (cls ? " " + cls : "") + '"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blalorant</title>
-<meta name="description" content="Blalorant: a simulated Valorant league, played out in real time. Sign up as a manager for the Saturnalia Showdown, Dec 22-23.">
-<link rel="stylesheet" href="style.css?v=20261222r">
+<meta name="description" content="Blalorant: a simulated Valorant league, played out in real time. Watch matches live, follow a team, or sign up as a manager.">
+<link rel="stylesheet" href="style.css?v=20261223b">
 <script src="theme.js"></script>
-<link rel="stylesheet" href="home.css?v=2">
+<link rel="stylesheet" href="home.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -20,15 +20,14 @@
   <p class="kicker">Blalorant</p>
   <h2 class="headline">Welcome to Blalorant. We hope you survive the experience.</h2>
   <p class="lede">Valorant by way of Blaseball, Bloverwatch, Blasketball, and Blinning Eleven. Managers build their teams from packs of players, and every match is played out round by round in real time by a simulator, so everyone watches the same match at the same moment.</p>
-  <p class="cta"><a class="btn" href="https://docs.google.com/forms/d/1EXUvMRDHle523C4mDPuswHNj8NqW_sYYYs1xoPvpoTA/viewform" target="_blank" rel="noopener">📝 Sign up as a manager</a> <a class="btn ghost" href="rosters.html">👥 See the teams</a></p>
+  <p class="cta"><a class="btn" href="live.html">📺 Watch live games</a> <a class="btn ghost" href="schedule.html">🗓️ See the schedule</a> <a class="btn ghost" href="https://docs.google.com/forms/d/1EXUvMRDHle523C4mDPuswHNj8NqW_sYYYs1xoPvpoTA/viewform" target="_blank" rel="noopener">📝 Sign up as a manager</a></p>
 </section>
 
 <section class="event" aria-labelledby="h-event">
-  <p class="kicker">Next event</p>
+  <p class="kicker" id="ev-kicker">Event</p>
   <h2 id="h-event">❄️ The Saturnalia Showdown</h2>
-  <p class="when">Tuesday, December 22 and Wednesday, December 23</p>
+  <p class="when">Tue, Dec 22 and Wed, Dec 23</p>
   <div class="countdown" id="countdown" aria-live="off"><span class="muted">Loading…</span></div>
-  <p class="muted small">Managers are signing up and building their teams now. Want in? <a href="https://docs.google.com/forms/d/1EXUvMRDHle523C4mDPuswHNj8NqW_sYYYs1xoPvpoTA/viewform" target="_blank" rel="noopener">Sign up here</a>.</p>
 </section>
 
 <section aria-labelledby="h-teams">
@@ -39,20 +38,20 @@
 <section aria-labelledby="h-watch">
   <h2 id="h-watch">📺 How to watch a match live</h2>
   <ol class="steps">
-    <li><span class="ico" aria-hidden="true">1️⃣</span><div><b>Open <a href="live.html">Live Games</a>.</b> A match appears when its map veto starts and stays up until its last map is decided.</div></li>
-    <li><span class="ico" aria-hidden="true">2️⃣</span><div><b>Pick your team.</b> Use the menu at the top of any page. Their matches get highlighted. Your browser remembers the pick.</div></li>
-    <li><span class="ico" aria-hidden="true">3️⃣</span><div><b>Settle in.</b> Each card shows the veto, the maps, the round score of the map being played, both teams' agents, and every round as it happens.</div></li>
+    <li><span class="ico" aria-hidden="true">1️⃣</span><div><b>Open <a href="live.html">Live Games</a>.</b> A match appears when its map veto starts, and stays up until the end of the hour it finishes in.</div></li>
+    <li><span class="ico" aria-hidden="true">2️⃣</span><div><b>Pick your team.</b> Use “Your team” at the top of any page. Their matches get highlighted. Your browser remembers the pick.</div></li>
+    <li><span class="ico" aria-hidden="true">3️⃣</span><div><b>Settle in.</b> Each card shows the veto, both teams’ agents, the score of every map, and every round as it happens.</div></li>
+    <li><span class="ico" aria-hidden="true">4️⃣</span><div><b>Look closer.</b> 📊 opens the box score, with every player’s rating. ⛶ fills the screen with one match.</div></li>
   </ol>
 </section>
 
 <section aria-labelledby="h-format">
-  <h2 id="h-format">🏆 The format</h2>
+  <h2 id="h-format">🏆 How it works</h2>
   <ul class="feats">
-    <li><span class="ico" aria-hidden="true">🗓️</span><div><b>The Saturnalia Showdown plays on Tuesday Dec 22 and Wednesday Dec 23.</b> Every time on the site is in your own time zone.</div></li>
     <li><span class="ico" aria-hidden="true">🥇</span><div><b>Best of 3 maps.</b> The grand final is best of 5.</div></li>
     <li><span class="ico" aria-hidden="true">🚫</span><div><b>Map veto.</b> Team 1 (the higher seed) bans first: ban, ban, pick, pick, ban, ban, and the last map left is the decider.</div></li>
     <li><span class="ico" aria-hidden="true">🔁</span><div><b>First to 13 rounds.</b> Sides swap after round 12. At 12–12 it goes to overtime, and the first team two rounds ahead wins the map.</div></li>
-    <li><span class="ico" aria-hidden="true">⏱️</span><div><b>About 30 minutes a match.</b> Each round takes 30 seconds, with a minute's break between maps.</div></li>
+    <li><span class="ico" aria-hidden="true">⏱️</span><div><b>About 30 minutes a match.</b> Each round takes 30 seconds, with a minute’s break between maps.</div></li>
   </ul>
 </section>
 
@@ -65,10 +64,22 @@
     <li><span class="ico" aria-hidden="true">🔁</span><div><b>Rounds are played.</b> One by one, until a team reaches 13 or wins overtime.</div></li>
   </ol>
 </section>
+<section aria-labelledby="h-where">
+  <h2 id="h-where">🧭 Where to find things</h2>
+  <dl class="where">
+    <div><dt><a href="live.html">Live Games</a></dt><dd>Matches being played now, what is up next, and the latest results.</dd></div>
+    <div><dt><a href="schedule.html">Schedule</a></dt><dd>Every match with its start time, the event’s bracket, and 🎥 recaps of finished matches.</dd></div>
+    <div><dt><a href="rosters.html">Team Rosters</a></dt><dd>Each team’s players, and the agents they play on every map.</dd></div>
+    <div><dt><a href="meta.html">Meta</a></dt><dd>The comps played on each map.</dd></div>
+    <div><dt><a href="stats.html">Stats</a></dt><dd>Player ratings by agent and by map, and team records.</dd></div>
+    <div><dt><a href="myteam.html">My Team</a></dt><dd>For managers: sign in with your code for your players, packs and the shop.</dd></div>
+  </dl>
+  <p class="muted small">Times are in your time zone.</p>
+</section>
 
 </main>
-<script src="common.js?v=20" defer></script>
+<script src="common.js?v=21" defer></script>
 <script src="branding.js?v=5" defer></script>
-<script src="home.js?v=1" defer></script>
+<script src="home.js?v=2" defer></script>
 </body>
 </html>

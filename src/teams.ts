@@ -21,7 +21,7 @@ export async function teamsFromSheet(sheet: SheetsApi): Promise<{ teams: BrandTe
     if (!code || !name) { warnings.push(`Teams row ${row} needs both a code and a name; it was left out.`); return; }
     if (seen.has(code)) { warnings.push(`Teams row ${row}: the code ${code} is used twice; the second one was left out.`); return; }
     seen.add(code);
-    const colour = (c: string, what: string) => { if (c && !HEX.test(c)) { warnings.push(`Teams row ${row} (${code}): ${what} colour "${c}" is not #rrggbb; it was ignored.`); return ""; } return c.toUpperCase(); };
+    const colour = (c: string, what: string) => { if (c && !HEX.test(c)) { warnings.push(`Teams row ${row} (${code}): ${what} color "${c}" is not #rrggbb; it was ignored.`); return ""; } return c.toUpperCase(); };
     teams.push({ id: code, name, emoji, primary: colour(primary, "primary"), secondary: colour(secondary, "secondary"), competition, region, ...(manager ? { manager } : {}) });
   });
   return { teams, warnings };

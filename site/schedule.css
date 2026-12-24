@@ -23,7 +23,7 @@ table.sched2 th { text-align: left; font-size: .8rem; color: var(--muted); paddi
 table.sched2 td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.sched2 tr:last-child td { border-bottom: 0; }
 table.sched2 .st { white-space: nowrap; }
-table.sched2 .st .dd { display: block; font-size: .8rem; color: var(--muted); }
+table.sched2 .st .dd::after { content: " ·"; }
 table.sched2 th.t1, table.sched2 td.t1 { text-align: right; }
 table.sched2 .tm { white-space: nowrap; }
 table.sched2 .sc { text-align: center; white-space: nowrap; }
@@ -33,11 +33,10 @@ table.sched2 .act { text-align: right; white-space: nowrap; }
 table.sched2 tr.mine td { background: var(--hover, rgba(0,0,0,.04)); }
 table.sched2 tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 a.livenow { font-weight: 700; font-size: .85rem; padding: 4px 12px; border-radius: 999px; background: #e0245e; color: #fff; text-decoration: none; }
-.tpick { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; margin: 8px 0 2px; }
-.tpick select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
-button.recap { font: inherit; font-weight: 700; font-size: .85rem; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); color: var(--ink, #111); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-button.recap:hover, button.recap:focus-visible { border-color: currentColor; }
-button.recap::before { content: "▶ "; font-size: .75em; }
+.tpick { display: inline-flex; max-width: 100%; white-space: nowrap; gap: 8px; align-items: center; font-weight: 700; margin: 8px 0 2px; }
+.tpick select { font: inherit; min-width: 0; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+a.recap { display: inline-block; font: inherit; text-decoration: none; font-weight: 700; font-size: 1rem; line-height: 1.3; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line, #ccc); background: var(--panel, #fff); color: var(--ink, #111); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+a.recap:hover, a.recap:focus-visible { border-color: currentColor; }
 table.sched2 thead th { color: var(--accent-ink, #fff); }
 table.sched2 td.st { text-align: left; }
 table.sched2 .stg-m { display: none; }
@@ -46,8 +45,10 @@ table.sched2 .stg-m { display: none; }
   table.sched2 th:nth-child(5), table.sched2 td.stg { display: none; }
   table.sched2 .stg-m { display: block; font-size: .72rem; color: var(--muted); white-space: normal; }
   table.sched2 td, table.sched2 th { padding: 7px 4px; font-size: .85rem; }
+  table.sched2 .st .dd { display: block; font-size: .8rem; color: var(--muted); }
+  table.sched2 .st .dd::after { content: none; }
   table.sched2 .tm { white-space: normal; }
-  table.sched2 button.recap { padding: 3px 9px; font-size: .78rem; }
+  table.sched2 a.recap { padding: 3px 9px; font-size: .78rem; }
   table.sched2 a.livenow { padding: 3px 8px; font-size: .75rem; }
 }
 /* Match history (12/19) */
@@ -56,10 +57,10 @@ table.sched2 .stg-m { display: none; }
 .htag.exh { background: color-mix(in srgb, var(--muted, #888) 22%, transparent); color: var(--ink); }
 .htag.off { background: var(--accent); color: var(--accent-ink, #fff); }
 table.hist td.hres { white-space: nowrap; }
-table.hist td.hres.w b { color: #2e9e5b; } table.hist td.hres.l b { color: #d64545; }
+table.hist td.hres.w b { color: var(--win); } table.hist td.hres.l b { color: #d64545; }
 table.hist .hmaps { white-space: nowrap; }
 .hmap { display: inline-block; font-size: .8rem; padding: 1px 7px; margin: 1px 4px 1px 0; border-radius: 6px; border: 1px solid var(--line); }
-.hmap.w { border-color: #2e9e5b; } .hmap.l { opacity: .75; }
+.hmap.w { border-color: var(--win); } .hmap.l { opacity: .75; }
 button.hmore { font: inherit; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 table.hist td, table.hist th { text-align: left !important; }
 table.hist td.act, table.hist:not(.hst) th:last-child { text-align: right !important; }

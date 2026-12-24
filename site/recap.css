@@ -1,0 +1,7 @@
+/* The recap page: a finished match's card, with the final score as the heading. */
+.rc-back { margin: 8px 0 0; }
+.rc-back a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.rc-head { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; }
+.rc-head h2 { margin: 0; min-width: 0; }
+button.pill.dice { font: inherit; font-weight: 700; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.rc-back, .rc-head { max-width: 976px; margin-left: auto; margin-right: auto; }

@@ -4,7 +4,7 @@
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, data = null;
   function name(id) { var t = B.byId(id); return t ? t.name : id; }
-  function tl(id) { var mk = B.mark(id); return (mk ? mk + " " : "") + (B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : "") + esc(name(id)); }
+  function tl(id) { var mk = B.mark(id); return (mk ? mk + " " : "") + (B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : "") + C.teamName(id); }
   function diff(a, b) { var d = a - b; return d > 0 ? "+" + d : d < 0 ? "−" + -d : "0"; }
 
   var PRIZES = '<section class="prizes" aria-label="Prizes">' +
@@ -34,12 +34,12 @@
   // A place in the bracket: the team, or the seed or the match it comes from while the team isn't known.
   function place(s) { return s.id ? tl(s.id) : '<span class="tbd">' + (s.seed ? "Seed " + s.seed : s.from ? "Winner of match " + s.from : "TBD") + "</span>"; }
 
-  // ---- The two full schedules (Peridot 12/21): every match with its time, by round; scores and Recaps as they finish ----
+  // ---- The two full schedules (Peridot 12/21): every match with its time, by round; scores and recap links as they finish ----
   // m: { k, s, bo, n (bracket match number), a, b (places) }
   function srow(m, res, fol) {
     var r = res[m.k], x = r && m.a.id && r.t1.id !== m.a.id ? 1 : 0, w = r ? (r.w - 1 === x ? 1 : 2) : 0;
     var live = !r && m.a.id && m.b.id && m.s <= C.now();
-    var act = r ? '<button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button>' : live ? '<a class="pill livenow" href="live.html">Live now</a>' : '<span class="muted">Bo' + m.bo + "</span>";
+    var act = r ? C.recapLink(m.k, m.a.id, m.b.id) : live ? '<a class="pill livenow" href="live.html">Live now</a>' : '<span class="muted">Bo' + m.bo + "</span>";
     var seed = function (s) { return m.n && s.id && s.seed ? ' <span class="sn">' + s.seed + "</span> " : ""; };
     return '<tr class="' + (fol && (m.a.id === fol || m.b.id === fol) ? "mine" : "") + '"><td class="st">' + esc(C.clock(m.s)) + (m.n ? '<span class="mn">Match ' + m.n + "</span>" : "") + "</td>" +
       '<td class="t1' + (w === 1 ? " won" : "") + '">' + seed(m.a) + place(m.a) + '</td><td class="sc">' + (r ? "<b>" + r.wins[x] + "–" + r.wins[1 - x] + "</b>" : '<span class="muted">vs</span>') +

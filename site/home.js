@@ -3,15 +3,16 @@
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc;
   var EVENT_START = Date.UTC(2026, 11, 22, 5), EVENT_END = Date.UTC(2026, 11, 24, 5); // Dec 22-23, Eastern
-  var cd = document.getElementById("countdown"), teamsBox = document.getElementById("teams"), start = EVENT_START, known = false;
+  var cd = document.getElementById("countdown"), teamsBox = document.getElementById("teams"), start = EVENT_START, known = false, over = false, kicker = document.getElementById("ev-kicker");
 
   function tick() {
     var t = C.now(), d = start - t;
-    if (t >= EVENT_END) { cd.innerHTML = '<span class="cd-done">The Showdown is over. See the <a href="schedule.html">results</a>.</span>'; return; }
+    if (over || t >= EVENT_END) { kicker.textContent = "Latest event"; cd.innerHTML = '<span class="cd-done">The Showdown is over. See the <a href="schedule.html">results</a>.</span>'; return; }
+    kicker.textContent = d <= 0 ? "On now" : "Next event";
     if (d <= 0) { cd.innerHTML = '<a class="btn" href="live.html">🔴 The Showdown is on: watch live</a>'; return; }
     var s = Math.floor(d / 1000), parts = [[Math.floor(s / 86400), "days"], [Math.floor(s / 3600) % 24, "hours"], [Math.floor(s / 60) % 60, "minutes"], [s % 60, "seconds"]];
     cd.innerHTML = parts.map(function (p) { return '<div class="cd-unit"><b>' + p[0] + "</b><span>" + (p[0] === 1 ? p[1].slice(0, -1) : p[1]) + "</span></div>"; }).join("") +
-      '<p class="cd-at muted">' + (known ? "First match " + esc(C.day(start)) + " at " + esc(C.clock(start)) + " your time" : "Counting down to the start of Tuesday, December 22 (Eastern). Match times come with the schedule.") + "</p>";
+      '<p class="cd-at muted">' + (known ? "First match " + esc(C.when(start)) : "Counting down to the start of Tue, Dec 22 (Eastern). Match times come with the schedule.") + "</p>";
   }
 
   function teams(r, brand) {
@@ -25,10 +26,12 @@
     }).join("") + "</ul>";
   }
 
-  B.ready.then(function () { return Promise.all([C.getJson("data/schedule.json"), C.getJson("rosters.json"), C.getJson("branding.json")]); }).then(function (r) {
+  B.ready.then(function () { return Promise.all([C.getJson("data/schedule.json"), C.getJson("rosters.json"), C.getJson("branding.json"), C.getJson("data/saturnalia.json")]); }).then(function (r) {
     // Count down to the first official match of the event once it is on the Schedule tab.
     var first = ((r[0] && r[0].matches) || []).map(function (m) { return m.s; }).filter(function (s) { return s >= EVENT_START - 86400000 && s < EVENT_END; }).sort()[0];
     if (first) { start = first; known = true; }
+    // Over as soon as the grand final has a winner.
+    var rounds = r[3] && r[3].rounds; over = !!(rounds && rounds[rounds.length - 1].matches[0].w);
     tick(); setInterval(tick, 1000);
     teams(r[1], r[2]); window.addEventListener("prefs", function () { teams(r[1], r[2]); });
   });
