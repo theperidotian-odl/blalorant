@@ -57,11 +57,6 @@
     });
     if (!cols.length) return "";
     var ss = state(m, t), need = Math.floor(m.bo / 2) + 1, decided = ss.done || ss.w[0] >= need || ss.w[1] >= need;
-    // R rating (like VLR's): the player's map rating / the average map rating of all ten players on that map; 1.00 = average.
-    function rr(x, s) {
-      var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
-      return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
-    }
     var lo = 0.5, hi = 1.5;
     function table(side, s) {
       var names = [];
@@ -74,15 +69,30 @@
           var l = c.l[s], i = -1;
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += '<td class="lv-bench">bench</td>'; return; }
-          var ps = c.x ? rr(c.x, s) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
+          var ps = c.x ? rrOf(c.x, s) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
                     h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-cw"><span class="lv-ag">'  + esc(l[i][1]) + (C.prof(l[i][0], l[i][1], l[i][2]) != null ? ' <span class="lv-pv" title="Proficiency">' + esc(C.prof(l[i][0], l[i][1], l[i][2])) + "</span>" : "") + "</span>" +
-            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(Math.max(lo, Math.min(hi, ps[i])), lo, hi) + '"' : "") + ' title="R rating: this map\'s rating / the map average (1.00 = average)">' + (done ? ps[i].toFixed(2) : "–") + "</span>" : "") + "</span></td>";
+            // The rating box shows only once the map has started: earlier, it would give away how many maps are played.
+            (c.x && c.x.s <= t ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(Math.max(lo, Math.min(hi, ps[i])), lo, hi) + '"' : "") + ' title="R rating: the team\'s rounds and the player\'s part in them (1.00 = average)">' + (done ? ps[i].toFixed(2) : "–") + "</span>" : "") + "</span></td>";
         });
         h += "</tr>";
       });
       return h + "</tbody></table></div>";
     }
     return '<div class="lv-players">' + table(m.t1, 0) + table(m.t2, 1) + "</div>";
+  }
+
+  // Round timer (Peridot 12/23): a thin line that runs around the map being played (the whole card in focus view) and
+  // closes the loop when the next round lands. The markup only names the round's start and end, so it stays the same all
+  // round and never forces a redraw; startTimers sets the line moving from the right spot after each redraw.
+  function roundTimer(x, n, rx) {
+    return '<svg class="rt" aria-hidden="true" data-s="' + (n ? x.r[n - 1][0] : x.s) + '" data-e="' + x.r[n][0] + '"><rect class="rt-track" width="100%" height="100%" rx="' + rx + '"/><rect class="rt-line" width="100%" height="100%" rx="' + rx + '" pathLength="1"/></svg>';
+  }
+  function startTimers(root) {
+    Array.prototype.forEach.call(root.querySelectorAll(".rt"), function (e) {
+      var s = +e.getAttribute("data-s"), line = e.querySelector(".rt-line");
+      line.style.animationDuration = (+e.getAttribute("data-e") - s) + "ms";
+      line.style.animationDelay = (s - C.now()) + "ms";
+    });
   }
 
   // One block per map, like a VLR round row: big map scores with each team's attack / defence rounds, then a row of
@@ -123,7 +133,7 @@
       }
       return h;
     }
-    return '<section class="lv-map vr' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' +
+    return '<section class="lv-map vr' + (now ? " now" : "") + (skipped ? " skip" : "") + '">' + (now ? roundTimer(x, r.length, 6) : "") +
       '<div class="vr-head">' + sideBlock(0) + '<div class="vr-map">' + esc(name) + '<span class="vr-sub">Map ' + (i + 1) + (who ? " · " + who : "") +
         (now ? " · Round " + (r.length + 1) + (r.length >= 24 ? " (OT)" : "") : skipped ? " · Not needed" : "") + "</span></div>" + sideBlock(1) + "</div>" +
       ('<div class="vr-grid"><div class="vr-row nums"><span class="vr-lab"></span>' + row(null) + "</div>" +
@@ -203,6 +213,7 @@
       // Keep each sideways-scrolled table where the reader left it when a new round redraws the page.
       var sx = Array.prototype.map.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e) { return e.scrollLeft; });
       view.innerHTML = h; lastHtml = h;
+      startTimers(view);
       Array.prototype.forEach.call(view.querySelectorAll(".hscroll, .vr-grid"), function (e, i) { if (sx[i]) e.scrollLeft = sx[i]; });
     }
   }
@@ -237,9 +248,13 @@
   }
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function near(a, b) { var x = rgb(a), y = rgb(b); if (!x || !y) return false; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
+  // R rating (Peridot 12/23): the rounds set the team's average, 0.5 + its share of the rounds played, and each player's
+  // map rating against their own team's average splits it; 1.00 = average. src/ratings.ts rRatings is the same sum.
+  // It gives the score away, so it is shown only once the map is over.
   function rrOf(x, s) {
-    var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
-    return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
+    var xs = (s ? x.p2 : x.p1) || [], avg = xs.reduce(function (a, b) { return a + b; }, 0) / (xs.length || 1);
+    var rounds = x.sc[0] + x.sc[1], k = 0.5 + (rounds ? x.sc[s] / rounds : 0.5);
+    return xs.map(function (v) { return (avg > 0 ? v / avg : 1) * k; });
   }
   function focusStage(m, t) {
     var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m), picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
@@ -248,6 +263,7 @@
     var cur = st.cur, ci = -1;
     if (!cur) { var fin = m.m.filter(function (x) { return x.e <= t; }); cur = fin.length ? fin[fin.length - 1] : null; }
     m.m.forEach(function (x, j) { if (x === cur) ci = j; });
+    var timer = st.cur ? roundTimer(cur, rs(cur, t).length, 12) : "";
     var curName = cur ? cur.map : (lus[0] ? lus[0][0] : picks[0] ? picks[0][2] : "");
     var w1 = st.done && m.w === 1, w2 = st.done && m.w === 2;
     function tm(side, s) {
@@ -281,7 +297,7 @@
         return '<div class="fs-side" style="--tc:' + esc(s ? c2 : c1) + '"><div class="fs-sh">' + flag(sd) + " " + esc(team(sd).id) + "</div>" + (l.length ? '<ul>' + l.map(function (p, i) {
           var v = rr && rr[s][i] !== undefined ? rr[s][i] : null;
           return '<li><span class="fs-ag" style="' + C.agentStyle(p[1]) + '">' + esc(p[1]) + '</span><span class="fs-pn">' + C.pname(p[0]) + "</span>" +
-            (v !== null ? '<span class="fs-rt" style="background:' + heat(Math.max(0.5, Math.min(1.5, v)), 0.5, 1.5) + '" title="R rating (1.00 = map average)">' + v.toFixed(2) + "</span>" : "") + "</li>";
+            (v !== null ? '<span class="fs-rt" style="background:' + heat(Math.max(0.5, Math.min(1.5, v)), 0.5, 1.5) + '" title="R rating: the team\'s rounds and the player\'s part in them (1.00 = average)">' + v.toFixed(2) + "</span>" : "") + "</li>";
         }).join("") + "</ul>" : '<p class="fs-wait">Line-up after the veto.</p>') + "</div>";
       }
       body = mapBox + '<div class="fs-lineups">' + pl(0) + pl(1) + "</div>";
@@ -289,14 +305,14 @@
     var tint = tintStyle(m);
     // The pane sits on the viewer's own background (time-of-day theme, light/dark, and the team-emoji pattern unless they
     // turned it off), tinted with the home team's colour as the live cards are; a stripe of both team colours tops it.
-    return '<div class="fs-wrap' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><article class="fs" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '"><div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.when(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
+    return '<div class="fs-wrap' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><article class="fs' + (timer ? " timed" : "") + '" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '">' + timer + '<div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.when(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
       head + '<ul class="fs-maps">' + maps + "</ul>" + body + "</article></div>";
   }
   function focusRender(t) {
     if (!focusDlg || !focusDlg.open) return;
     var m = (data.matches || []).filter(function (x) { return x.k === focusK; })[0];
     var h = m ? focusStage(m, t) : '<div class="fs-wrap"><article class="fs"><div class="fs-bar"><span></span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div><p class="fs-wait">This match is no longer on the live page.</p></article></div>';
-    if (h !== focusHtml) { focusDlg.innerHTML = h; focusHtml = h; }
+    if (h !== focusHtml) { focusDlg.innerHTML = h; focusHtml = h; startTimers(focusDlg); }
   }
   function openFocus(k) {
     if (!focusDlg) {
@@ -372,6 +388,8 @@
   window.LiveCard = { card: card };
   if (!document.body.classList.contains("livepage")) return;
   view.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-focus]"); if (b) { e.preventDefault(); e.stopPropagation(); openFocus(b.getAttribute("data-focus")); } });
+  // The loop has closed: show the round straight away instead of on the next one-second check.
+  document.addEventListener("animationend", function (e) { if (e.animationName === "roundTimer") setTimeout(render, 20); });
   view.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("lv-res")) { openRes[d.getAttribute("data-k")] = d.open; lastHtml = ""; } }, true);
   // The Main Event bracket on top is drawn apart from the matches, so a new round never redraws it.
   window.OffSeason.livePanel(document.getElementById("mainevent"));
