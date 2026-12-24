@@ -1,9 +1,13 @@
-/* Live games: laid out like the ODL sheet's Live tab (dark grey page, white blocks, Arial). */
+/* Live games: laid out like the ODL sheet's Live tab, in the site's own font and panel colors, light and dark. */
+/* Text colors on a match card, 4.5 to 1 or better on every pane, tint and palette (tools/contrast.mjs checks them). */
+:root { --win: #17693a; --atk: #b32626; --def: #0c6b5c; --live: #b8123f; --tname: #1f5f95; --dim: #55595f; }
+:root[data-theme="dark"] { --win: #6fd396; --atk: #ff9a92; --def: #5fd3bd; --live: #ff9aac; --tname: #8ccbf2; --dim: #c3c8ce; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --win: #6fd396; --atk: #ff9a92; --def: #5fd3bd; --live: #ff9aac; --tname: #8ccbf2; --dim: #c3c8ce; } }
 .livepage main { max-width: 1180px; }
 .lv-list { max-width: 1020px; margin: 8px auto 0; }
-.livepage { --pane-edge: #000; --pane-w: 2px; }
-:root[data-theme="dark"] .livepage { --pane-edge: #c4c9cf; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .livepage { --pane-edge: #c4c9cf; } }
+.livepage, .recappage { --pane-edge: #000; --pane-w: 2px; }
+:root[data-theme="dark"] :is(.livepage, .recappage) { --pane-edge: #c4c9cf; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.livepage, .recappage) { --pane-edge: #c4c9cf; } }
 /* Each match is its own card, as on Idaho and Blaseball: tinted with the home team's colour, both teams' emoji in an askew
    pattern behind it, and every part of the match on its own pane with the pattern showing in the gaps. */
 .lv-card.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; margin: 0 0 34px; border-radius: 16px;
@@ -17,41 +21,42 @@
 .lv-card .lv-head, .lv-card .lv-plwrap, .lv-card .lv-map { border: var(--pane-w) solid var(--pane-edge); border-radius: 10px; overflow: hidden; margin: 0; }
 .lv-card .lv-players { margin: 0; gap: 18px; }
 .lv-card .lv-pl { border-collapse: separate; border-spacing: 0; }
-.lv-card .lv-pl th, .lv-card .lv-pl td { border: 0; border-bottom: 1px solid #d9d9d9; border-left: 1px solid #e4e4e4; }
+.lv-card .lv-pl th, .lv-card .lv-pl td { border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
 .lv-card .lv-pl tr > :first-child { border-left: 0; }
 .lv-card .lv-pl tbody tr:last-child td { border-bottom: 0; }
-.lv-card { font-family: Arial, Helvetica, sans-serif; color: #000; margin: 0 auto 10px; max-width: 976px; }
+.lv-card { color: var(--ink); margin: 0 auto 10px; max-width: 976px; }
 .lv-card table { min-width: 0; }
 .lv-card thead th { position: static; }
-.lv-head, .lv-players table, .lv-map { background: #fff; }
+.lv-head, .lv-players table, .lv-map { background: var(--panel); }
 .lv-head { padding: 8px 12px 6px; text-align: center; }
-.vh { padding: 14px 20px 10px; text-align: left; font-family: Roboto, Arial, Helvetica, sans-serif; color: #333; }
+.vh { padding: 14px 20px 10px; text-align: left; }
 .vh-top { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-.vh-comp { color: #2b7bb9; font-weight: 700; font-size: 14px; }
-.vh-when { text-align: right; line-height: 1.5; }
-.vh-when i { color: #666; }
+.vh-comp { color: var(--tname); font-weight: 700; font-size: 14px; }
+.vh-when { display: flex; align-items: flex-start; gap: 10px; text-align: right; line-height: 1.5; overflow-wrap: normal; }
+.vh-when i { color: var(--dim); }
+.vh-btns { display: flex; gap: 6px; flex: none; margin-top: -4px; }
 .vh-mid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; margin: 18px 0 14px; }
 .vh-team { display: flex; align-items: center; justify-content: flex-end; gap: 22px; }
 .vh-team.r { justify-content: flex-start; }
-.vh-tn { color: #2b7bb9; font-weight: 700; font-size: 20px; }
+.vh-tn { color: var(--tname); font-weight: 700; font-size: 20px; }
 .vh-flag { font-size: 64px; line-height: 1; }
 .vh-flag .tlogo { width: 80px; height: 80px; object-fit: contain; }
 .vh-score { text-align: center; min-width: 90px; }
-.vh-state, .vh-bo { font-size: 11px; color: #999; letter-spacing: .03em; }
-.vh-state.live { color: #e05b5b; font-weight: 700; }
+.vh-state, .vh-bo { font-size: 11px; color: var(--dim); letter-spacing: .03em; }
+.vh-state.live { color: var(--live); font-weight: 700; }
 .vh-num { font-size: 30px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.vh-num .win { color: #5fb37f; } .vh-num .lose { color: #333; }
-.vh-colon { color: #999; margin: 0 6px; }
-.vh-veto { font-size: 12.5px; font-style: italic; text-align: center; margin: 6px 0 0; color: #333; }
+.vh-num .win { color: var(--win); font-weight: 700; }
+.vh-colon { color: var(--dim); margin: 0 6px; }
+.vh-veto { font-size: 12.5px; font-style: italic; text-align: center; margin: 6px 0 0; }
 .tag-live { background: #ea4335; color: #fff; padding: 0 6px; border-radius: 3px; font-weight: 700; font-size: 11px; }
 .final { font-weight: 700; font-size: 11px; }
 .lv-players { display: grid; grid-template-columns: 1fr; }
 .lv-pl { width: 100%; border-collapse: collapse; font-size: 15px; }
-.lv-pl th, .lv-pl td { border: 1px solid #d9d9d9; padding: 4px 8px; }
-.lv-pl thead th { background: #fff; color: #000; font-weight: 700; text-align: center; }
+.lv-pl th, .lv-pl td { border: 1px solid var(--line); padding: 4px 8px; }
+.lv-pl thead th { background: var(--panel); color: var(--ink); font-weight: 700; text-align: center; }
 .lv-pl thead th:first-child { text-align: left; }
 .lv-pf { width: 22px; text-align: center; }
-.lv-pl td, .lv-pl tbody tr { background: #fff; }
+.lv-pl td, .lv-pl tbody tr { background: var(--panel); }
 .lv-card .lv-pl td.lv-pn { white-space: nowrap; text-align: left; width: 100%; }
 .lv-card .lv-pl td.lv-r { text-align: left; width: 150px; min-width: 150px; padding: 4px 6px; white-space: nowrap; }
 .lv-rt { float: right; box-shadow: 0 0 0 1px rgba(0,0,0,.25); min-width: 38px; text-align: center; font-weight: 700; font-size: 14px; border-radius: 4px; padding: 1px 4px; margin-left: 6px; background: #eee; color: #000; }
@@ -59,7 +64,7 @@
 .lv-pv { font-weight: 400; font-size: 13px; opacity: .85; margin-left: 3px; }
 .lv-card .lv-pl td.lv-r { color: inherit; }
 .lv-map { padding: 12px 16px 14px; }
-.lv-map.vr { background: #efefef; font-family: Roboto, Arial, Helvetica, sans-serif; color: #333; }
+.lv-map.vr { background: var(--stripe); }
 .lv-card .lv-map.now { border-color: #e0392b; box-shadow: 0 0 0 2px #e0392b; }
 /* Map panes stay fully opaque, played or not (Peridot 12/16). */
 .vr-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
@@ -67,23 +72,23 @@
 .vr-ti { min-width: 0; overflow-wrap: anywhere; }
 .vr-side.r { justify-content: flex-end; text-align: right; }
 .vr-sc { font-size: 42px; line-height: 1; font-weight: 400; min-width: 34px; flex: none; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
-.vr-sc.win { color: #5fb37f; }
+.vr-sc.win { color: var(--win); font-weight: 700; }
 .vr-tn { font-size: 15px; font-weight: 500; }
-.vr-on { display: block; font-size: 11px; color: #888; }
-.vr-ad { font-size: 14px; color: #999; }
-.vr-ad .atk { color: #e05b5b; }
-.vr-ad .def { color: #2fae95; }
+.vr-on { display: block; font-size: 11px; color: var(--dim); }
+.vr-ad { font-size: 14px; color: var(--dim); }
+.vr-ad .atk { color: var(--atk); }
+.vr-ad .def { color: var(--def); }
 .vr-map { font-size: 24px; font-weight: 700; text-align: center; }
-.vr-sub { display: block; font-size: 11px; font-weight: 400; color: #888; }
+.vr-sub { display: block; font-size: 11px; font-weight: 400; color: var(--dim); }
 .vr-grid { overflow-x: auto; margin-top: 14px; }
 .vr-row { display: flex; align-items: center; gap: 3px; margin: 0 auto 3px; width: max-content; }
 .vr-lab { width: 62px; flex: none; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .vr-n, .vr-c { width: 22px; flex: none; text-align: center; }
-.vr-n { font-size: 10px; color: #999; }
+.vr-n { font-size: 10px; color: var(--dim); }
 .vr-c { height: 22px; border-radius: 3px; background: #dcdcdc; color: #fff; font-size: 13px; line-height: 22px; font-weight: 700; box-sizing: border-box; }
 .vr-c.atk { background: #e05b5b; box-shadow: inset 0 0 0 2px #e05b5b, inset 0 0 0 3px rgba(255,255,255,.75); }
 .vr-c.def { background: #2fae95; box-shadow: inset 0 0 0 2px #2fae95, inset 0 0 0 3px rgba(255,255,255,.75); }
-.vr-sw { width: 28px; flex: none; text-align: center; color: #bbb; font-size: 15px; }
+.vr-sw { width: 28px; flex: none; text-align: center; color: var(--dim); font-size: 15px; }
 .lv-res summary { cursor: pointer; }
 .list { list-style: none; padding: 0; }
 .list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -93,16 +98,14 @@
   .vh-mid { gap: 10px; } .vh-team { flex-direction: column-reverse; gap: 6px; } .vh-team.r { flex-direction: column; } .vh-tn { font-size: 15px; } .vh-flag { font-size: 44px; }
   .vr-head { grid-template-columns: 1fr 1fr; } .vr-map { grid-column: 1 / -1; order: -1; }
 }
-.lv-np { display: block; font-size: 10px; font-weight: 400; color: #888; }
+.lv-np { display: block; font-size: 10px; font-weight: 400; color: var(--dim); }
 .lv-pl th.now { box-shadow: inset 0 -3px 0 #fbbc04; }
-.lv-card .lv-pl td.lv-bench { text-align: center; color: #888; font-style: italic; }
-/* Panes take the home tint (as on Idaho); the tables stay white so the agent colours read cleanly. */
-.lv-card.game.tinted { --tpanel: color-mix(in srgb, var(--tint) 10%, #fff); }
+.lv-card .lv-pl td.lv-bench { text-align: center; color: var(--dim); font-style: italic; }
+/* Panes take the home tint (as on Idaho); the tables stay on the plain panel so the agent colours read cleanly. */
+.lv-card.game.tinted { --tpanel: color-mix(in srgb, var(--tint) 10%, var(--panel)); }
 .lv-card.game.tinted .lv-head, .lv-card.game.tinted .lv-map.vr { background: var(--tpanel); }
 .lv-card.game .lv-head, .lv-card.game .lv-plwrap, .lv-card.game .lv-map { box-shadow: 0 2px 0 rgba(0,0,0,.12); }
-.lv-card .vr-c:not(.atk):not(.def) { background: color-mix(in srgb, #000 12%, var(--tpanel, #efefef)); }
-/* Dark mode: striped and hovered rows take the page dark stripe colour, so their text turns light (the page ink). */
-.lv-card .lv-pl tbody tr:nth-child(even) td:not(.lv-r), .lv-card .lv-pl tbody tr:hover td:not(.lv-r) { color: var(--ink); }
+.lv-card .vr-c:not(.atk):not(.def) { background: color-mix(in srgb, var(--ink) 14%, var(--tpanel, var(--stripe))); }
 /* A round just won: the map total flashes three times in the side's colour. */
 @keyframes vrFlashAtk { 0% { background: #e05b5b; color: #fff; } 100% { background: transparent; } }
 @keyframes vrFlashDef { 0% { background: #2fae95; color: #fff; } 100% { background: transparent; } }
@@ -112,7 +115,7 @@
 @media (prefers-reduced-motion: reduce) { .vr-sc.flash-atk, .vr-sc.flash-def { animation-duration: .01s; } }
 /* Phones: the player tables scroll sideways inside their pane (the pane keeps its rounded edge); the card never makes the
    page wider than the screen. */
-.lv-card .lv-plwrap { overflow-x: auto; background: #fff; }
+.lv-card .lv-plwrap { overflow-x: auto; background: var(--panel); }
 .lv-card .lv-pl { width: 100%; min-width: 0; }
 @media (max-width: 720px) { .lv-card .lv-pl td.lv-pn { width: auto; } }
 .lv-card.game, .lv-card.game > *, .lv-players { min-width: 0; }
@@ -120,10 +123,8 @@
    screen (vmin / dvh) and the parts share the height, so nothing spills. */
 .lv-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lv-top h2 { margin-right: auto; }
-.vh-when { position: relative; }
-.vh-when:has(> .fv-btn) { padding-right: 44px; }
-button.fv-btn { font: inherit; font-size: 18px; line-height: 1; width: 34px; height: 34px; position: absolute; top: -4px; right: 0; margin: 0; border-radius: 8px; border: 1.5px solid rgba(0,0,0,.35); background: #fff; color: #111; cursor: pointer; }
-button.fv-btn:hover, button.fv-btn:focus-visible { border-color: #000; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+button.fv-btn { font: inherit; font-size: 18px; line-height: 1; width: 34px; height: 34px; padding: 0; margin: 0; border-radius: 8px; border: 1.5px solid var(--dim); background: var(--panel); color: var(--ink); cursor: pointer; }
+button.fv-btn:hover, button.fv-btn:focus-visible { border-color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 dialog.fs-dialog { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg, #fff); color: var(--ink); overflow: hidden; }
 dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
 .fs-wrap { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: center; padding: clamp(6px, 2vmin, 28px); background: var(--bg, #fff); --tile: var(--tile-l, none); }
@@ -132,7 +133,7 @@ dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fs-wrap.tinted { --tile: var(--tile-d, none); } }
 :root.noemoji .fs-wrap.tinted { --tile: none !important; }
 /* The pane: opaque, rounded, with a stripe of both team colours along the top. */
-.fs { box-sizing: border-box; width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, 1.2dvh, 12px); padding: calc(clamp(6px, 1.6vmin, 18px) + 6px) clamp(8px, 2.4vmin, 28px) clamp(6px, 1.6vmin, 18px); max-width: 1200px; margin: 0 auto; overflow: hidden; flex: 0 1 auto; font-family: Roboto, Arial, Helvetica, sans-serif;
+.fs { box-sizing: border-box; width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: clamp(4px, 1.2dvh, 12px); padding: calc(clamp(6px, 1.6vmin, 18px) + 6px) clamp(8px, 2.4vmin, 28px) clamp(6px, 1.6vmin, 18px); max-width: 1200px; margin: 0 auto; overflow: hidden; flex: 0 1 auto;
   background: linear-gradient(90deg, var(--c1, var(--accent)) 50%, var(--c2, var(--accent)) 50%) top / 100% 6px no-repeat, color-mix(in srgb, var(--tint, transparent) 7%, var(--panel, #fff));
   border: 2px solid color-mix(in srgb, var(--tint, var(--line)) 40%, var(--line)); border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
 .fs-map { background: color-mix(in srgb, var(--tint, transparent) 4%, var(--panel, #fff)) !important; }
@@ -143,12 +144,12 @@ dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
 .fs-team { display: flex; align-items: center; gap: clamp(4px, 1.4vmin, 14px); min-width: 0; font-weight: 800; font-size: clamp(13px, 3vmin, 30px); line-height: 1.1; }
 .fs-team.r { flex-direction: row-reverse; text-align: right; }
 .fs-team .fs-tn { min-width: 0; overflow-wrap: anywhere; }
-.fs-team.won .fs-tn { color: #2e9e5b; }
+.fs-team.won .fs-tn { color: var(--win); }
 .fs-flag { flex: none; font-size: clamp(22px, 6vmin, 56px); line-height: 1; }
 .fs-flag img, .fs-flag svg { width: clamp(26px, 7vmin, 64px); height: auto; }
 .fs-mid { text-align: center; line-height: 1; }
 .fs-state { font-size: clamp(9px, 1.5vmin, 13px); font-weight: 800; letter-spacing: .1em; color: var(--muted); }
-.fs-state.live { color: #e0245e; }
+.fs-state.live { color: var(--live); }
 .fs-sw { font-size: clamp(28px, 9vmin, 84px); font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fs-sw span { font-weight: 700; padding: 0 .12em; }
 .fs-bo { font-size: clamp(9px, 1.5vmin, 13px); color: var(--muted); }
@@ -156,18 +157,18 @@ dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
 .fs-maps li { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: clamp(2px, .7vmin, 6px) 4px; text-align: center; font-size: clamp(10px, 1.9vmin, 15px); line-height: 1.2; overflow: hidden; }
 .fs-maps li.sel { background: color-mix(in srgb, var(--accent, #6a4) 14%, transparent); border-color: var(--accent, #888); }
 .fs-maps li.now { box-shadow: inset 0 0 0 1.5px #e0245e; }
-.fs-maps li i { font-style: normal; color: #e0245e; font-weight: 800; font-size: .75em; }
+.fs-maps li i { font-style: normal; color: var(--live); font-weight: 800; font-size: .75em; }
 .fs-mn { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-ms { display: block; color: var(--muted); white-space: nowrap; }
 .fs-ms b { font-weight: 500; } .fs-ms b.w { color: var(--ink); font-weight: 800; }
 .fs-map { flex: none; border: 1px solid var(--line); border-radius: 12px; padding: clamp(4px, 1.2vmin, 12px) clamp(6px, 1.6vmin, 16px); background: var(--panel, #fff); }
 .fs-mscore { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .fs-mscore > span { font-size: clamp(26px, 8vmin, 72px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 1.3em; text-align: center; }
-.fs-mscore > span.w { color: #2e9e5b; }
+.fs-mscore > span.w { color: var(--win); }
 .fs-mname { text-align: center; font-weight: 800; font-size: clamp(16px, 4vmin, 36px); line-height: 1.1; min-width: 0; }
 .fs-mname small { display: block; font-weight: 400; font-size: clamp(10px, 1.7vmin, 14px); color: var(--muted); }
 .fs-rounds { display: flex; gap: clamp(1px, .4vmin, 4px); margin-top: clamp(4px, 1vmin, 10px); }
-.fs-c { flex: 1 1 0; min-width: 0; height: clamp(14px, 3vmin, 28px); border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: clamp(9px, min(2.6vmin, 2.1vw), 18px); line-height: 1; background: color-mix(in srgb, #000 10%, transparent); }
+.fs-c { flex: 1 1 0; min-width: 0; height: clamp(14px, 3vmin, 28px); border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: clamp(9px, min(2.6vmin, 2.1vw), 18px); line-height: 1; background: color-mix(in srgb, var(--ink) 12%, transparent); }
 .fs-c.t1 { background: var(--c1); } .fs-c.t2 { background: var(--c2); }
 
 .fs-sw2 { flex: 0 0 clamp(4px, 1.2vmin, 12px); }
@@ -190,5 +191,25 @@ dialog.fs-dialog::backdrop { background: rgba(0,0,0,.6); }
 .lv-cw .lv-ag { white-space: nowrap; }
 .lv-cw .lv-rt { float: none; margin-left: auto; flex: none; }
 .lv-card .lv-pl td.lv-r { width: 172px; min-width: 172px; }
-.lv-mvp { margin: 0; padding: 8px 20px; font-family: Roboto, Arial, Helvetica, sans-serif; font-size: 15px; color: #222; background: color-mix(in srgb, #ffd54a 28%, #fff); border-top: 1px solid rgba(0,0,0,.08); border-bottom: 1px solid rgba(0,0,0,.08); }
-.lv-mvp .muted { color: #666; }
+.lv-mvp { margin: 0; padding: 8px 20px; font-size: 15px; background: color-mix(in srgb, #ffd54a 24%, var(--panel)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lv-mvp .muted { color: var(--dim); }
+/* Box score pop-up (📊). */
+dialog.box-dialog { width: min(760px, calc(100vw - 16px)); }
+.box-dialog h3 { margin: 16px 0 6px; font-size: 1rem; }
+.bx-sum { margin: 8px 0 0; font-size: 1.05rem; }
+table.bx { width: 100%; min-width: 0; }
+table.bx thead th { position: static; padding: 6px 8px; text-align: center; font-weight: 700; }
+table.bx td { padding: 6px 8px; text-align: center; vertical-align: top; }
+table.bx .l { text-align: left; }
+table.bx small { display: block; font-size: .75rem; font-weight: 400; color: var(--muted); }
+table.bx th small.bx-live { color: inherit; }
+table.bx small.bx-ag { width: max-content; margin: 3px auto 0; padding: 0 6px; border-radius: 4px; font-weight: 700; }
+.bx-r { display: inline-block; min-width: 42px; padding: 1px 4px; border-radius: 4px; font-weight: 700; color: #000; font-variant-numeric: tabular-nums; }
+/* Phones: the date gets its own line under the event and the buttons, and focus view's top line wraps instead of losing the start time. */
+@media (max-width: 640px) {
+  .vh-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; overflow-wrap: normal; }
+  .vh-when { display: contents; }
+  .vh-btns { order: 1; }
+  .vh-when > div:first-child { order: 2; grid-column: 1 / -1; }
+  .fs-comp { white-space: normal; }
+}

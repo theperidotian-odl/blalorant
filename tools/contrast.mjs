@@ -33,5 +33,17 @@ for (const s of ["light", "dark"]) {
     for (const t of [0.25, 0.5, 0.75]) check(`${s} ${order[i]}>${order[(i + 1) % order.length]} @${t}`, Object.fromEntries(Object.keys(a).map((k) => [k, mix(a[k], z[k], t)])), P.ink[s]);
   }
 }
+// The match card's own text colors (site/live.css), on the plain panel, the row stripe and the panel tinted 10% with any
+// team color (black and white are the extremes), and the agents' cells (site/common.js).
+const css = readFileSync(new URL("../site/live.css", import.meta.url), "utf8");
+const block = (re) => Object.fromEntries([...re.exec(css)[1].matchAll(/--(\w+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+const CARD = { light: block(/^:root \{([^}]*)\}/m), dark: block(/^:root\[data-theme="dark"\] \{([^}]*)\}/m) };
+for (const s of ["light", "dark"]) for (const b of P.order) {
+  const p = P.palettes[s][b];
+  const panes = [p.panel, p.stripe, ...["#000000", "#ffffff"].map((t) => mix(p.panel, t, 0.1))];
+  for (const [n, c] of Object.entries(CARD[s])) for (const bg of panes) { const r = ratio(c, bg); worst = Math.min(worst, r); if (r < 4.5) { bad++; console.log(`FAIL ${s} ${b}: card ${n} on ${bg} ${r.toFixed(2)}`); } }
+}
+const agents = JSON.parse(/AGENT_COLORS = (\{.*?\});/.exec(readFileSync(new URL("../site/common.js", import.meta.url), "utf8"))[1]);
+for (const [a, [bg, ink]] of Object.entries(agents)) { const r = ratio(bg, ink); if (r < 4.5) console.log(`Note: ${a}'s agent colors are ${r.toFixed(2)}:1`); }
 console.log(bad ? `${bad} failing pairs` : `All pairs pass (lowest text contrast ${worst.toFixed(2)}:1)`);
 process.exit(bad ? 1 : 0);

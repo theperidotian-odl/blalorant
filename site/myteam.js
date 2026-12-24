@@ -137,7 +137,7 @@
       return '<td class="num">' + esc(m.t1.id) + " <b>" + (100 * c).toFixed(1) + '%</b></td><td class="num">' + esc(m.t2.id) + " <b>" + (100 * (1 - c)).toFixed(1) + "%</b></td>";
     };
     var rows = results.slice().sort(function (a, b) { return b.s - a.s; }).map(function (m) {
-      var when = esc(new Date(m.s).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }));
+      var when = esc(C.when(m.s));
       var title = (B.mark(m.t1.id) || "") + " " + esc(m.t1.n) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(m.t2.n) + " " + (B.mark(m.t2.id) || "");
       return (m.m || []).map(function (x, i) {
         var c = count(x), t = x.sc[0] + x.sc[1], mm = byMap[x.map] || (byMap[x.map] = { maps: 0, rounds: 0, atk: 0, ot: 0 });
@@ -153,7 +153,7 @@
       return '<tr><th class="rowh">' + esc(k) + '</th><td class="num">' + v.maps + '</td><td class="num">' + v.rounds + '</td><td class="num">' + pct(v.atk, v.rounds) + '</td><td class="num">' + pct(v.rounds - v.atk, v.rounds) + '</td><td class="num">' + v.ot + "</td></tr>"; }).join("") +
       '<tr class="tot"><th class="rowh">All maps</th><td class="num">' + all.maps + '</td><td class="num">' + all.rounds + '</td><td class="num">' + pct(all.atk, all.rounds) + '</td><td class="num">' + pct(all.rounds - all.atk, all.rounds) + '</td><td class="num">' + all.ot + "</td></tr>";
     return '<h4>Round ratios by map</h4><p class="muted small pad">Every finished official map (' + results.length + ' matches): how often the attacking and defending sides won a round, and how many maps went to overtime.</p>' +
-      '<div class="scroll"><table class="reqs rounds"><thead><tr><th class="rowh">Map</th><th>Played</th><th>Rounds</th><th>Attack won</th><th>Defence won</th><th>Overtime</th></tr></thead><tbody>' + sum + "</tbody></table></div>" +
+      '<div class="scroll"><table class="reqs rounds"><thead><tr><th class="rowh">Map</th><th>Played</th><th>Rounds</th><th>Attack won</th><th>Defense won</th><th>Overtime</th></tr></thead><tbody>' + sum + "</tbody></table></div>" +
       '<h4>Round chance per match</h4><p class="muted small pad">Each map of each finished match, newest first: the score (team 1 first) and the chance the engine gave each team to win every round on that map (team strength ÷ both teams\' strength, held between 30% and 70%).</p>' +
       '<div class="scroll"><table class="reqs rounds"><thead><tr><th>When</th><th class="rowh">Match</th><th>Map</th><th>Score</th><th>Team 1 chance</th><th>Team 2 chance</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }

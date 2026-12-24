@@ -214,6 +214,10 @@ console.log("original names OK");
   ] } as unknown as LiveMatch;
   const v = mvpOf(fake)!; assert.equal(v.name, "C"); assert.deepEqual(v.agents, ["Neon", "Raze"]); assert.equal(v.maps, 3);
   assert.ok(v.r > 1);
+  // A result post links straight to that match's recap page.
+  const { matchEmbed } = await import("./discord.js");
+  const side = (id: string) => ({ id, name: id, emoji: "" });
+  assert.equal(matchEmbed({ id: "SAT-GF-1", endMs: 0, competition: "", stage: "", t1: side("A"), t2: side("B"), w: 1, wins: [2, 0], maps: [] }, "https://x/").url, "https://x/recap.html?m=SAT-GF-1");
 }
 console.log("MVP OK");
 { // Commissioner rolls: a replay that matches the saved strengths gives every player's roll and nudge; a changed sheet gives "Not recorded".

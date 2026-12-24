@@ -5,7 +5,7 @@
 // oldest first; each moves to "posted" only once Discord has accepted it, so nothing is posted twice.
 // The webhook address is read only from DISCORD_WEBHOOK_URL and is never printed, logged or written anywhere.
 //
-// The post: top line "Competition · Stage", title "🇬🇭 Ghana 2–1 England 🏴" (team 1 first) linked to the Schedule page,
+// The post: top line "Competition · Stage", title "🇬🇭 Ghana 2–1 England 🏴" (team 1 first) linked to the match's recap page,
 // one line per map ("1️⃣ Haven: GHA 13–9"), then the MVP (winning team, best average R rating), the edge in the winner's colour.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -138,7 +138,7 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   return {
     ...(top || test ? { author: { name: `${test ? "Test post · " : ""}${top}` } } : {}),
     title: `${lbl(p.t1)} ${p.wins[0]}–${p.wins[1]} ${p.t2.name}${p.t2.emoji ? " " + p.t2.emoji : ""}`,
-    url: `${siteUrl}schedule.html`, description: lines.join("\n"), ...(colour !== undefined ? { color: colour } : {}),
+    url: `${siteUrl}recap.html?m=${encodeURIComponent(p.id)}`, description: lines.join("\n"), ...(colour !== undefined ? { color: colour } : {}),
   };
 }
 

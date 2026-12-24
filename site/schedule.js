@@ -4,10 +4,10 @@
 //  - Two views: By match day (one fold per day; finished days folded, today or the next match day open) and By team
 //    (pick a team, see all its matches).
 //  - Match history (Peridot 12/19): pick any team (NPC teams too) for every finished match, official and exhibition
-//    (tagged), newest first: result, series score, each map's score, a record line, and Recap.
+//    (tagged), newest first: result, series score, each map's score, a record line, and 🎥.
 //  - OFF//SEASON (Peridot 12/21): the Saturnalia Showdown seeding table and bracket (offseason.js). schedule.html?view=off
 //    opens it.
-//  - Every finished match has a Recap button that opens the full Live card in a pop-up.
+//  - Every finished match has a 🎥 that opens its recap page (recap.html), with its own address.
 // Times are in the viewer's time zone.
 (function () {
   "use strict";
@@ -15,44 +15,9 @@
   // The page always opens on OFF//SEASON (Peridot 12/21). The view picked goes in the address, so a reload or Back keeps it.
   function keepView() { try { var q = new URLSearchParams(location.search); q.set("view", view_); window.history.replaceState(null, "", "?" + q); } catch (e) {} }
   var TKEY = "blalorant.schedteam";
-  function tl(id) { var t = B.byId(id), mk = B.mark(id), code = B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : ""; return (mk ? mk + " " : "") + code + esc(t ? t.name : id); }
-  function shortDay(ms) { return new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }); }
+  function tl(id) { var t = B.byId(id), mk = B.mark(id), code = B.colorblind() ? '<span class="abbr">' + esc(id) + "</span> " : ""; return (mk ? mk + " " : "") + code + C.teamName(id); }
   function tname(id) { var t = B.byId(id); return t ? t.name : id; }
   function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k) || ""; sessionStorage.setItem(k, v); } catch (e) { return ""; } }
-
-  // ---- Recap pop-up: the full Live card of a finished match ----
-  var recaps = {}, dlg = null, lastFocus = null;
-  function recap(k) {
-    var m = recaps[k];
-    if (!m && hist.byK[k]) { loadExh(hist.byK[k].s).then(function () { if (recaps[k]) recap(k); }); return; }
-    if (!m || !window.LiveCard) return;
-    if (!dlg) {
-      dlg = document.createElement("dialog"); dlg.className = "pr-dialog recap-dialog"; dlg.setAttribute("aria-label", "Match recap");
-      dlg.addEventListener("click", function (e) { if (e.target === dlg || (e.target.closest && e.target.closest("[data-close]"))) dlg.close(); });
-      dlg.addEventListener("close", function () { if (lastFocus && lastFocus.focus) lastFocus.focus(); });
-      document.body.appendChild(dlg);
-    }
-    lastFocus = document.activeElement;
-    // Commissioner only (Peridot 12/22): 🎲 shows what every player rolled on each map.
-    var rr = C.rollsFor(k), dice = rr ? '<button type="button" class="pill dice" data-dice aria-expanded="false" title="What every player rolled">🎲 Rolls</button>' : "";
-    dlg.innerHTML = '<div class="pr-body"><div class="pr-head"><h2>Recap: ' + esc(tname(m.t1.id)) + " " + m.wins[0] + "–" + m.wins[1] + " " + esc(tname(m.t2.id)) + '</h2>' + dice + '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
-      (rr ? '<div class="recap-rolls" hidden>' + (!rr.length ? '<p class="muted pad">Not recorded yet: rolls appear within a few minutes of a match finishing.</p>' : !rr[0][2] ? '<p class="muted pad">' + esc(rr[0][4]) + "</p>" : C.rollGrid(rr, B.mark)) + "</div>" : "") +
-      '<div class="lv-list">' + window.LiveCard.card(m, C.now()) + "</div></div>";
-    var db = dlg.querySelector("[data-dice]"), rb = dlg.querySelector(".recap-rolls");
-    if (db && rb) db.addEventListener("click", function () { rb.hidden = !rb.hidden; db.setAttribute("aria-expanded", String(!rb.hidden)); });
-    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-    var x = dlg.querySelector(".pr-x"); if (x) x.focus();
-  }
-
-  // Kept exhibitions for Recaps: one file per UTC day (data/exh/<day>.json) plus the ones finished since the last job run.
-  var exhLoaded = {};
-  function loadExh(s) {
-    var d = new Date(s).toISOString().slice(0, 10), files = [d, "recent"];
-    return Promise.all(files.map(function (f) {
-      if (exhLoaded[f]) return exhLoaded[f];
-      return (exhLoaded[f] = C.getJson("data/exh/" + f + ".json").then(function (j) { ((j && j.matches) || []).forEach(function (m) { recaps[m.k] = m; }); }).catch(function () {}));
-    }));
-  }
 
   var data = { ms: [], res: {} }, view_ = (/[?&]view=(day|team|hist|off)\b/.exec(location.search) || [])[1] || "off", pick = store(TKEY);
 
@@ -60,7 +25,7 @@
   function row(m, mark) {
     var r = data.res[m.k], t = C.now(), live = !r && m.s <= t, w1 = r && r.w === 1, w2 = r && r.w === 2;
     var sc = r ? "<b>" + r.wins[0] + "–" + r.wins[1] + "</b>" : '<span class="muted">vs</span>';
-    var act = r ? '<button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button>'
+    var act = r ? C.recapLink(m.k, m.t1, m.t2)
       : live ? '<a class="pill livenow" href="live.html">Live now</a>' : '<span class="muted">Bo' + esc(m.bo) + "</span>";
     var f = mark && (mark.indexOf(m.t1) >= 0 || mark.indexOf(m.t2) >= 0);
     var stg = [m.comp, m.stage].filter(Boolean).join(" · ");
@@ -70,7 +35,7 @@
   }
   function table(ms, mark, withDay) {
     return '<div class="hscroll"><table class="sched2"><thead><tr><th>' + (withDay ? "When" : "Start") + '</th><th class="t1">Team 1</th><th></th><th class="t2">Team 2</th><th>Stage</th><th></th></tr></thead><tbody>' +
-      ms.map(function (m) { var h = row(m, mark); return withDay ? h.replace('<td class="st">', '<td class="st"><span class="dd">' + esc(shortDay(m.s)) + "</span> ") : h; }).join("") + "</tbody></table></div>";
+      ms.map(function (m) { var h = row(m, mark); return withDay ? h.replace('<td class="st">', '<td class="st"><span class="dd">' + esc(C.day(m.s)) + "</span> ") : h; }).join("") + "</tbody></table></div>";
   }
 
   // The browser's teams: the followed team and the team logged in on My Team (both when they differ).
@@ -119,7 +84,7 @@
   }
 
   // ---- Match history by team ----
-  var hist = { ms: [], byK: {}, teams: [] }, HKEY = "blalorant.histteam", hpick = store(HKEY), HPAGE = 40, hshown = HPAGE;
+  var hist = { ms: [], teams: [] }, HKEY = "blalorant.histteam", hpick = store(HKEY), HPAGE = 40, hshown = HPAGE;
   function history(mark) {
     // Exhibitions leave Match history after the Saturnalia seeding (Peridot 12/21): then no exhibition columns either.
     var ids = hist.teams.slice(), anyX = hist.ms.some(function (m) { return m.x; });
@@ -144,9 +109,9 @@
       var me = m.t1 === sel ? 0 : 1, opp = me ? m.t1 : m.t2, won = m.w === me + 1;
       var maps = m.m.map(function (x) { var a = x[1 + me], b = x[2 - me]; return '<span class="hmap ' + (a > b ? "w" : "l") + '">' + esc(x[0]) + " " + a + "–" + b + "</span>"; }).join("");
       var tag = m.x ? '<span class="htag exh">Exhibition</span>' : '<span class="htag off">' + esc(m.stage || m.comp || "Official") + "</span>";
-      return '<tr><td class="st"><span class="dd">' + esc(shortDay(m.s)) + "</span> " + esc(C.clock(m.s)) + "</td><td>" + tag + '</td><td class="tm">vs ' + tl(opp) + "</td>" +
+      return '<tr><td class="st"><span class="dd">' + esc(C.day(m.s)) + "</span> " + esc(C.clock(m.s)) + "</td><td>" + tag + '</td><td class="tm">vs ' + tl(opp) + "</td>" +
         '<td class="hres ' + (won ? "w" : "l") + '"><b>' + (won ? "W" : "L") + "</b> " + m.wins[me] + "–" + m.wins[1 - me] + '</td><td class="hmaps">' + maps + "</td>" +
-        '<td class="act"><button type="button" class="pill recap" data-k="' + esc(m.k) + '">Recap</button></td></tr>';
+        '<td class="act">' + C.recapLink(m.k, m.t1, m.t2) + "</td></tr>";
     }).join("");
     var more = ms.length > hshown ? '<p><button type="button" class="pill hmore">Show more (' + (ms.length - hshown) + " older)</button></p>" : "";
     // Win/loss table for every team (Peridot 12/19), best record first.
@@ -174,7 +139,6 @@
     brk = view.querySelector(".brk"); if (brk) brk.scrollLeft = brkX;
   }
   view.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("button.recap"); if (b) { recap(b.getAttribute("data-k")); return; }
     var v = e.target.closest && e.target.closest(".views button"); if (v) { view_ = v.getAttribute("data-v"); keepView(); render(); return; }
     if (e.target.closest && e.target.closest("button.hmore")) { hshown += HPAGE; render(); return; }
     var ht = e.target.closest && e.target.closest("a.hteam"); if (ht) { e.preventDefault(); hpick = ht.getAttribute("data-id"); store(HKEY, hpick); hshown = HPAGE; render(); var sp = document.getElementById("hpick"); if (sp) sp.scrollIntoView({ block: "start", behavior: "smooth" }); }
@@ -185,13 +149,13 @@
   B.ready.then(function () { return C.playersReady; }).then(function () {
     return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("data/history.json").catch(function () { return null; }), C.getJson("branding.json").catch(function () { return null; }), window.OffSeason.load()]);
   }).then(function (r) {
-    hist.ms = (r[2] && r[2].matches) || []; hist.ms.forEach(function (m) { hist.byK[m.k] = m; });
+    hist.ms = (r[2] && r[2].matches) || [];
     hist.teams = ((r[3] && r[3].teams) || []).map(function (t) { return t.id; });
     data.ms = ((r[0] && r[0].matches) || []).slice().sort(function (a, b) { return a.s - b.s; });
-    (r[1] || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; recaps[m.k] = m; } });
+    (r[1] || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; } });
     render();
     window.addEventListener("prefs", render);
     // Keep "Live now" / results fresh while the page is open.
-    setInterval(function () { Promise.all([C.finished(false), window.OffSeason.load()]).then(function (r) { var d = r[0]; (d || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; recaps[m.k] = m; } }); if (!document.querySelector("dialog[open]")) { var o = Array.prototype.map.call(view.querySelectorAll("details.mday"), function (x) { return x.open; }); render(); view.querySelectorAll("details.mday").forEach(function (x, i) { if (o[i] !== undefined) x.open = o[i]; }); } }); }, 60000);
+    setInterval(function () { Promise.all([C.finished(false), window.OffSeason.load()]).then(function (r) { var d = r[0]; (d || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; } }); if (!document.querySelector("dialog[open]")) { var o = Array.prototype.map.call(view.querySelectorAll("details.mday"), function (x) { return x.open; }); render(); view.querySelectorAll("details.mday").forEach(function (x, i) { if (o[i] !== undefined) x.open = o[i]; }); } }); }, 60000);
   });
 })();
