@@ -1,5 +1,179 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-QF-3",
+   "endMs": 1798071840000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Quarterfinals",
+   "t1": {
+    "id": "PBLX",
+    "name": "Publix Esports",
+    "emoji": "🛒",
+    "colour": "#5F8F38"
+   },
+   "t2": {
+    "id": "CEL",
+    "name": "Celtinels",
+    "emoji": "☘️",
+    "colour": "#007A33"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    0
+   ],
+   "maps": [
+    {
+     "map": "Bind",
+     "w": 1,
+     "sc": [
+      13,
+      11
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 1,
+     "sc": [
+      13,
+      7
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "BWLforever",
+    "agents": [
+     "Yoru",
+     "Omen"
+    ],
+    "r": 1.18,
+    "maps": 2
+   },
+   "ratings": [
+    [
+     {
+      "name": "BWLforever",
+      "maps": [
+       1.39,
+       0.97
+      ],
+      "avg": 1.18
+     },
+     {
+      "name": "Loquedin",
+      "maps": [
+       1.08,
+       1.21
+      ],
+      "avg": 1.15
+     },
+     {
+      "name": "YIsVJBad",
+      "maps": [
+       1.26,
+       0.84
+      ],
+      "avg": 1.05
+     },
+     {
+      "name": "BRUGS",
+      "maps": [
+       0.93,
+       0.96
+      ],
+      "avg": 0.95
+     },
+     {
+      "name": "98Undies",
+      "maps": [
+       0.73,
+       0.96
+      ],
+      "avg": 0.85
+     }
+    ],
+    [
+     {
+      "name": "WaxednPaved",
+      "maps": [
+       1.08,
+       1.17
+      ],
+      "avg": 1.13
+     },
+     {
+      "name": "Porb",
+      "maps": [
+       0.93,
+       1.19
+      ],
+      "avg": 1.06
+     },
+     {
+      "name": "JamadaM",
+      "maps": [
+       0.93,
+       1.01
+      ],
+      "avg": 0.97
+     },
+     {
+      "name": "Southwave",
+      "maps": [
+       0.89,
+       1.02
+      ],
+      "avg": 0.96
+     },
+     {
+      "name": "Rye",
+      "maps": [
+       0.78,
+       0.67
+      ],
+      "avg": 0.73
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Summit"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     1,
+     "pick",
+     "Bind"
+    ],
+    [
+     2,
+     "pick",
+     "Corrode"
+    ],
+    [
+     1,
+     "ban",
+     "Lotus"
+    ],
+    [
+     2,
+     "ban",
+     "Haven"
+    ],
+    [
+     0,
+     "decider",
+     "Sunset"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
