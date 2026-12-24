@@ -264,10 +264,11 @@ function onEdit(e) {
 /** Pack Players rows as objects: {n, team, nat, lvl, pulledBy, prof: {agent: n}, growth: {agent: n}}. */
 function packPlayers() {
   var rows = sheetRows("Pack Players"); if (rows.length < 2) return [];
-  var h = rows[0].map(String), col = function (n) { return h.indexOf(n); };
+  var h = rows[0].map(String), col = function (n) { return h.indexOf(n); }, book = itemBook(); // Items.gs
   return rows.slice(1).filter(function (r) { return r[0]; }).map(function (r) {
     var prof = {}, growth = {};
     AGENT_LIST.forEach(function (a) { var i = col(a), g = col("GR " + a); if (i >= 0) prof[a] = Number(r[i]) || 0; if (g >= 0) growth[a] = Number(r[g]) || 0; });
+    applyItem(book, r[col("Equipped item")], Number(r[col("Level")]) || 0, prof, growth);
     return { n: String(r[0]).trim(), team: String(r[col("Team")]).trim(), nat: String(r[col("Nationality")]), lvl: Number(r[col("Level")]) || 0,
       pulledBy: String(r[col("Pulled by")]).trim().toUpperCase(), prof: prof, growth: growth, row: 0,
       valley: Number(r[col("Valley")]) || null, peak: Number(r[col("Peak")]) || null };

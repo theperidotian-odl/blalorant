@@ -1,4 +1,5 @@
 // The data the match engine needs, as read from the Command Center.
+import type { ItemBook } from "../items.js";
 
 /** Every agent, in the order the Players tab lists them. A player without a column (or a blank cell) has 0 on that agent. */
 export const AGENTS = [
@@ -13,6 +14,8 @@ export interface Player {
   /** The player's form range: each map the player plays, their stats are multiplied by a roll between these two. */
   valley: number; peak: number;
   stats: Record<string, number>;
+  /** The equipped item's name (Pack Players tab). Its bonus is already in `stats` while items are on. */
+  item?: string;
 }
 
 /** Comps tab: one of a map's comps (five agents). */
@@ -23,6 +26,8 @@ export interface League {
   comps: Comp[];
   /** The map pool, in the Comps tab's order. */
   maps: string[];
+  /** Items and team traits; missing while they are switched off. */
+  book?: ItemBook;
 }
 
 /** Clock settings (Settings tab). */

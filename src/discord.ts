@@ -33,12 +33,14 @@ export interface ResultPost {
 export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕", Sunset: "🌇", Bind: "🏜\uFE0F", Summit: "🏔\uFE0F", Corrode: "🧂", Abyss: "🕳\uFE0F" };
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? MAP_EMOJI[m] + " " : "") + m;
 export interface PostRating { name: string; avg: number; maps: (number | null)[] }
-export interface AnnounceFile { queue: ResultPost[]; posted: string[] }
+/** A plain message with a time, e.g. the text of a level-up. */
+export interface Notice { id: string; at: number; text: string }
+export interface AnnounceFile { queue: ResultPost[]; posted: string[]; notices: Notice[] }
 
 export function loadAnnounce(file = ANNOUNCE_FILE): AnnounceFile {
-  if (!existsSync(file)) return { queue: [], posted: [] };
+  if (!existsSync(file)) return { queue: [], posted: [], notices: [] };
   const j = JSON.parse(readFileSync(file, "utf8")) as Partial<AnnounceFile>;
-  return { queue: j.queue ?? [], posted: j.posted ?? [] };
+  return { queue: j.queue ?? [], posted: j.posted ?? [], notices: j.notices ?? [] };
 }
 export function saveAnnounce(a: AnnounceFile, file = ANNOUNCE_FILE): void {
   mkdirSync(dirname(file), { recursive: true });
@@ -142,12 +144,12 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   };
 }
 
-export type Send = (embeds: Embed[]) => Promise<number>;
+export type Send = (embeds: Embed[], content?: string) => Promise<number>;
 
 /** Sends one message; returns the HTTP status. A 429 waits for Discord's retry_after and tries again (a few times). */
 export function webhookSender(url: string, fetchFn: typeof fetch = fetch, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Send {
-  return async (embeds) => {
-    const body = JSON.stringify({ embeds, allowed_mentions: { parse: [] } });
+  return async (embeds, content) => {
+    const body = JSON.stringify({ ...(content ? { content: content.slice(0, 2000) } : {}), ...(embeds.length ? { embeds } : {}), allowed_mentions: { parse: [] } });
     for (let attempt = 0; ; attempt++) {
       const r = await fetchFn(url, { method: "POST", headers: { "content-type": "application/json" }, body });
       if (r.status !== 429 || attempt >= 4) return r.status;
@@ -166,12 +168,17 @@ export async function announce(a: AnnounceFile, send: Send, now: number, siteUrl
     if (status < 200 || status >= 300) return { sent, failed: `Discord answered ${status} for ${p.id}` };
     a.queue = a.queue.filter((x) => x.id !== p.id); a.posted.push(p.id); sent.push(p.id);
   }
+  for (const n of a.notices.filter((x) => x.at <= now).sort((x, y) => x.at - y.at)) {
+    const status = await send([], n.text);
+    if (status < 200 || status >= 300) return { sent, failed: `Discord answered ${status} for ${n.id}` };
+    a.notices = a.notices.filter((x) => x.id !== n.id); a.posted.push(n.id); sent.push(n.id);
+  }
   return { sent, failed: null };
 }
 
 /** Marks everything waiting as posted without sending anything. */
 export function baseline(a: AnnounceFile): number {
-  const n = a.queue.length;
-  a.posted.push(...a.queue.map((p) => p.id)); a.queue = [];
+  const n = a.queue.length + a.notices.length;
+  a.posted.push(...a.queue.map((p) => p.id), ...a.notices.map((p) => p.id)); a.queue = []; a.notices = [];
   return n;
 }

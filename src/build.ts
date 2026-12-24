@@ -30,6 +30,7 @@ import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./histo
 import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
+import { itemOf, teamTraits } from "./items.js";
 
 const HOUR = 3600_000;
 export const LIVE_BACK = 3, LIVE_AHEAD = 24;
@@ -48,6 +49,8 @@ export function rosters(teams: BrandTeam[], league: League, showProf = true) {
     const roster = league.players.filter((p) => p.team === t.name);
     return {
     id: t.id,
+    // Team traits from the players' item tags (public, Peridot 12/24); left out while items are switched off.
+    ...(league.book ? { traits: teamTraits(roster, league.book) } : {}),
     // Comp per map: [map, comp name, [player, agent] x5]. Empty when the team has fewer than five players.
     comps: roster.length >= 5 ? league.maps.map((map) => {
       const plan = planFor(roster, map, league);
@@ -130,13 +133,15 @@ export function playerReports(teams: BrandTeam[], league: League, details: strin
     meta: metaAgents(league).map(([a]) => a),
     players: league.players.map((p) => {
       const x = d.get(p.name);
-      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
-      if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => x?.growth[a] ?? null); }
+      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(itemOf(x?.item, league.book) ? { tags: itemOf(x?.item, league.book)!.tags } : {}), ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
+      if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => growthWith(x?.growth[a], itemOf(x?.item, league.book)?.growth[a])); }
       return card;
     }),
     agents: scoutAll ? [...AGENTS] : [],
   };
 }
+
+const growthWith = (g: number | undefined, extra = 0) => (g === undefined ? null : Math.max(0, g + extra));
 
 export const isFreeAgent = (team: string) => /^free\s*agents?$/i.test(team.trim());
 

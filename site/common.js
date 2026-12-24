@@ -171,6 +171,7 @@
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
       "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div>" +
+      (c.tags && c.tags.length ? "<div><dt>Tags</dt><dd>" + esc(c.tags.join(", ")) + "</dd></div>" : "") +
       (c.valley != null ? "<div><dt>Valley</dt><dd>" + esc(Number(c.valley).toFixed(2)) + "</dd></div><div><dt>Peak</dt><dd>" + esc(Number(c.peak).toFixed(2)) + "</dd></div>" : "") + "</dl>";
     if (!scouted(n)) return h + '<p class="muted">No scouting information on this player.</p>';
     var meta = rep.meta || [], order = meta.concat((rep.agents || []).filter(function (a) { return meta.indexOf(a) < 0; }));

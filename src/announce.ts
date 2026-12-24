@@ -20,18 +20,24 @@ const SAMPLE: ResultPost = {
   ],
 };
 
+const NOTICE_WAIT = 6 * 60_000;
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const a = loadAnnounce();
   if (args.includes("--baseline")) { const n = baseline(a); saveAnnounce(a); console.log(`Marked ${n} waiting posts as posted; sent nothing.`); return; }
   if (args.includes("--dry-run")) {
     for (const p of a.queue.filter((x) => x.endMs <= Date.now())) console.log(JSON.stringify(matchEmbed(p)));
-    console.log(`${a.queue.length} waiting.`); return;
+    for (const n of a.notices) console.log(`${new Date(n.at).toISOString()} ${n.text}`);
+    console.log(`${a.queue.length + a.notices.length} waiting.`); return;
   }
   const url = process.env.DISCORD_WEBHOOK_URL ?? "";
   if (!url) { console.log("::warning::DISCORD_WEBHOOK_URL is not set; nothing was posted."); return; }
   const send = webhookSender(url);
   if (args.includes("--test")) { const s = await send([matchEmbed(SAMPLE, undefined, true)]); console.log(`Test post: Discord answered ${s}`); return; }
+  // The sim runs every 5 minutes, so a timed notice (e.g. 6:00 AM) coming up before the next run is waited for here.
+  const next = Math.min(...a.notices.map((n) => n.at).filter((t) => t > Date.now()));
+  if (next - Date.now() <= NOTICE_WAIT) await new Promise((r) => setTimeout(r, next - Date.now()));
   const r = await announce(a, send, Date.now());
   saveAnnounce(a);
   console.log(`Posted ${r.sent.length}${r.sent.length ? ": " + r.sent.join(", ") : ""}`);
