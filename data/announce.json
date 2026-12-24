@@ -56,6 +56,13 @@
   "SAT-R16-6",
   "SAT-R16-5",
   "SAT-R16-8",
-  "SAT-R16-7"
+  "SAT-R16-7",
+  "SAT-QF-1",
+  "SAT-QF-2",
+  "SAT-QF-3",
+  "SAT-QF-4",
+  "SAT-SF-2",
+  "SAT-SF-1",
+  "SAT-GF-1"
  ]
 }
