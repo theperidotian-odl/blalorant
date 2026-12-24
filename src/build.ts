@@ -10,12 +10,14 @@
 //   data/live.dat        official matches from 3 hours ago to 24 hours ahead, plus the exhibitions (scrambled)
 //   data/results.json    every finished official match
 //   data/schedule.json   every match on the Schedule tab, plus the Saturnalia bracket matches whose teams are known
+//   data/archive.json    past events with their starting rosters (src/archive.ts)
 //   data/saturnalia.json the Saturnalia Showdown seeding tables and bracket (src/saturnalia.ts)
 // Run: npm run build -- <site folder>   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { readArchive } from "./archive.js";
 import { parseCalendar, parseWhen, easternToMs } from "./calendar.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
 import { AGENTS, type League } from "./engine/types.js";
@@ -213,6 +215,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   // OFF//SEASON page: the seeding tables and the bracket, from finished matches only.
   put("data/saturnalia.json", { built: now, ...publicShowdown(sd) });
+  // Archive page: past events, frozen in data/archive.
+  put("data/archive.json", { events: readArchive(renameMap(readNames(), packs)) });
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;
 }
