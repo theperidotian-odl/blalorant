@@ -44,6 +44,6 @@ for (const s of ["light", "dark"]) for (const b of P.order) {
   for (const [n, c] of Object.entries(CARD[s])) for (const bg of panes) { const r = ratio(c, bg); worst = Math.min(worst, r); if (r < 4.5) { bad++; console.log(`FAIL ${s} ${b}: card ${n} on ${bg} ${r.toFixed(2)}`); } }
 }
 const agents = JSON.parse(/AGENT_COLORS = (\{.*?\});/.exec(readFileSync(new URL("../site/common.js", import.meta.url), "utf8"))[1]);
-for (const [a, [bg, ink]] of Object.entries(agents)) { const r = ratio(bg, ink); if (r < 4.5) console.log(`Note: ${a}'s agent colors are ${r.toFixed(2)}:1`); }
+for (const [a, [bg, ink]] of Object.entries(agents)) { const r = ratio(bg, ink); worst = Math.min(worst, r); if (r < 4.5) { bad++; console.log(`FAIL agent ${a}: ${r.toFixed(2)}`); } }
 console.log(bad ? `${bad} failing pairs` : `All pairs pass (lowest text contrast ${worst.toFixed(2)}:1)`);
 process.exit(bad ? 1 : 0);
