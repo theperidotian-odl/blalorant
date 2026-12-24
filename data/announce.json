@@ -1,5 +1,387 @@
 {
- "queue": [],
+ "queue": [
+  {
+   "id": "SAT-SF-1",
+   "endMs": 1798076340000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Semifinals",
+   "t1": {
+    "id": "PSM",
+    "name": "Persimmon",
+    "emoji": "🍅",
+    "colour": "#FFA571"
+   },
+   "t2": {
+    "id": "SDP",
+    "name": "Serendipity Summit",
+    "emoji": "⛰️"
+   },
+   "w": 1,
+   "wins": [
+    2,
+    1
+   ],
+   "maps": [
+    {
+     "map": "Corrode",
+     "w": 2,
+     "sc": [
+      8,
+      13
+     ]
+    },
+    {
+     "map": "Haven",
+     "w": 1,
+     "sc": [
+      15,
+      13
+     ]
+    },
+    {
+     "map": "Lotus",
+     "w": 1,
+     "sc": [
+      13,
+      10
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Katorade",
+    "agents": [
+     "Vyse",
+     "Neon",
+     "Chamber"
+    ],
+    "r": 1.26,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "Katorade",
+      "maps": [
+       1.2,
+       1.39,
+       1.19
+      ],
+      "avg": 1.26
+     },
+     {
+      "name": "PhillipKDick",
+      "maps": [
+       1.15,
+       1.08,
+       1.31
+      ],
+      "avg": 1.18
+     },
+     {
+      "name": "r0nny",
+      "maps": [
+       0.92,
+       1.24,
+       1.1
+      ],
+      "avg": 1.09
+     },
+     {
+      "name": "quakerOats",
+      "maps": [
+       0.86,
+       1.15,
+       1.08
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "another_sky",
+      "maps": [
+       1.28,
+       0.94,
+       0.8
+      ],
+      "avg": 1.01
+     }
+    ],
+    [
+     {
+      "name": "Axolotl",
+      "maps": [
+       1.1,
+       0.78,
+       1.22
+      ],
+      "avg": 1.03
+     },
+     {
+      "name": "Qozybear",
+      "maps": [
+       1,
+       1,
+       0.97
+      ],
+      "avg": 0.99
+     },
+     {
+      "name": "Whattabouttaaa",
+      "maps": [
+       1.08,
+       0.68,
+       1.18
+      ],
+      "avg": 0.98
+     },
+     {
+      "name": "AFED",
+      "maps": [
+       0.66,
+       0.94,
+       0.6
+      ],
+      "avg": 0.73
+     },
+     {
+      "name": "Syckomode",
+      "maps": [
+       0.75,
+       0.8,
+       0.55
+      ],
+      "avg": 0.7
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Bind"
+    ],
+    [
+     2,
+     "ban",
+     "Abyss"
+    ],
+    [
+     1,
+     "pick",
+     "Corrode"
+    ],
+    [
+     2,
+     "pick",
+     "Haven"
+    ],
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Summit"
+    ],
+    [
+     0,
+     "decider",
+     "Lotus"
+    ]
+   ]
+  },
+  {
+   "id": "SAT-SF-2",
+   "endMs": 1798076280000,
+   "competition": "Saturnalia Showdown",
+   "stage": "Semifinals",
+   "t1": {
+    "id": "PBLX",
+    "name": "Publix Esports",
+    "emoji": "🛒",
+    "colour": "#5F8F38"
+   },
+   "t2": {
+    "id": "NS",
+    "name": "Nonsense",
+    "emoji": "🤡"
+   },
+   "w": 2,
+   "wins": [
+    1,
+    2
+   ],
+   "maps": [
+    {
+     "map": "Summit",
+     "w": 1,
+     "sc": [
+      14,
+      12
+     ]
+    },
+    {
+     "map": "Abyss",
+     "w": 2,
+     "sc": [
+      8,
+      13
+     ]
+    },
+    {
+     "map": "Corrode",
+     "w": 2,
+     "sc": [
+      10,
+      13
+     ]
+    }
+   ],
+   "mvp": {
+    "name": "Sukhmi",
+    "agents": [
+     "Neon",
+     "Waylay"
+    ],
+    "r": 1.14,
+    "maps": 3
+   },
+   "ratings": [
+    [
+     {
+      "name": "BWLforever",
+      "maps": [
+       1.03,
+       1.3,
+       1.13
+      ],
+      "avg": 1.15
+     },
+     {
+      "name": "98Undies",
+      "maps": [
+       1.14,
+       0.98,
+       1.18
+      ],
+      "avg": 1.1
+     },
+     {
+      "name": "Loquedin",
+      "maps": [
+       1.01,
+       0.94,
+       1.18
+      ],
+      "avg": 1.04
+     },
+     {
+      "name": "YIsVJBad",
+      "maps": [
+       1,
+       0.73,
+       0.93
+      ],
+      "avg": 0.89
+     },
+     {
+      "name": "BRUGS",
+      "maps": [
+       0.81,
+       0.8,
+       0.87
+      ],
+      "avg": 0.83
+     }
+    ],
+    [
+     {
+      "name": "Sukhmi",
+      "maps": [
+       1.22,
+       1.11,
+       1.08
+      ],
+      "avg": 1.14
+     },
+     {
+      "name": "Sunless",
+      "maps": [
+       0.86,
+       1.55,
+       0.89
+      ],
+      "avg": 1.1
+     },
+     {
+      "name": "Teller",
+      "maps": [
+       1.48,
+       0.95,
+       0.88
+      ],
+      "avg": 1.1
+     },
+     {
+      "name": "Jirachi",
+      "maps": [
+       1.04,
+       0.88,
+       0.92
+      ],
+      "avg": 0.95
+     },
+     {
+      "name": "Suchafool",
+      "maps": [
+       0.41,
+       0.76,
+       0.93
+      ],
+      "avg": 0.7
+     }
+    ]
+   ],
+   "veto": [
+    [
+     1,
+     "ban",
+     "Sunset"
+    ],
+    [
+     2,
+     "ban",
+     "Bind"
+    ],
+    [
+     1,
+     "pick",
+     "Summit"
+    ],
+    [
+     2,
+     "pick",
+     "Abyss"
+    ],
+    [
+     1,
+     "ban",
+     "Lotus"
+    ],
+    [
+     2,
+     "ban",
+     "Haven"
+    ],
+    [
+     0,
+     "decider",
+     "Corrode"
+    ]
+   ]
+  }
+ ],
  "posted": [
   "20261222-CLG-CUTI",
   "20261222-GYO-SDP",
