@@ -50,12 +50,12 @@ export function postTeam(t: BrandTeam | undefined, id: string, name: string): Po
   return { id, name: t?.name ?? name, emoji: t?.emoji ?? "", ...(t?.primary ? { colour: t.primary } : {}) };
 }
 
-/** MVP: on the winning team, the highest average R rating (map rating / that map's average of all ten) over the maps
+/** MVP: on the winning team, the highest average R rating (see rRatings) over the maps
  *  played; a tie goes to the higher best-map R rating, then the name. */
 export function mvpOf(m: LiveMatch): ResultPost["mvp"] {
   const by = new Map<string, { sum: number; n: number; best: number; agents: string[] }>();
   for (const x of m.m) {
-    const [r1, r2] = rRatings(x.p1 ?? [], x.p2 ?? []), r = m.w === 1 ? r1 : r2, l = m.w === 1 ? x.l1 : x.l2;
+    const [r1, r2] = rRatings(x), r = m.w === 1 ? r1 : r2, l = m.w === 1 ? x.l1 : x.l2;
     l.forEach(([name, agent], i) => {
       const v = r[i]; if (typeof v !== "number" || !Number.isFinite(v)) return;
       const e = by.get(name) ?? { sum: 0, n: 0, best: 0, agents: [] };
@@ -74,7 +74,7 @@ export function ratingsOf(m: LiveMatch): [PostRating[], PostRating[]] {
   const side = (k: 1 | 2): PostRating[] => {
     const by = new Map<string, (number | null)[]>();
     m.m.forEach((x, mi) => {
-      const r = rRatings(x.p1 ?? [], x.p2 ?? [])[k - 1]!, l = k === 1 ? x.l1 : x.l2;
+      const r = rRatings(x)[k - 1]!, l = k === 1 ? x.l1 : x.l2;
       l.forEach(([name], i) => {
         const v = r[i]; if (typeof v !== "number" || !Number.isFinite(v)) return;
         const row = by.get(name) ?? m.m.map(() => null); row[mi] = Math.round(v * 100) / 100; by.set(name, row);

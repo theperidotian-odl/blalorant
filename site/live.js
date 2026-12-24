@@ -53,11 +53,6 @@
     });
     if (!cols.length) return "";
     var ss = state(m, t), need = Math.floor(m.bo / 2) + 1, decided = ss.done || ss.w[0] >= need || ss.w[1] >= need;
-    // R rating (like VLR's): the player's map rating / the average map rating of all ten players on that map; 1.00 = average.
-    function rr(x, s) {
-      var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
-      return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
-    }
     var lo = 0.5, hi = 1.5;
     function table(side, s) {
       var names = [];
@@ -70,9 +65,9 @@
           var l = c.l[s], i = -1;
           l.forEach(function (p, j) { if (p[0] === n) i = j; });
           if (i < 0) { h += '<td class="lv-bench">bench</td>'; return; }
-          var ps = c.x ? rr(c.x, s) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
+          var ps = c.x ? rrOf(c.x, s) : [], done = c.x && c.x.e <= t && ps[i] !== undefined;
                     h += '<td class="lv-r" style="' + C.agentStyle(l[i][1]) + '"><span class="lv-cw"><span class="lv-ag">'  + esc(l[i][1]) + (C.prof(l[i][0], l[i][1], l[i][2]) != null ? ' <span class="lv-pv" title="Proficiency">' + esc(C.prof(l[i][0], l[i][1], l[i][2])) + "</span>" : "") + "</span>" +
-            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(Math.max(lo, Math.min(hi, ps[i])), lo, hi) + '"' : "") + ' title="R rating: this map\'s rating / the map average (1.00 = average)">' + (done ? ps[i].toFixed(2) : "–") + "</span>" : "") + "</span></td>";
+            (c.x ? '<span class="lv-rt"' + (done ? ' style="background:' + heat(Math.max(lo, Math.min(hi, ps[i])), lo, hi) + '"' : "") + ' title="R rating: the team\'s rounds and the player\'s part in them (1.00 = average)">' + (done ? ps[i].toFixed(2) : "–") + "</span>" : "") + "</span></td>";
         });
         h += "</tr>";
       });
@@ -247,9 +242,13 @@
   }
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function near(a, b) { var x = rgb(a), y = rgb(b); if (!x || !y) return false; return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 90; }
+  // R rating (Peridot 12/23): the rounds set the team's average, 0.5 + its share of the rounds played, and each player's
+  // map rating against their own team's average splits it; 1.00 = average. src/ratings.ts rRatings is the same sum.
+  // It gives the score away, so it is shown only once the map is over.
   function rrOf(x, s) {
-    var all = (x.p1 || []).concat(x.p2 || []), avg = all.reduce(function (a, b) { return a + b; }, 0) / (all.length || 1);
-    return ((s ? x.p2 : x.p1) || []).map(function (v) { return avg > 0 ? v / avg : 1; });
+    var xs = (s ? x.p2 : x.p1) || [], avg = xs.reduce(function (a, b) { return a + b; }, 0) / (xs.length || 1);
+    var rounds = x.sc[0] + x.sc[1], k = 0.5 + (rounds ? x.sc[s] / rounds : 0.5);
+    return xs.map(function (v) { return (avg > 0 ? v / avg : 1) * k; });
   }
   function focusStage(m, t) {
     var st = state(m, t), need = Math.floor(m.bo / 2) + 1, lus = lineups(m), picks = m.veto.filter(function (v) { return v[1] !== "ban"; });
@@ -292,7 +291,7 @@
         return '<div class="fs-side" style="--tc:' + esc(s ? c2 : c1) + '"><div class="fs-sh">' + flag(sd) + " " + esc(team(sd).id) + "</div>" + (l.length ? '<ul>' + l.map(function (p, i) {
           var v = rr && rr[s][i] !== undefined ? rr[s][i] : null;
           return '<li><span class="fs-ag" style="' + C.agentStyle(p[1]) + '">' + esc(p[1]) + '</span><span class="fs-pn">' + C.pname(p[0]) + "</span>" +
-            (v !== null ? '<span class="fs-rt" style="background:' + heat(Math.max(0.5, Math.min(1.5, v)), 0.5, 1.5) + '" title="R rating (1.00 = map average)">' + v.toFixed(2) + "</span>" : "") + "</li>";
+            (v !== null ? '<span class="fs-rt" style="background:' + heat(Math.max(0.5, Math.min(1.5, v)), 0.5, 1.5) + '" title="R rating: the team\'s rounds and the player\'s part in them (1.00 = average)">' + v.toFixed(2) + "</span>" : "") + "</li>";
         }).join("") + "</ul>" : '<p class="fs-wait">Line-up after the veto.</p>') + "</div>";
       }
       body = mapBox + '<div class="fs-lineups">' + pl(0) + pl(1) + "</div>";
