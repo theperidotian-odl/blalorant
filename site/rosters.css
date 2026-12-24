@@ -26,3 +26,10 @@ table.comps th.msc { font-size: .8rem; }
 .team table.prof th.rowh { position: sticky; left: 0; z-index: 1; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
 .npc-tog { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; margin: 0 0 12px; cursor: pointer; }
 .npc-tog input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* Team traits: pills, filled with the accent colour once a tier is active. */
+.traits { list-style: none; margin: 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.trait { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.trait.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.trait .tiers { font-size: .92em; padding-left: 6px; border-left: 1px solid currentColor; }
+.team .itags { display: block; font-size: .78rem; color: var(--muted); }
+.trait .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -17,6 +17,8 @@ import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } 
 import { teamsFromSheet } from "./teams.js";
 import { readNames, trackNames, writeNames } from "./names.js";
 import { recordRolls } from "./rolls.js";
+import { checkEquipment } from "./items.js";
+import { runLevelUps } from "./levels.js";
 
 const HOUR = 3600_000;
 
@@ -58,6 +60,10 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
       .filter((x): x is readonly [typeof x[0], NonNullable<typeof x[1]>] => !!x[1]).map(([o, m]) => [o, m] as [typeof o, typeof m]);
     await recordRolls(sheet, fin, league, secret);
   } catch (e) { warnings.push(`Rolls tab: ${e instanceof Error ? e.message : String(e)}`); }
+  // Level-ups come after the locks and results above, so a match in progress keeps the numbers it started with.
+  let notices = false;
+  try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).
@@ -67,7 +73,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   const kept = keepExhibitions([...locks.hours.values()].flat(), now);
   const pruned = pruneLocks(locks, new Set([...frozen.keys(), ...done]), now);
   const live = !/^off$/i.test(settings["exhibitions"] ?? "On") || sched.some((o) => o.start <= now + LIVE_AHEAD * HOUR && o.start >= now - LIVE_BACK * HOUR - 4 * HOUR);
-  return { changed: newNames || done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
+  return { changed: newNames || notices || done.length > 0 || added > 0 || kept > 0 || locked > 0 || pruned > 0, live, frozen: done, warnings };
 }
 
 async function main(): Promise<void> {

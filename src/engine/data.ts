@@ -1,6 +1,7 @@
 // Reads everything the match engine needs from the Command Center: the Players tab and the Comps tab.
 // Columns are found by their header text, so adding or moving a column in the sheet does not break the job.
 import type { SheetsApi } from "../sheet/api.js";
+import { loadItems, withItem } from "../items.js";
 import { AGENTS, DEFAULT_CLOCK, type Clock, type Comp, type League, type Player } from "./types.js";
 
 function num(text: string | undefined, fallback = 0): number {
@@ -17,7 +18,7 @@ export function parsePlayers(rows: string[][]): Player[] {
   const [head = [], ...body] = rows;
   const h = head.map(norm);
   const col = (...names: string[]) => h.findIndex((x) => names.includes(x));
-  const c = { name: col("player", "name"), team: col("team", "national team"), nation: col("nationality", "nation"), level: col("level"), valley: col("valley"), peak: col("peak") };
+  const c = { name: col("player", "name"), team: col("team", "national team"), nation: col("nationality", "nation"), level: col("level"), valley: col("valley"), peak: col("peak"), item: col("equipped item") };
   const missing = (["name", "team", "valley", "peak"] as const).filter((k) => c[k] < 0);
   if (missing.length) throw new Error(`The Players tab has no column called: ${missing.join(", ")}`);
   const agentCols = AGENTS.map((a) => [a, h.indexOf(norm(a))] as const).filter(([, i]) => i >= 0);
@@ -29,6 +30,7 @@ export function parsePlayers(rows: string[][]): Player[] {
     return {
       name: r[c.name]!.trim(), team: (r[c.team] ?? "").trim(), nation: c.nation >= 0 ? (r[c.nation] ?? "").trim() : "",
       level: c.level >= 0 ? num(r[c.level]) : 0, valley: Math.min(valley, peak), peak: Math.max(valley, peak), stats,
+      ...(c.item >= 0 && (r[c.item] ?? "").trim() ? { item: r[c.item]!.trim() } : {}),
     };
   });
 }
@@ -69,11 +71,13 @@ export function mergePlayers(base: Player[], packs: Player[]): Player[] {
 }
 
 export async function loadLeague(sheet: SheetsApi): Promise<League> {
-  const [players, comps, packs] = await Promise.all([
+  const [players, comps, packs, book] = await Promise.all([
     sheet.getValues("Players!A1:BZ2000"), sheet.getValues("Comps!A1:G200"), sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]),
+    loadSettings(sheet).then((s) => loadItems(sheet, s)),
   ]);
   const c = parseComps(comps);
-  return { players: mergePlayers(parsePlayers(players), packs.length > 1 ? parsePlayers(packs) : []), comps: c, maps: [...new Set(c.map((x) => x.map))] };
+  const all = mergePlayers(parsePlayers(players), packs.length > 1 ? parsePlayers(packs) : []);
+  return { players: all.map((p) => withItem(p, book)), comps: c, maps: [...new Set(c.map((x) => x.map))], ...(book ? { book } : {}) };
 }
 
 export async function loadSettings(sheet: SheetsApi): Promise<Record<string, string>> {

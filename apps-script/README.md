@@ -8,7 +8,7 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 1. Open the Command Center, then **Extensions > Apps Script**.
 2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. Add a second script file (**+ > Script**) called
-   `Packs` and paste `Packs.gs` into it. In **Project Settings**, tick
+   `Packs` and paste `Packs.gs` into it, and a third called `Items` for `Items.gs`. In **Project Settings**, tick
    "Show appsscript.json", then replace that file with `appsscript.json` from this folder. Save.
 3. Reload the Command Center. A **Managers** menu appears. Choose **Managers > Set up manager tabs** and allow access.
    This adds the Managers, Items and Pending tabs (it never changes the other tabs).
@@ -68,6 +68,21 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   "📦 Team opened a pack!" with each player's name, nation and top three growth-rate agents (ties go to the agent in
   more comps, then alphabetical). The same text is saved on the **Pack Log** tab, so you can copy it by hand if a post
   fails or no webhook is set.
+
+## Items, team traits and level-ups (12/24)
+
+- **Items:** the **Equipment** tab lists every item a player can hold, with 1 to 3 tags. `Proficiency` and `Growth rate`
+  take a list such as `Jett +2, Duelist +1, Recon Initiator -1, All +1` (agents, sub-roles, roles or All; they add up).
+  Proficiency never goes above the player's level. The `Problems` column fills itself in within about 5 minutes when
+  something can't be read. (The **Items** tab is still the shop.)
+- **Equipping:** pick the item in **Equipped item** on Pack Players. One item per player.
+- **Team traits:** the **Team Traits** tab lists the tags and the tiers each one has, such as `1, 2, 4` or `3, 5`: how many
+  of a team's players must carry the tag. The same item on two players counts once. Traits don't affect matches yet.
+- **Switch:** Settings `Items and traits`. Off: items change nothing and tags and traits don't show on the site.
+- **Level-ups:** add a row to the **Level Ups** tab: when, who (`All`, `Free agents`, a team or a player, with commas for
+  several), the level to reach, and optionally a Discord post for the match report channel and its time. The site's job
+  carries it out at that time and fills in Status. Every player's numbers before and after are kept on the hidden
+  **Level Up Log** tab.
 
 ## Commissioner password (12/22)
 

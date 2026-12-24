@@ -16,12 +16,22 @@
     }).join("");
     return '<h4>Comps by map</h4><div class="scroll"><table class="comps"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
+  // Team traits (Peridot 12/24): tags on the players' items. Filled = active; the numbers are the players each tier needs.
+  function traitRow(t) {
+    if (!t.traits || !t.traits.length) return "";
+    return '<h4>Team traits</h4><ul class="traits">' + t.traits.map(function (x) {
+      var next = x.tiers[x.tier], say = x.c + (x.c === 1 ? " player" : " players") + (x.tier ? ", tier " + x.tier + " active" : ", not active") + (next ? ", next tier at " + next : "");
+      return '<li class="trait' + (x.tier ? " on" : "") + '" title="' + esc(x.n + ": " + say) + '"><b>' + esc(x.n) + "</b> " + esc(x.c) +
+        (x.tiers.length ? '<span class="tiers" aria-hidden="true">' + x.tiers.map(function (n) { return n <= x.c ? "<b>" + esc(n) + "</b>" : esc(n); }).join(" / ") + "</span>" : "") +
+        '<span class="sr">: ' + esc(say) + "</span></li>";
+    }).join("") + "</ul>";
+  }
   function playerTable(t) {
     // Public facts only (level, XP, nation, item); proficiency is not shown on Rosters.
     if (!t.players.length) return "";
     var rows = t.players.map(function (p) {
       var cd = C.card(p.n) || {};
-      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) : '<span class="muted">–</span>') + "</td></tr>";
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) + (cd.tags && cd.tags.length ? '<span class="itags">' + esc(cd.tags.join(", ")) + "</span>" : "") : '<span class="muted">–</span>') + "</td></tr>";
     }).join("");
     return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th><th>Item</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
   }
@@ -54,7 +64,7 @@
     box.innerHTML = tog + '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +
-        ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + compTable(t) + playerTable(t) + "</section>";
+        ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + traitRow(t) + compTable(t) + playerTable(t) + "</section>";
     }).join("") + faTable(r.freeAgents) + "</div>";
   }
   B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("rosters.json"); }).then(function (r) { render(r); window.addEventListener("prefs", function () { render(r); }); });

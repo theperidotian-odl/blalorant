@@ -9,11 +9,13 @@ export interface SheetsApi {
   getValues(range: string): Promise<string[][]>;
   /** Writes values starting at the top left of the range, exactly as given (no formulas, no date guessing). */
   setValues(range: string, values: (string | number)[][]): Promise<void>;
+  /** Writes several ranges in one request: either all of them are written or none. */
+  setMany(data: { range: string; values: (string | number)[][] }[]): Promise<void>;
   clearValues(range: string): Promise<void>;
   /** Titles of the tabs. */
   tabs(): Promise<string[]>;
   /** Adds an empty tab (hidden or not). */
-  addTab(title: string, hidden: boolean): Promise<void>;
+  addTab(title: string, hidden: boolean, rows?: number, columns?: number): Promise<void>;
 }
 
 export interface ServiceAccountKey {
@@ -101,6 +103,10 @@ export class GoogleSheetsApi implements SheetsApi {
     await this.call(`/values/${encodeURIComponent(range)}?valueInputOption=RAW`, { method: "PUT", body: { range, majorDimension: "ROWS", values } });
   }
 
+  async setMany(data: { range: string; values: (string | number)[][] }[]): Promise<void> {
+    await this.call("/values:batchUpdate", { method: "POST", body: { valueInputOption: "RAW", data: data.map((d) => ({ ...d, majorDimension: "ROWS" })) } });
+  }
+
   async clearValues(range: string): Promise<void> {
     await this.call(`/values/${encodeURIComponent(range)}:clear`, { method: "POST", body: {} });
   }
@@ -110,7 +116,7 @@ export class GoogleSheetsApi implements SheetsApi {
     return (r.sheets ?? []).map((s) => s.properties.title);
   }
 
-  async addTab(title: string, hidden: boolean): Promise<void> {
-    await this.call(":batchUpdate", { method: "POST", body: { requests: [{ addSheet: { properties: { title, hidden, gridProperties: { rowCount: 20000, columnCount: 10 } } } }] } });
+  async addTab(title: string, hidden: boolean, rows = 20000, columns = 10): Promise<void> {
+    await this.call(":batchUpdate", { method: "POST", body: { requests: [{ addSheet: { properties: { title, hidden, gridProperties: { rowCount: rows, columnCount: columns } } } }] } });
   }
 }

@@ -93,6 +93,12 @@ export class MemorySheets implements SheetsApi {
     }));
   }
 
+  async setMany(data: { range: string; values: (string | number)[][] }[]): Promise<void> {
+    this.check();
+    for (const d of data) this.tab(parseRange(d.range).tab); // all or nothing
+    for (const d of data) await this.setValues(d.range, d.values);
+  }
+
   async clearValues(range: string): Promise<void> {
     this.check();
     this.calls.push(`clear ${range}`);
