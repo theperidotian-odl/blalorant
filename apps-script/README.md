@@ -8,7 +8,7 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 1. Open the Command Center, then **Extensions > Apps Script**.
 2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. Add a second script file (**+ > Script**) called
-   `Packs` and paste `Packs.gs` into it, and a third called `Items` for `Items.gs`. In **Project Settings**, tick
+   `Packs` and paste `Packs.gs` into it, a third called `Items` for `Items.gs`, and a fourth called `Nationals` for `Nationals.gs`. In **Project Settings**, tick
    "Show appsscript.json", then replace that file with `appsscript.json` from this folder. Save.
 3. Reload the Command Center. A **Managers** menu appears. Choose **Managers > Set up manager tabs** and allow access.
    This adds the Managers, Items and Pending tabs (it never changes the other tabs).
@@ -83,6 +83,18 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   several), the level to reach, and optionally a Discord post for the match report channel and its time. The site's job
   carries it out at that time and fills in Status. Every player's numbers before and after are kept on the hidden
   **Level Up Log** tab.
+
+## National teams (12/25)
+
+- **Switch:** Settings `National teams`. Off: nothing about national teams shows, and a national team's matches on the
+  Schedule tab are left out.
+- **Managers:** on the **National Teams** tab, type the manager's name in **Manager**, spelled as on the Teams tab. Their
+  usual code then shows a Club / National switch on My Team. Blank or `NPC`: nobody runs the nation.
+- **Players:** everyone of that nationality, whatever their club, and free agents. Open country packs for short nations.
+- **Who plays:** the manager picks five on My Team, saved in **Player 1** to **Player 5**; you can type over them. Blank
+  places go to the strongest five. A match uses the five as they are 6 minutes before it starts.
+- **Matches:** put the nation's name or code in Team 1 / Team 2 on the Schedule tab.
+- **Status** fills itself in within about 5 minutes: how many players, how the five are picked, and any problem.
 
 ## Commissioner password (12/22)
 

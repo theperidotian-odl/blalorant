@@ -16,6 +16,11 @@ export const ROLLS_HEAD = ["Match", "Map no.", "Map", "Team", "Player", "Agent",
 /** Rows for one finished match, or a single "not recorded" row when the replay doesn't match the saved strengths (the
  *  rosters or stats on the sheet changed since it was played), so nothing is ever estimated. */
 export function rollRows(o: Official, saved: LiveMatch, league: League, secret: string): (string | number)[][] {
+  // A national team's five can change after the match has locked: replay it with the five who played.
+  if (league.nations && saved.nat) league = { ...league, nations: league.nations.map((n) => {
+    const l = n.team.id === saved.t1.id ? saved.m[0]?.l1 : n.team.id === saved.t2.id ? saved.m[0]?.l2 : undefined;
+    return l ? { ...n, five: l.map(([p]) => p) } : n;
+  }) };
   let m;
   try { m = playMatch(o.t1.name, o.t2.name, league, makeRng(`${secret}|match|${o.id}`), o.bo); } catch { return [[o.id, "", "", "", "Not recorded: the match can't be replayed from the sheet any more"]]; }
   const r1 = (v: number) => Math.round(v * 10) / 10, same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => r1(v) === b[i]);

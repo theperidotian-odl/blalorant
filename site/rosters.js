@@ -51,17 +51,50 @@
   function isNpc(id) { var b = B.byId(id), m = b && b.manager ? String(b.manager).trim() : ""; return !m || /^npc$/i.test(m); }
   var last = null;
   box.addEventListener("change", function (e) { if (e.target.id === "hidenpc") { try { localStorage.setItem(NKEY, e.target.checked ? "1" : "0"); } catch (x) {} render(last); } });
+  // Clubs / National switch (Peridot 12/25). The view is in the address (rosters.html?view=national).
+  var view = /[?&]view=national\b/.test(location.search) ? "national" : "clubs";
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".views button"); if (!b) return;
+    view = b.getAttribute("data-v"); try { history.replaceState(null, "", view === "national" ? "?view=national" : location.pathname); } catch (x) {}
+    render(last); var on = box.querySelector(".views .on"); if (on) on.focus();
+  });
+  function switcher(r) {
+    if (!r || !r.nations || !r.nations.length) return "";
+    return '<div class="views" role="tablist" aria-label="Clubs or national teams">' + [["clubs", "Clubs"], ["national", "National"]].map(function (x) {
+      return '<button type="button" role="tab" class="pill' + (view === x[0] ? " on" : "") + '" aria-selected="' + (view === x[0]) + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  }
+  // Everyone who can play for a nation, with their club; the five who play first.
+  function poolTable(t) {
+    var five = t.players.map(function (p) { return p.n; }), names = five.concat((t.pool || []).filter(function (n) { return five.indexOf(n) < 0; }));
+    if (!names.length) return "";
+    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th><th>In the five</th></tr></thead><tbody>' + names.map(function (n) {
+      var c = C.card(n) || {}, mk = c.t ? B.mark(c.t) : "";
+      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td><td>" + (five.length >= 5 && five.indexOf(n) >= 0 ? "✓" : '<span class="muted">–</span>') + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  }
+  function nations(r) {
+    var mine = ""; try { mine = sessionStorage.getItem("blalorant.mgrnation") || localStorage.getItem("blalorant.mgrnation") || ""; } catch (e) {}
+    var nm = function (id) { var b = B.byId(id); return b ? b.name : id; };
+    var list = r.nations.slice().sort(function (a, b) { return (b.id === mine) - (a.id === mine) || nm(a.id).localeCompare(nm(b.id)); });
+    return '<p class="muted natnote">A player keeps their club and also belongs to the national team of their nationality. Each nation plays with five.</p><div class="teams">' + list.map(function (t) {
+      var bt = B.byId(t.id) || {}, mk = B.mark(t.id), n = (t.pool || []).length;
+      return '<section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(nm(t.id)) + ' <span class="code">' + esc(t.id) + '</span><span class="mgr">Manager: ' + esc(bt.manager || "NPC") + "</span></h3>" +
+        (n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + poolTable(t) + "</section>";
+    }).join("") + "</div>";
+  }
   function render(r) {
     last = r;
+    var sw = switcher(r);
+    if (sw && view === "national") { box.innerHTML = sw + nations(r); return; }
     var hn = hideNpc(), all = (r && r.teams) || [], teams = hn ? all.filter(function (t) { return !isNpc(t.id); }) : all.slice(), hidden = all.length - teams.length;
     var tog = '<label class="npc-tog"><input type="checkbox" id="hidenpc"' + (hn ? " checked" : "") + "> Hide NPC teams" + (hn && hidden ? ' <span class="muted">(' + hidden + " hidden)</span>" : "") + "</label>";
     var meta = (r && r.meta) || [], fol = B.followed && B.followed();
-    if (!teams.length) { box.innerHTML = tog + '<p class="muted">' + (all.length ? "Every team is an NPC team." : "No rosters yet.") + "</p>"; return; }
+    if (!teams.length) { box.innerHTML = sw + tog + '<p class="muted">' + (all.length ? "Every team is an NPC team." : "No rosters yet.") + "</p>"; return; }
     var mine = ""; try { mine = sessionStorage.getItem("blalorant.mgrteam") || localStorage.getItem("blalorant.mgrteam") || ""; } catch (e) {}
     // The browser's team goes first: the followed team, else the team a manager is logged in as on My Team.
     var top = fol || mine;
     teams.sort(function (a, b) { if ((a.id === top) !== (b.id === top)) return a.id === top ? -1 : 1; var x = B.byId(a.id), y = B.byId(b.id); return (x ? x.name : a.id).localeCompare(y ? y.name : b.id); });
-    box.innerHTML = tog + '<div class="teams">' + teams.map(function (t) {
+    box.innerHTML = sw + tog + '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +
         ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + traitRow(t) + compTable(t) + playerTable(t) + "</section>";

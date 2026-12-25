@@ -57,19 +57,22 @@ export function addExhibitions(r: ExhRatings, matches: LiveMatch[], now: number)
 /** Which season a match counts toward (Peridot 12/21): Season 0 holds the Saturnalia Showdown (its first competition);
  *  any other competition is its own season until it is listed here. Worked out from each frozen match, so it can change. */
 const SEASONS: [string, RegExp[]][] = [["Season 0", [/saturnalia/i]]];
-export function seasonOf(m: Pick<LiveMatch, "comp">): string {
+export function seasonOf(m: Pick<LiveMatch, "comp" | "nat">): string {
   const c = (m.comp ?? "").trim();
+  if (m.nat) return `${c || "Matches"} (national teams)`; // never mixed with club results (Peridot 12/25)
   if (!c) return SEASONS[0]![0];
   return SEASONS.find(([, rs]) => rs.some((r) => r.test(c)))?.[0] ?? c;
 }
 
-/** ratings.json: official (frozen) plus exhibitions, with each player's current team; also split by season. */
-export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (player: string) => string) {
+/** ratings.json: official (frozen) plus exhibitions, with each player's current team; also split by season. National team
+ *  matches are only in their own seasons, where each player's team is their national team. */
+export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (player: string) => string, nationOf: (player: string) => string = () => "") {
   const p: RatingSums = JSON.parse(JSON.stringify(exh.p));
-  official.forEach((m) => addMatch(p, m));
-  const list = (x: RatingSums) => Object.keys(x).sort().map((n) => ({ n, t: teamOf(n), r: x[n]! }));
+  official.filter((m) => !m.nat).forEach((m) => addMatch(p, m));
+  const national = new Set(official.filter((m) => m.nat).map(seasonOf));
+  const list = (x: RatingSums, of = teamOf) => Object.keys(x).sort().map((n) => ({ n, t: of(n), r: x[n]! }));
   const bySeason: Record<string, RatingSums> = {}, byComp: Record<string, RatingSums> = {};
   official.forEach((m) => { addMatch((bySeason[seasonOf(m)] ??= {}), m); addMatch((byComp[`${seasonOf(m)}|${m.comp || "Other matches"}`] ??= {}), m); });
-  const out = (x: Record<string, RatingSums>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, list(v)]));
+  const out = (x: Record<string, RatingSums>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, list(v, national.has(k.split("|")[0]!) ? nationOf : teamOf)]));
   return { players: list(p), seasons: out(bySeason), comps: out(byComp) };
 }

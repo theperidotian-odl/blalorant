@@ -1,0 +1,60 @@
+/**
+ * Blalorant national teams (Apps Script, bound to the Command Center, next to Managers.gs and Packs.gs).
+ *
+ * A manager runs a national team next to their club, with the same code: the nation whose Manager on the National Teams tab
+ * is the manager's name on the Teams tab. They get the full report (never Valley or Peak) on every player of that
+ * nationality, whatever club the player is on, and pick the five who play. Balance, shop, packs and signings stay with the
+ * club. Nothing here does anything while Settings "National teams" is not On.
+ *
+ * National Teams tab: Code | Nation | Emoji | Primary | Secondary | Region | Manager | Player 1 ... Player 5 | Status
+ * (the site's src/nationals.ts reads the same tab: places left blank go to the strongest five).
+ */
+var NATIONS_TAB = "National Teams", NATION_FIVE = 5;
+
+function nationalsOn() {
+  return sheetRows("Settings").some(function (r) { return String(r[0]).trim().toLowerCase() === "national teams" && /^on$/i.test(String(r[1]).trim()); });
+}
+
+/** The national team this club's manager runs: {row, id, name, cols, picks}, or null. */
+function nationOf(code) {
+  if (!nationalsOn()) return null;
+  var t = teamRow(code), who = t ? String(t[7] || "").trim().toLowerCase() : "";
+  if (!who || who === "npc") return null;
+  var rows = sheetRows(NATIONS_TAB); if (rows.length < 2) return null;
+  var h = rows[0].map(function (x) { return String(x).trim().toLowerCase(); }), cM = h.indexOf("manager"), cC = h.indexOf("code"), cN = h.indexOf("nation");
+  var cols = []; h.forEach(function (x, i) { if (/^player \d+$/.test(x)) cols.push(i); });
+  if (cM < 0 || cC < 0 || cN < 0 || cols.length < NATION_FIVE) return null;
+  for (var i = 1; i < rows.length; i++) if (rows[i][cC] && String(rows[i][cM]).trim().toLowerCase() === who) {
+    return { row: i + 1, id: String(rows[i][cC]).trim(), name: String(rows[i][cN]).trim(), cols: cols,
+      picks: cols.map(function (c) { return String(rows[i][c]).trim(); }).filter(String) };
+  }
+  return null;
+}
+
+function nationPlayers(name) {
+  var n = name.toLowerCase();
+  return packPlayers().filter(function (p) { return p.nat.trim().toLowerCase() === n; });
+}
+
+/** What My Team shows under National: every player of the nation with their report, and the picks saved on the tab. */
+function privateNation(code) {
+  var x = nationOf(code); if (!x) return null;
+  var players = nationPlayers(x.name).map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth }; });
+  var picks = x.picks.filter(function (n) { return players.some(function (p) { return p.n === n; }); });
+  return { id: x.id, name: x.name, players: players, picks: picks };
+}
+
+/** Saves the manager's five (or clears them: then the strongest five play). It counts for matches that lock after this. */
+function saveFive(code, req) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var x = nationOf(code); if (!x) return { ok: false, error: "You don't have a national team." };
+    var names = Array.isArray(req.players) ? req.players.map(String) : [], pool = nationPlayers(x.name).map(function (p) { return p.n; });
+    if (names.length && names.length !== NATION_FIVE) return { ok: false, error: "Pick exactly " + NATION_FIVE + " players." };
+    if (names.some(function (n, i) { return pool.indexOf(n) < 0 || names.indexOf(n) !== i; })) return { ok: false, error: "One of those players can't play for " + x.name + ". Reload the page and pick again." };
+    var sh = SpreadsheetApp.getActive().getSheetByName(NATIONS_TAB);
+    x.cols.forEach(function (c, i) { sh.getRange(x.row, c + 1).setValue(names[i] || ""); });
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return { ok: true, team: privateTeam(code) };
+}

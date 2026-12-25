@@ -49,7 +49,7 @@ export async function scheduleFromSheet(sheet: SheetsApi, teams: BrandTeam[]) {
 
 export function playOfficial(o: Official, league: League, secret: string, clock: Clock): LiveMatch {
   const m = playMatch(o.t1.name, o.t2.name, league, makeRng(`${secret}|match|${o.id}`), o.bo);
-  return liveMatch(o.id, m, [o.t1.id, o.t2.id], o.start, clock, { comp: o.comp, stage: o.stage });
+  return liveMatch(o.id, m, [o.t1.id, o.t2.id], o.start, clock, { comp: o.comp, stage: o.stage, ...(o.t1.national || o.t2.national ? { nat: 1 as const } : {}) });
 }
 
 export function readFrozen(dir = RESULTS_DIR): Map<string, LiveMatch> {

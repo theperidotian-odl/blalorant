@@ -199,6 +199,7 @@ var EXTRA_FLAGS = { "Peru": "🇵🇪", "Mexico": "🇲🇽", "Portugal": "🇵�
 function flagFor(nation) {
   var n = String(nation || "").trim().toLowerCase(), hit = "";
   sheetRows("Teams").slice(1).forEach(function (r) { if (!hit && String(r[1]).trim().toLowerCase() === n && r[2]) hit = String(r[2]).trim(); });
+  sheetRows("National Teams").slice(1).forEach(function (r) { if (!hit && String(r[1]).trim().toLowerCase() === n && r[2]) hit = String(r[2]).trim(); });
   if (hit) return hit;
   for (var k in EXTRA_FLAGS) if (k.toLowerCase() === n) return EXTRA_FLAGS[k];
   return "";

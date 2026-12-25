@@ -100,6 +100,7 @@ function doPost(e) {
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
     else if (req.action === "sign") out = askSign(team, req);
+    else if (req.action === "five") out = saveFive(team, req); // Nationals.gs
     else if (req.action === "open") out = askOpen(team, req);
     else out = { ok: false, error: "Unknown action." };
   } catch (err) { out = { ok: false, error: "Something went wrong. Try again in a minute." }; }
@@ -195,7 +196,7 @@ function privateTeam(code) {
   var packsHeld = sheetRows("Unopened Packs").map(function (r, i) { return { row: i + 1, team: String(r[0]).toUpperCase(), type: String(r[1] || ""), status: String(r[3] || "") }; })
     .filter(function (p) { return p.row > 1 && p.team === code && (p.status === "Unopened" || p.status === "Requested"); })
     .map(function (p) { return { id: p.row, type: p.type, status: p.status }; });
-  return { id: code, name: name, packs: packsHeld, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
+  return { id: code, name: name, national: privateNation(code), packs: packsHeld, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
 }
 
 var ODL_SHEET_ID = "17pkOeTa_zspTg2f8NMRxVq6ibZ5RkUdNy74JeA8aGOA";

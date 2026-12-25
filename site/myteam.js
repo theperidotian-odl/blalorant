@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("myteam");
-  var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", url = "", code = "", team = null, commish = null, busy = false, msg = "";
+  var KEY = "blalorant.mgrcode", KEY_T = "blalorant.mgrteam", KEY_N = "blalorant.mgrnation", side = "club", five = null, url = "", code = "", team = null, commish = null, busy = false, msg = "";
 
   function saved() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   // remember: true or false is the manager's choice on the form; undefined is an automatic sign-in with a saved code,
@@ -13,7 +13,7 @@
   function keep(k, v, remember) {
     try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
   }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem("blalorant.scout"); sessionStorage.removeItem("blalorant.scout2"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
+  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem(KEY_N); localStorage.removeItem(KEY_N); side = "club"; five = null; sessionStorage.removeItem("blalorant.scout"); sessionStorage.removeItem("blalorant.scout2"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -44,7 +44,7 @@
   var rosterData = null;
   C.getJson("rosters.json").then(function (d) { rosterData = d; if (team) render(); });
   function compTable(id) {
-    var rt = rosterData && (rosterData.teams || []).filter(function (x) { return x.id === id; })[0];
+    var rt = rosterData && (rosterData.teams || []).concat(rosterData.nations || []).filter(function (x) { return x.id === id; })[0];
     if (!rosterData) return "<h4>Comps by map</h4><p class=\"muted pad\">Loading…</p>";
     var maps = rt ? rt.comps || [] : [];
     if (!maps.length) return '<h4>Comps by map</h4><p class="muted pad">' + (rt && rt.players.length ? "Your team needs five players for its comps." : "No players yet.") + "</p>";
@@ -61,15 +61,58 @@
     return '<h4>Comps by map</h4><div class="scroll"><table class="comps"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div>";
   }
 
-  function view() {
-    var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
-    var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, t.players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
+  // Growth rates and proficiency (meta agents, then off-meta) of a list of players. `t` is the club: it says which agents
+  // are off-meta and which have growth rates.
+  function reports(t, players) {
+    var growth = table("Growth rates", "No growth rates on the sheet yet.", t.growthAgents, players.map(function (p) { return { n: p.n, v: p.growth }; }), function (v) { return C.grStyle(v); });
     // Meta agents (used in the comps), most-used first, as on Rosters.
     var offSet = {}; (t.offMeta || []).forEach(function (a) { offSet[a] = 1; });
     var metaA = C.metaAgents().filter(function (a) { return !offSet[a]; });
     if (!metaA.length) metaA = (t.growthAgents || []).filter(function (a) { return !offSet[a]; });
-    var onMeta = table("Proficiency on meta agents", "No comps yet, so there are no meta agents.", metaA, t.players.map(function (p) { return { n: p.n, v: p.prof || {}, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
-    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, t.players.map(function (p) { return { n: p.n, v: p.off, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
+    var onMeta = table("Proficiency on meta agents", "No comps yet, so there are no meta agents.", metaA, players.map(function (p) { return { n: p.n, v: p.prof || {}, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
+    var off = table("Proficiency on off-meta agents", "Every agent is in at least one comp, so there are no off-meta agents.", t.offMeta, players.map(function (p) { return { n: p.n, v: p.off || p.prof || {}, g: p.growth }; }), function (v, a, r) { return C.profStyle(v, (C.card(r.n) || {}).lvl || 10); }, function (v, a, r) { return C.profMark(v, (C.card(r.n) || {}).lvl || 10, r.g ? r.g[a] : null); });
+    return growth + onMeta + off;
+  }
+
+  // Club / National switch (Peridot 12/25), for a manager who also runs a national team.
+  function switcher() {
+    if (!team.national) return "";
+    return '<div class="views" role="tablist" aria-label="Your teams">' + [["club", "Club"], ["national", "National"]].map(function (x) {
+      return '<button type="button" role="tab" class="pill' + (side === x[0] ? " on" : "") + '" aria-selected="' + (side === x[0]) + '" data-side="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  }
+  /** The five playing now: the manager's saved picks, or (none saved) the ones the site worked out. */
+  function currentFive(x) {
+    if (x.picks.length) return x.picks.slice();
+    var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
+    var has = {}; x.players.forEach(function (p) { has[p.n] = 1; });
+    return rt && x.players.length >= 5 ? rt.players.map(function (p) { return p.n; }).filter(function (n) { return has[n]; }) : [];
+  }
+  function nationView() {
+    var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, sel = five || currentFive(x);
+    var head = '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(x.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : x.name) + ' <span class="code">' + esc(x.id) + '</span><span class="mgr">Manager: ' + esc((bt && bt.manager) || "") + "</span>" +
+      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
+    var rows = x.players.map(function (p) {
+      var on = sel.indexOf(p.n) >= 0, club = B.byName(p.team);
+      return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
+    }).join("");
+    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (can ? "Pick the five who play. " + (x.picks.length ? "" : "You haven't picked yet, so the strongest five play. ") + "You can change them until 6 minutes before a match starts."
+      : "Your nation has " + x.players.length + (x.players.length === 1 ? " player" : " players") + " and needs five to play.") + "</p>" +
+      (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
+      (can ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + (x.picks.length ? '<button type="button" class="pill" id="autofive"' + (busy ? " disabled" : "") + ">Use strongest five</button>" : "") + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
+    return head + pick + compTable(x.id) + reports(team, x.players) + "</section></div>";
+  }
+  function saveFive(names) {
+    busy = true; msg = ""; render();
+    call({ action: "five", code: code, players: names }).then(function (r) {
+      busy = false;
+      if (r.ok) { team = r.team; five = null; scoutAll(); msg = names.length ? "Your five are saved. The site updates within a few minutes." : "The strongest five will play. The site updates within a few minutes."; }
+      else msg = r.error || "That didn't go through.";
+      render();
+    });
+  }
+
+  function view() {
+    var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
     var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
       t.items.map(function (it, i) {
         return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +
@@ -93,7 +136,7 @@
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
-      compTable(t.id) + growth + onMeta + off +
+      compTable(t.id) + reports(t, t.players) +
       "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
@@ -173,7 +216,7 @@
 
   function render() {
     if (!url) { box.innerHTML = '<p class="muted">Manager sign-in isn\'t switched on yet.</p>'; return; }
-    box.innerHTML = team ? view() : commish ? commishView() : login();
+    box.innerHTML = team ? switcher() + (side === "national" && team.national ? nationView() : view()) : commish ? commishView() : login();
     var f = document.getElementById("mgrform");
     if (f) f.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -184,6 +227,19 @@
     Array.prototype.forEach.call(box.querySelectorAll("button[data-rolls]"), function (b) {
       b.addEventListener("click", function () { rollPick = b.getAttribute("data-rolls"); render(); var h = document.getElementById("rolls"); if (h) h.scrollIntoView({ behavior: "smooth" }); });
     });
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-side]"), function (b) {
+      b.addEventListener("click", function () { side = b.getAttribute("data-side"); msg = ""; render(); var on = box.querySelector(".views .on"); if (on) on.focus(); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("input[data-five]"), function (c) {
+      c.addEventListener("change", function () {
+        five = Array.prototype.filter.call(box.querySelectorAll("input[data-five]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-five"); });
+        document.getElementById("fivecount").textContent = five.length + " of 5 picked";
+        document.getElementById("savefive").disabled = five.length !== 5;
+      });
+    });
+    var sf = document.getElementById("savefive"), af = document.getElementById("autofive");
+    if (sf) sf.addEventListener("click", function () { saveFive(five || currentFive(team.national)); });
+    if (af) af.addEventListener("click", function () { saveFive([]); });
     var out = document.getElementById("mgrout");
     if (out) out.addEventListener("click", forget);
     Array.prototype.forEach.call(box.querySelectorAll("button[data-open]"), function (b) {
@@ -205,7 +261,7 @@
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
       if (r.ok && r.commish) { code = c; team = null; rolls = r.rolls || []; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); loadResults(); }
-      else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); }
+      else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); keep(KEY_N, team.national ? team.national.id : "", remember); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });
@@ -221,7 +277,7 @@
     });
   }
 
-  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [])); }
+  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [], (team.national && team.national.players) || [])); }
 
   function openPack(id) {
     busy = true; msg = ""; render();

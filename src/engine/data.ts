@@ -2,6 +2,8 @@
 // Columns are found by their header text, so adding or moving a column in the sheet does not break the job.
 import type { SheetsApi } from "../sheet/api.js";
 import { loadItems, withItem } from "../items.js";
+import { readNames, renameMap } from "../names.js";
+import { makeNations, NATIONS_TAB, nationalsOn, parseNations } from "../nationals.js";
 import { AGENTS, DEFAULT_CLOCK, type Clock, type Comp, type League, type Player } from "./types.js";
 
 function num(text: string | undefined, fallback = 0): number {
@@ -71,13 +73,16 @@ export function mergePlayers(base: Player[], packs: Player[]): Player[] {
 }
 
 export async function loadLeague(sheet: SheetsApi): Promise<League> {
-  const [players, comps, packs, book] = await Promise.all([
+  const settings = await loadSettings(sheet);
+  const [players, comps, packs, book, nations] = await Promise.all([
     sheet.getValues("Players!A1:BZ2000"), sheet.getValues("Comps!A1:G200"), sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]),
-    loadSettings(sheet).then((s) => loadItems(sheet, s)),
+    loadItems(sheet, settings), nationalsOn(settings) ? sheet.getValues(`'${NATIONS_TAB}'!A1:Z200`).catch(() => [] as string[][]) : null,
   ]);
   const c = parseComps(comps);
   const all = mergePlayers(parsePlayers(players), packs.length > 1 ? parsePlayers(packs) : []);
-  return { players: all.map((p) => withItem(p, book)), comps: c, maps: [...new Set(c.map((x) => x.map))], ...(book ? { book } : {}) };
+  const withItems = all.map((p) => withItem(p, book));
+  return { players: withItems, comps: c, maps: [...new Set(c.map((x) => x.map))], ...(book ? { book } : {}),
+    ...(nations ? { nations: makeNations(parseNations(nations), withItems, c, renameMap(readNames(), packs)) } : {}) };
 }
 
 export async function loadSettings(sheet: SheetsApi): Promise<Record<string, string>> {

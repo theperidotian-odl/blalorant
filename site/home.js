@@ -16,7 +16,7 @@
   }
 
   function teams(r, brand) {
-    var ts = ((brand && brand.teams) || []).map(function (t) { return B.byId(t.id) || t; }), byId = {};
+    var ts = ((brand && brand.teams) || []).filter(function (t) { return !t.national; }).map(function (t) { return B.byId(t.id) || t; }), byId = {};
     ((r && r.teams) || []).forEach(function (t) { byId[t.id] = t; });
     if (!ts.length) ts = ((r && r.teams) || []).map(function (t) { return B.byId(t.id) || { id: t.id, name: t.id }; });
     if (!ts.length) { teamsBox.innerHTML = '<p class="muted">No teams yet. Be the first: sign up above.</p>'; return; }
