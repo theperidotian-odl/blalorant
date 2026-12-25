@@ -63,13 +63,8 @@
   "SAT-QF-4",
   "SAT-SF-2",
   "SAT-SF-1",
-  "SAT-GF-1"
+  "SAT-GF-1",
+  "level-2026-12-25-5-45-am-all-30"
  ],
- "notices": [
-  {
-   "id": "level-2026-12-25-5-45-am-all-30",
-   "at": 1798196400000,
-   "text": "Merry Christmas Blalorant! We are leveling up all players in the sim to level 30 for the Olympics! Check out how your team has changed. Maybe this will change who you want to select for the Nations Draft, starting tomorrow."
-  }
- ]
+ "notices": []
 }
