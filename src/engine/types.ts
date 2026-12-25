@@ -1,5 +1,6 @@
 // The data the match engine needs, as read from the Command Center.
 import type { ItemBook } from "../items.js";
+import type { Nation } from "../nationals.js";
 
 /** Every agent, in the order the Players tab lists them. A player without a column (or a blank cell) has 0 on that agent. */
 export const AGENTS = [
@@ -28,6 +29,8 @@ export interface League {
   maps: string[];
   /** Items and team traits; missing while they are switched off. */
   book?: ItemBook;
+  /** National teams; missing while they are switched off. */
+  nations?: Nation[];
 }
 
 /** Clock settings (Settings tab). */

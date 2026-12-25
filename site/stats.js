@@ -199,7 +199,7 @@
     var u = location.pathname + "?" + q.toString(); if (u !== location.pathname + location.search) history.replaceState(null, "", u);
   }
   var season = "", comp = "", SKEY = "blalorant.statseason", CKEY = "blalorant.statcomp";
-  function seasonOf(m) { return m.season || (!m.comp || /saturnalia/i.test(m.comp) ? "Season 0" : m.comp); }
+  function seasonOf(m) { return m.season || (m.nat ? (m.comp || "Matches") + " (national teams)" : "") || (!m.comp || /saturnalia/i.test(m.comp) ? "Season 0" : m.comp); }
   function compOf(m) { return m.comp || "Other matches"; }
   function render(all) {
     all = all || [];

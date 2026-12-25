@@ -44,6 +44,8 @@
     try { mgr = sessionStorage.getItem("blalorant.mgrteam") || localStorage.getItem("blalorant.mgrteam") || ""; } catch (e) {}
     if (fol) out.push([fol, "Following"]);
     if (mgr && mgr !== fol) out.push([mgr, "My Team"]); else if (mgr && out[0]) out[0][1] = "Following · My Team";
+    var nat = ""; try { nat = sessionStorage.getItem("blalorant.mgrnation") || localStorage.getItem("blalorant.mgrnation") || ""; } catch (e) {}
+    if (nat && nat !== fol && B.byId(nat)) out.push([nat, "My national team"]);
     return out;
   }
   function pinned(mine) {
@@ -150,7 +152,7 @@
     return Promise.all([C.getJson("data/schedule.json"), C.finished(false), C.getJson("data/history.json").catch(function () { return null; }), C.getJson("branding.json").catch(function () { return null; }), window.OffSeason.load()]);
   }).then(function (r) {
     hist.ms = (r[2] && r[2].matches) || [];
-    hist.teams = ((r[3] && r[3].teams) || []).map(function (t) { return t.id; });
+    hist.teams = ((r[3] && r[3].teams) || []).filter(function (t) { return !t.national; }).map(function (t) { return t.id; });
     data.ms = ((r[0] && r[0].matches) || []).slice().sort(function (a, b) { return a.s - b.s; });
     (r[1] || []).forEach(function (m) { if (m.label !== "Exhibition") { data.res[m.k] = m; } });
     render();

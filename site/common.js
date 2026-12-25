@@ -96,7 +96,7 @@
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok || !(r.team || r.commish)) return;
           // The commissioner password (view-only) sends every player's hidden details.
-          var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
+          var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || [], (r.team.national && r.team.national.players) || []);
           rollRows = r.commish ? r.rolls || [] : null;
           scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list, rolls: rollRows })); } catch (e) {}
         });
@@ -166,7 +166,8 @@
     var B = window.Brand, t = B && B.byId ? B.byId(c.t) : null, mk = B && B.mark ? B.mark(c.t) : "";
     var h = '<div class="pr-head"><h2 id="pr-title">' + esc(c.n) + (scouted(n) ? ' <span aria-hidden="true">🪪</span>' : "") + "</h2>" +
       '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
-      '<dl class="pr-facts"><div><dt>Team</dt><dd>' + (mk ? mk + " " : "") + esc(t ? t.name : c.t || "Free agent") + "</dd></div>" +
+      '<dl class="pr-facts"><div><dt>' + (c.nt ? "Club" : "Team") + '</dt><dd>' + (mk ? mk + " " : "") + esc(t ? t.name : c.t || "Free agent") + "</dd></div>" +
+      (c.nt && B && B.byId(c.nt) ? "<div><dt>National team</dt><dd>" + (B.mark(c.nt) ? B.mark(c.nt) + " " : "") + esc(B.byId(c.nt).name) + (c.nf ? " · in the five" : "") + "</dd></div>" : "") +
       (c.orig && c.orig !== c.n ? "<div><dt>Original name</dt><dd>" + esc(c.orig) + "</dd></div>" : "") +
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +

@@ -21,7 +21,7 @@ import { readArchive } from "./archive.js";
 import { parseCalendar, parseWhen, easternToMs } from "./calendar.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
 import { AGENTS, type League } from "./engine/types.js";
-import { planFor } from "./engine/match.js";
+import { planFor, rosterOf } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { ratingsFile, readExh, seasonOf } from "./ratings.js";
@@ -31,6 +31,7 @@ import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBrac
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 import { itemOf, teamTraits } from "./items.js";
+import { withNations } from "./nationals.js";
 
 const HOUR = 3600_000;
 export const LIVE_BACK = 3, LIVE_AHEAD = 24;
@@ -46,7 +47,7 @@ export function metaAgents(league: League): [string, number][] {
  *  someone who has scouted the player (🪪). */
 export function rosters(teams: BrandTeam[], league: League, showProf = true) {
   return teams.map((t) => {
-    const roster = league.players.filter((p) => p.team === t.name);
+    const roster = rosterOf(t.name, league), pool = league.nations?.find((n) => t.national && n.team.id === t.id)?.pool;
     return {
     id: t.id,
     // Team traits from the players' item tags (public, Peridot 12/24); left out while items are switched off.
@@ -56,14 +57,16 @@ export function rosters(teams: BrandTeam[], league: League, showProf = true) {
       const plan = planFor(roster, map, league);
       return { map, comp: plan.comp, picks: plan.picks.map((x) => [x.player, x.agent, showProf ? x.stat : null] as [string, string, number | null]) };
     }) : [],
-    players: league.players.filter((p) => p.team === t.name).map((p) => ({
+    // A national team: `players` are the five who play, `pool` is everyone of the nationality.
+    ...(pool ? { pool } : {}),
+    players: roster.map((p) => ({
       n: p.name, nat: p.nation, lvl: p.level,
       ...(showProf ? { best: AGENTS.filter((a) => (p.stats[a] ?? 0) > 0).sort((a, b) => (p.stats[b] ?? 0) - (p.stats[a] ?? 0)).slice(0, 3),
       // Proficiency (Current Stat) on the meta agents only, in metaAgents order. Off-meta agents stay private (manager view).
       prof: metaAgents(league).map(([a]) => p.stats[a] ?? 0) } : {}),
     })),
     };
-  }).filter((t, i) => t.players.length || teams[i]!.manager); // managed teams show even before they have players
+  }).filter((t, i) => t.players.length || teams[i]!.manager || teams[i]!.national); // managed teams show even before they have players
 }
 
 
@@ -127,13 +130,16 @@ export function originalNames(packs: string[][], log: string[][]): Map<string, s
 export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean, packs: string[][] = [], log: string[][] = []) {
   const orig = originalNames(packs, log);
   const byName = new Map(teams.map((t) => [t.name, t.id] as [string, string])), d = parseDetails(details);
+  // nt: the player's national team; nf: they are in its five.
+  const nation = new Map<string, Record<string, unknown>>();
+  for (const x of league.nations ?? []) for (const p of x.pool) nation.set(p, { nt: x.team.id, ...(x.five.includes(p) ? { nf: 1 } : {}) });
   for (const [n, x] of parseDetails(packs)) if (!d.has(n)) d.set(n, x);
   return {
     scouting: scoutAll ? "all" : "none",
     meta: metaAgents(league).map(([a]) => a),
     players: league.players.map((p) => {
       const x = d.get(p.name);
-      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(itemOf(x?.item, league.book) ? { tags: itemOf(x?.item, league.book)!.tags } : {}), ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
+      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, ...nation.get(p.name), lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(itemOf(x?.item, league.book) ? { tags: itemOf(x?.item, league.book)!.tags } : {}), ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
       if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => growthWith(x?.growth[a], itemOf(x?.item, league.book)?.growth[a])); }
       return card;
     }),
@@ -176,7 +182,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   ]);
   tw.forEach(warn);
   const clock = clockFrom(settings);
-  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, teams);
+  const everyone = withNations(teams, league, warn); // clubs and national teams
+  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, everyone);
   sw.forEach(warn);
   const frozen = readFrozen(), exhWins = exhibitionWinShare(keptExhibitions()), sched = withBracket(onSheet, frozen, teams, secret, exhWins);
   let c: ReturnType<typeof parseCalendar> = { rows: [], warnings: [] };
@@ -192,7 +199,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
 
   mkdirSync(join(out, "data"), { recursive: true });
   const put = (f: string, data: unknown) => writeFileSync(join(out, f), JSON.stringify(data) + "\n");
-  if (teams.length) put("branding.json", { teams });
+  if (teams.length) put("branding.json", { teams: everyone });
   // Settings "List exhibitions until" (a date/time, ET): until then the Schedule page lists exhibitions too, upcoming
   // (from the live data) and finished in the last 24 hours (data/recent-exh.dat, finished ones only, so nothing early).
   const lw = parseWhen(settings["list exhibitions until"] ?? ""), listExh = lw ? easternToMs(...lw) : null;
@@ -205,7 +212,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("players.json", playerReports(teams, league, details, scoutAll, packs, packLog));
   // Meta page: every comp on every map (public, as on the Comps tab).
   put("meta.json", { maps: league.maps, comps: league.comps.map((c) => ({ map: c.map, name: c.name, agents: c.agents })), agents: metaAgents(league).map(([a]) => a) });
-  put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), freeAgents: freeAgents(league) });
+  put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), ...(league.nations ? { nations: rosters(everyone.filter((t) => t.national), league, scoutAll) } : {}), freeAgents: freeAgents(league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map((m) => ({ ...pub(m), season: seasonOf(m) })) });
   // Match history: every finished official match and every kept exhibition (plus any finished since the job last ran).
@@ -216,7 +223,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   publishKept(out, kept);
   if (recent.length) put("data/exh/recent.json", { matches: recent });
   const teamOf = new Map(league.players.map((p) => [p.name, teams.find((t) => t.name === p.team)?.id ?? ""] as [string, string]));
-  put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "") });
+  const nationOf = new Map((league.nations ?? []).flatMap((n) => n.pool.map((p) => [p, n.team.id] as [string, string])));
+  put("data/ratings.json", { built: now, ...ratingsFile(finished, exhStats(settings) ? readExh() : { upTo: 0, p: {} }, (n) => teamOf.get(n) ?? "", (n) => nationOf.get(n) ?? "") });
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   // OFF//SEASON page: the seeding tables and the bracket, from finished matches only.
   put("data/saturnalia.json", { built: now, ...publicShowdown(sd) });

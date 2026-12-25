@@ -19,13 +19,15 @@ import { readNames, trackNames, writeNames } from "./names.js";
 import { recordRolls } from "./rolls.js";
 import { checkEquipment } from "./items.js";
 import { runLevelUps } from "./levels.js";
+import { checkNations, withNations } from "./nationals.js";
 
 const HOUR = 3600_000;
 
 export async function runJob(sheet: SheetsApi, secret: string, now = Date.now()): Promise<{ changed: boolean; live: boolean; frozen: string[]; warnings: string[] }> {
   const warnings: string[] = [];
   const [{ teams }, league, settings] = await Promise.all([teamsFromSheet(sheet), loadLeague(sheet), loadSettings(sheet)]);
-  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, teams);
+  const everyone = withNations(teams, league, (s) => warnings.push(s)); // clubs and national teams
+  const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, everyone);
   warnings.push(...sw);
   const frozen = readFrozen(), sched = withBracket(onSheet, frozen, teams, secret, exhibitionWinShare(keptExhibitions())), done: string[] = [], locks = locksFor(secret), clock = clockFrom(settings);
   // Lock every official match and exhibition hour that starts within the next few minutes (or has started), so the
@@ -51,7 +53,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     if (frozen.has(m.k) || m.e > now) continue;
     freeze(m);
     const o = sched.find((x) => x.id === m.k)!;
-    queueResult(renamed([m], packRows, [])[0]!, o, teams);
+    queueResult(renamed([m], packRows, [])[0]!, o, everyone);
     done.push(m.k);
   }
   // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
@@ -64,6 +66,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   let notices = false;
   try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await checkNations(sheet, league, teams); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).

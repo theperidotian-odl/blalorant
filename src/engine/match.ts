@@ -23,7 +23,7 @@ function perms(n: number): number[][] {
 }
 const P5 = perms(5);
 
-function combos<T>(xs: T[], k: number): T[][] {
+export function combos<T>(xs: T[], k: number): T[][] {
   if (k === 0) return [[]];
   if (xs.length < k) return [];
   const [first, ...rest] = xs;
@@ -49,7 +49,10 @@ export function planFor(players: Player[], map: string, league: League): Plan {
   return comps.map((c) => bestFit(players, c)).reduce((a, b) => (b.score > a.score ? b : a));
 }
 
+/** A club's players, or the five a national team plays with. */
 export function rosterOf(team: string, league: League): Player[] {
+  const nation = league.nations?.find((n) => n.team.name === team);
+  if (nation && !league.players.some((p) => p.team === team)) return league.players.filter((p) => nation.five.includes(p.name));
   return league.players.filter((p) => p.team === team);
 }
 

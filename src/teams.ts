@@ -6,9 +6,9 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 
-export interface BrandTeam { id: string; name: string; emoji: string; primary: string; secondary: string; competition: string; region: string; manager?: string }
+export interface BrandTeam { id: string; name: string; emoji: string; primary: string; secondary: string; competition: string; region: string; manager?: string; /** A national team (src/nationals.ts), not a club. */ national?: boolean }
 
-const HEX = /^#[0-9a-fA-F]{6}$/;
+export const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** Reads Teams!A2:H. Rows without a code or name are skipped. Problems come back as plain-English warnings. */
 export async function teamsFromSheet(sheet: SheetsApi): Promise<{ teams: BrandTeam[]; warnings: string[] }> {
