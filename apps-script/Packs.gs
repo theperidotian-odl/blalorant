@@ -105,6 +105,7 @@ function openPack(team, country) {
     for (var k = 0; k < PACK_SIZE; k++) {
       var p = rollPlayer(gen, head, taken); taken[p.name] = true;
       if (country) p.nation = country;
+      levelUpNew(p, startLevel(country, now));
       p.team = FREE_AGENT; // every pull is a free agent; the commissioner assigns players to teams
       rows.push(packRow(p, head, team, packId, now)); pulled.push(p);
     }
@@ -146,7 +147,23 @@ function rollPlayer(gen, head, taken) {
 var AGENT_LIST = ["Jett", "Raze", "Waylay", "Neon", "Hush", "Reyna", "Phoenix", "Iso", "Yoru", "Sova", "Fade", "Breach", "Kayo", "Tejo",
   "Skye", "Gekko", "Brimstone", "Astra", "Mikz", "Omen", "Clove", "Harbor", "Viper", "Cypher", "Killjoy", "Deadlock", "Sage",
   "Vyse", "Chamber", "Veto"];
-var START_XP = 1000;
+var START_LEVEL = 10, XP_PER_LEVEL = 100;
+/** Players from single-country packs opened before this year (Eastern time) start at NATIONAL_LEVEL (Peridot 12/25). */
+var NATIONAL_LEVEL = 30, NATIONAL_LEVEL_UNTIL = 2027;
+
+/** The level a pack's players start at. It goes by when the pack is opened, not when it was given. */
+function startLevel(country, now) {
+  return country && Number(Utilities.formatDate(now, TZ, "yyyy")) < NATIONAL_LEVEL_UNTIL ? NATIONAL_LEVEL : START_LEVEL;
+}
+
+/** Takes a fresh roll (level 10) up to its starting level, rolled as every level-up is (src/levels.ts): for each level
+ *  gained, every agent gets one roll with the growth rate as the % chance of +1, never above the level being reached. */
+function levelUpNew(p, to) {
+  p.level = to;
+  for (var level = START_LEVEL + 1; level <= to; level++) AGENT_LIST.forEach(function (a) {
+    if (Math.random() * 100 < p.growth[a] && p.base[a] < level) p.base[a]++;
+  });
+}
 
 function packHeader(head) {
   var roles = head.slice(2).filter(function (h) { return h && h !== "Valley" && h !== "Peak" && AGENT_LIST.indexOf(h) < 0; });
@@ -158,8 +175,8 @@ function packPlayersSheet(head) { return ensure(SpreadsheetApp.getActive(), "Pac
 
 /** Level is XP / 100 and caps the Current Stat on every agent. */
 function packRow(p, head, team, packId, now) {
-  var level = Math.floor(START_XP / 100), roles = packHeader(head).slice(11 + 2 * AGENT_LIST.length).map(function (h) { return p.roles[h.slice(5)] || 0; });
-  return [p.name, p.team, p.nation, level, START_XP, p.valley, p.peak, "", team, packId, now]
+  var level = p.level, roles = packHeader(head).slice(11 + 2 * AGENT_LIST.length).map(function (h) { return p.roles[h.slice(5)] || 0; });
+  return [p.name, p.team, p.nation, level, level * XP_PER_LEVEL, p.valley, p.peak, "", team, packId, now]
     .concat(AGENT_LIST.map(function (a) { return Math.min(p.base[a], level); }))
     .concat(AGENT_LIST.map(function (a) { return p.growth[a]; })).concat(roles);
 }
