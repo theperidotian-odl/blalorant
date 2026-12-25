@@ -56,7 +56,7 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   **Open a pack for one team right now…** rolls one yourself without a manager.
 - A pack is five fresh rolls of the **PGPv2** tab (a copy of the ODL sheet's generator, so the ODL sheet is never touched).
   No rarities, items or skins.
-- Pulled players go on the **Pack Players** tab with their Team, Level and XP (1000, so level 10), Valley/Peak (private),
+- Pulled players go on the **Pack Players** tab with their Team, Level and XP (level 10; level 30 for single-country packs opened before 2027, Eastern time), Valley/Peak (private),
   Current Stat on each agent, growth rates (`GR <agent>`) and role growth. The site reads this tab with the Players tab.
 - **Every pulled player starts as a Free Agent.** You put players on teams yourself, either way:
   - on the **Pack Players** tab, pick the team in that player's **Team** dropdown, or
