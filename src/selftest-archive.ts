@@ -4,6 +4,7 @@ import { readArchive } from "./archive.js";
 import { mvpOf } from "./discord.js";
 import { readFrozen } from "./league.js";
 import { readNames } from "./names.js";
+import { trophies } from "./trophies.js";
 
 const frozen = readFrozen(), events = readArchive(), known = new Set(Object.values(readNames()).flat());
 assert.ok(events.length);
@@ -24,3 +25,15 @@ for (const e of events) {
   assert.equal(e.teams.filter((t) => t.place[0] === 1 && t.place[1] === 1).length, 1, "one champion");
 }
 console.log(`Archive OK (${events.length} event${events.length === 1 ? "" : "s"})`);
+
+// Trophies: one per event, to the champion and the players on its roster.
+const tr = trophies(events);
+assert.equal(Object.values(tr.teams).flat().length, events.length);
+for (const e of events) {
+  const c = e.teams.find((t) => t.place[0] === 1 && t.place[1] === 1)!;
+  assert.ok(tr.teams[c.id]!.some((x) => x.e === e.id));
+  for (const p of c.players) assert.ok(tr.players[p]!.some((x) => x.e === e.id && x.t === c.id));
+}
+const sat = tr.teams["NS"]?.find((x) => x.e === "saturnalia-2026");
+if (sat) assert.deepEqual([sat.vs, sat.sc, sat.fin], ["Persimmon", "3–0", "Grand final"]);
+console.log("Trophies OK");

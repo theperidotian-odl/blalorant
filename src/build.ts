@@ -18,6 +18,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readArchive } from "./archive.js";
+import { trophies } from "./trophies.js";
 import { parseCalendar, parseWhen, easternToMs } from "./calendar.js";
 import { clockFrom, loadLeague, loadSettings } from "./engine/data.js";
 import { AGENTS, type League } from "./engine/types.js";
@@ -232,7 +233,10 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   // OFF//SEASON page: the seeding tables and the bracket, from finished matches only.
   put("data/saturnalia.json", { built: now, ...publicShowdown(sd) });
   // Archive page: past events, frozen in data/archive.
-  put("data/archive.json", { events: readArchive(renameMap(readNames(), packs)) });
+  const archive = readArchive(renameMap(readNames(), packs));
+  put("data/archive.json", { events: archive });
+  // Trophies on Rosters, My Team and the player report: event wins, from the Archive.
+  put("data/trophies.json", trophies(archive));
   console.log(`Built: ${teams.length} teams, ${league.players.length} players, ${sched.length} scheduled, ${finished.length} finished, ${live.length} on the live page (${exh.length} exhibitions)`);
   return warnings;
 }
