@@ -139,13 +139,14 @@
         return '<tr><th class="rowh">' + esc(it.item) + "</th><td>" + esc(it.price) + '</td><td class="desc">' + esc(it.desc) + '</td><td><input type="number" min="1" max="10" value="1" class="qty" data-i="' + i + '" aria-label="Quantity of ' + esc(it.item) + '"></td>' +
           '<td class="acts"><button type="button" class="pill" data-kind="buy" data-i="' + i + '"' + (busy ? " disabled" : "") + '>Buy</button> <button type="button" class="pill" data-kind="use" data-i="' + i + '"' + (busy ? " disabled" : "") + ">Use</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">The shop is empty for now.</p>';
+    // Signing shows only while the team is short of players (Peridot 12/26); the script refuses a full roster too.
     var full = (t.signed || 0) >= (t.rosterMax || 5);
     // Once contracts have started, the manager picks a length to offer.
     var ct = t.contracts, offers = (ct && ct.offers) || [], noOffer = !!ct && !offers.length;
     var pick = function (i) { return !ct ? "" : '<td><select class="offer" data-offer="' + i + '" aria-label="Contract for ' + esc(t.freeAgents[i].n) + '">' + offers.map(function (o) { return '<option value="' + esc(o.type) + '">' + esc(o.type) + " · " + (o.price ? "costs " + esc(o.price) : "free") + "</option>"; }).join("") + "</select></td>"; };
     var fa = (t.freeAgents || []).length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th>' + (ct ? "<th>Contract</th>" : "") + "<th></th></tr></thead><tbody>" +
       t.freeAgents.map(function (p, i) {
-        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + "</td>" + pick(i) + '<td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || full || noOffer ? " disabled" : "") + ">Ask to sign</button></td></tr>";
+        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + "</td>" + pick(i) + '<td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || noOffer ? " disabled" : "") + ">Ask to sign</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">No free agents right now.</p>';
     var sc = (t.scouted || []).length ? '<p class="pad">' + t.scouted.map(function (p) { return C.pname(p.n) + ' <span class="muted small">(' + esc(p.team) + ")</span>"; }).join(" · ") + "</p>" : '<p class="muted pad">Players you pull from packs who end up elsewhere show here.</p>';
     var packs = (t.packs || []).length ? '<div class="pad packs">' + t.packs.map(function (p) {
@@ -161,7 +162,7 @@
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
       contractBox(t.contracts) + compTable(t.id) + reports(t, t.players) +
-      "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : noOffer ? "No contract is on offer right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
+      (full ? "" : "<h4>Free agents</h4>" + '<p class="muted pad small">' + (noOffer ? "No contract is on offer right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa) +
       "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
       '<div class="pad"><label class="note">Note for the commissioner (optional) <input id="mgrnote" maxlength="200" placeholder="For example: use on Map 2 player BRA-101"></label></div>' + shop +
