@@ -91,7 +91,7 @@
     var inNation = {}; x.players.forEach(function (p) { inNation[p.n] = 1; });
     var known = team.players.concat(team.scouted || []).filter(function (p) { return inNation[p.n]; });
     var head = '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(x.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : x.name) + ' <span class="code">' + esc(x.id) + '</span><span class="mgr">Manager: ' + esc((bt && bt.manager) || "") + "</span>" +
-      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
+      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + C.trophyRow(x.id) + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
     var rows = x.players.map(function (p) {
       var on = sel.indexOf(p.n) >= 0, club = B.byName(p.team);
       return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can || set ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
@@ -163,7 +163,7 @@
       t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item + (r.contract ? " (" + r.contract + ")" : "") : r.action === "Open pack" ? "Open " + r.item.toLowerCase() : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already|Not signed/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" : '<p class="muted pad">No requests yet.</p>';
     return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" +
-      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
+      '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + C.trophyRow(t.id) +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
       contractBox(t.contracts) + compTable(t.id) + reports(t, t.players) +

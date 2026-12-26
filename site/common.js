@@ -78,10 +78,36 @@
   // later it will be the logged-in manager's own players and pack pulls. Level, XP, nationality and the equipped item are
   // public; Valley and Peak are never shown, except to the commissioner (password, via the manager web app).
   var cards = {}, rep = { scouting: "none", meta: [], agents: [] };
+  // Trophies (Peridot 12/26): event wins, from the Archive. A row of badges, one per win, each explaining its event on hover,
+  // focus or tap. Teams with none show nothing. Badges (Peridot 12/26): a gold pill per win with the event's name and year.
+  var tro = { teams: {}, players: {} };
+  var trophiesReady = getJson("data/trophies.json").then(function (d) { if (d) tro = d; }).catch(function () {});
+  function trophyText(x, player) {
+    var d = new Date(x.d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+    var with_ = player && window.Brand && window.Brand.byId(x.t) ? " with " + window.Brand.byId(x.t).name : player ? " with " + x.t : "";
+    return [x.n + " champion" + with_, "Won " + d + (x.vs ? ", beating " + x.vs + " " + x.sc + " in the " + String(x.fin || "final").toLowerCase() : "") + "."];
+  }
+  /** The trophy row for a team (id) or, with `player`, a player (name). Empty when there are none. */
+  function trophyRow(key, player) {
+    var list = ((player ? tro.players : tro.teams) || {})[key] || [];
+    if (!list.length) return "";
+    return '<ul class="trophies" aria-label="Trophies">' + list.map(function (x) {
+      var tt = trophyText(x, player), say = tt[0] + ". " + tt[1], yr = new Date(x.d).getFullYear();
+      return '<li><button type="button" class="trophy" aria-label="' + esc("🏆 " + say) + '"><span aria-hidden="true">🏆 <span class="tname">' + esc(x.n) + " " + esc(yr) + "</span></span>" +
+        '<span class="tip" aria-hidden="true"><b>' + esc((x.i ? x.i + " " : "") + tt[0]) + "</b>" + esc(tt[1]) + "</span></button></li>";
+    }).join("") + "</ul>";
+  }
+  // A tap opens (or closes) a trophy's note: touch screens have no hover. Esc or a tap elsewhere closes it.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button.trophy");
+    Array.prototype.forEach.call(document.querySelectorAll("button.trophy.open"), function (o) { if (o !== b) o.classList.remove("open"); });
+    if (b) b.classList.toggle("open");
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") Array.prototype.forEach.call(document.querySelectorAll("button.trophy.open"), function (o) { o.classList.remove("open"); }); });
   var playersReady = getJson("players.json").then(function (d) {
     if (!d) return;
     rep = d; (d.players || []).forEach(function (p) { cards[p.n] = p; });
-  }).catch(function () {}).then(managerScouting);
+  }).catch(function () {}).then(managerScouting).then(function () { return trophiesReady; });
   // A manager logged in on My Team (code saved in this browser) has scouting information on their own players and the
   // players they pulled from packs: on every page, ask the manager web app for it (kept for 10 minutes in this tab), so
   // their 🪪 reports and proficiency show everywhere. Everyone else sees no proficiency once "Scouting for everyone" is Off.
@@ -175,6 +201,7 @@
       (c.nt && B && B.byId(c.nt) ? "<div><dt>National team</dt><dd>" + (B.mark(c.nt) ? B.mark(c.nt) + " " : "") + esc(B.byId(c.nt).name) + (c.nf ? " · in the five" : "") + "</dd></div>" : "") +
       (rep.contracts && c.t ? "<div><dt>Contract</dt><dd>" + contract(c.ct) + "</dd></div>" : "") +
       (c.orig && c.orig !== c.n ? "<div><dt>Original name</dt><dd>" + esc(c.orig) + "</dd></div>" : "") +
+      (trophyRow(c.n, true) ? '<div class="pr-tro"><dt>Trophies</dt><dd>' + trophyRow(c.n, true) + "</dd></div>" : "") +
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
       "<div><dt>Equipped item</dt><dd>" + (c.item ? esc(c.item) : '<span class="muted">None</span>') + "</dd></div>" +
@@ -238,5 +265,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, rollsFor: rollsFor, rollGrid: rollGrid, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day, when: when, teamName: teamName, recapLink: recapLink, contract: contract, contractsOn: function () { return !!rep.contracts; } };
+  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, rollsFor: rollsFor, rollGrid: rollGrid, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day, when: when, teamName: teamName, recapLink: recapLink, contract: contract, trophyRow: trophyRow, contractsOn: function () { return !!rep.contracts; } };
 })();

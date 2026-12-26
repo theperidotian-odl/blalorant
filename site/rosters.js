@@ -80,7 +80,7 @@
     var list = r.nations.slice().sort(function (a, b) { return (b.id === mine) - (a.id === mine) || nm(a.id).localeCompare(nm(b.id)); });
     return '<p class="muted natnote">A player keeps their club and also belongs to the national team of their nationality. Each nation plays with five.</p><div class="teams">' + list.map(function (t) {
       var bt = B.byId(t.id) || {}, mk = B.mark(t.id), n = (t.pool || []).length;
-      return '<section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(nm(t.id)) + ' <span class="code">' + esc(t.id) + '</span><span class="mgr">Manager: ' + esc(bt.manager || "NPC") + "</span></h3>" +
+      return '<section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(nm(t.id)) + ' <span class="code">' + esc(t.id) + '</span><span class="mgr">Manager: ' + esc(bt.manager || "NPC") + "</span></h3>" + C.trophyRow(t.id) +
         (n >= 5 && !t.players.length ? '<p class="muted pad">' + (bt.manager && !/^npc$/i.test(bt.manager) ? "The manager hasn't picked the five yet." : "NPC nation: its five show in its matches.") + "</p>" : n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + poolTable(t) + "</section>";
     }).join("") + "</div>";
   }
@@ -99,7 +99,7 @@
     box.innerHTML = sw + tog + '<div class="teams">' + teams.map(function (t) {
       var bt = B.byId(t.id), mk = B.mark(t.id);
       return '<section class="team' + (fol === t.id ? " followed-card" : "") + '"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.id) +
-        ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + traitRow(t) + compTable(t) + playerTable(t) + "</section>";
+        ' <span class="code">' + esc(t.id) + "</span>" + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" + "</h3>" + C.trophyRow(t.id) + traitRow(t) + compTable(t) + playerTable(t) + "</section>";
     }).join("") + faTable(r.freeAgents) + "</div>";
   }
   B.ready.then(function () { return C.playersReady; }).then(function () { return C.getJson("rosters.json"); }).then(function (r) { render(r); window.addEventListener("prefs", function () { render(r); }); });
