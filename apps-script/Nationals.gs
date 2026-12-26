@@ -32,6 +32,19 @@ function nationOf(code) {
   return null;
 }
 
+/** Settings "National five set until" (a date, Eastern time; Peridot 12/26: the tournament ends 1/22). A saved five can't
+ *  be changed from My Team up to the end of that day. Blank, or once it has passed: managers pick a new five. */
+function fiveSetUntil() {
+  var v = ""; sheetRows("Settings").forEach(function (r) { if (String(r[0]).trim().toLowerCase() === "national five set until") v = r[1]; });
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(v).trim()), day = "";
+  if (v instanceof Date && !isNaN(v.getTime())) day = Utilities.formatDate(v, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), "yyyy-MM-dd");
+  else if (m) day = m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+  if (!day) return null;
+  var now = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd");
+  return now <= day ? day : null;
+}
+function fiveIsSet(x) { return x.picks.length >= NATION_FIVE && fiveSetUntil() !== null; }
+
 function nationPlayers(name) {
   var n = name.toLowerCase();
   return packPlayers().filter(function (p) { return p.nat.trim().toLowerCase() === n; });
@@ -42,16 +55,18 @@ function privateNation(code) {
   var x = nationOf(code); if (!x) return null;
   var players = nationPlayers(x.name).map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl }; });
   var picks = x.picks.filter(function (n) { return players.some(function (p) { return p.n === n; }); });
-  return { id: x.id, name: x.name, players: players, picks: picks };
+  return { id: x.id, name: x.name, players: players, picks: picks, setUntil: fiveIsSet(x) ? fiveSetUntil() : "" };
 }
 
-/** Saves the manager's five (or clears them: then the strongest five play). It counts for matches that lock after this. */
+/** Saves the manager's five, once: a saved five is set for the whole tournament (Peridot 12/26), up to Settings "National
+ *  five set until". Only the commissioner can change it before then, by clearing or typing over Player 1-5. */
 function saveFive(code, req) {
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     var x = nationOf(code); if (!x) return { ok: false, error: "You don't have a national team." };
+    if (fiveIsSet(x)) return { ok: false, error: "Your five are already set for the tournament. Ask the commissioner if they need to change." };
     var names = Array.isArray(req.players) ? req.players.map(String) : [], pool = nationPlayers(x.name).map(function (p) { return p.n; });
-    if (names.length && names.length !== NATION_FIVE) return { ok: false, error: "Pick exactly " + NATION_FIVE + " players." };
+    if (names.length !== NATION_FIVE) return { ok: false, error: "Pick exactly " + NATION_FIVE + " players." };
     if (names.some(function (n, i) { return pool.indexOf(n) < 0 || names.indexOf(n) !== i; })) return { ok: false, error: "One of those players can't play for " + x.name + ". Reload the page and pick again." };
     var sh = SpreadsheetApp.getActive().getSheetByName(NATIONS_TAB);
     x.cols.forEach(function (c, i) { sh.getRange(x.row, c + 1).setValue(names[i] || ""); });

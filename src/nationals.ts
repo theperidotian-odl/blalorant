@@ -1,13 +1,14 @@
 // National teams (Peridot 12/25), next to the clubs. A player keeps their club (the Team column on Pack Players) and also
 // belongs to the national team of their nationality, free agents included. Off unless Settings "National teams" is On.
 //
-// National Teams tab: Code | Nation | Emoji | Primary | Secondary | Region | Manager | Player 1 ... Player 5 | Status.
+// National Teams tab: Code | Nation | Emoji | Primary | Secondary | Region | Manager | Player 1 ... Player 5 | Status | On Rosters.
 //   Manager: the same name as a club's Manager on the Teams tab, so that manager's code opens both teams (Nationals.gs).
 //   Player 1-5: the five who play. The manager picks them on My Team, or the commissioner types them here. Places left
 //   blank, or naming someone who isn't of that nationality, go to the players who make the strongest five. NPC nations are
 //   left blank, so they always play their strongest five.
 //   An automatic five is never shown ahead of a match, to a manager or on the site (Peridot 12/26: don't suggest one).
 //   Status: filled in by the match job.
+//   On Rosters: "Yes" lists the nation on Team Rosters without a human manager; blank = only with one (Peridot 12/26).
 // A nation with fewer than five players can't play. A match locks its five when it locks (src/locks.ts).
 import { bestFit, combos } from "./engine/match.js";
 import type { Comp, League, Player } from "./engine/types.js";
@@ -19,7 +20,7 @@ const FIVE = 5;
 /** The strongest five are looked for among this many of a nation's players at most, so a big nation stays quick to work out. */
 const SHORTLIST = 10;
 
-export interface NationRow { team: BrandTeam; picks: string[] }
+export interface NationRow { team: BrandTeam; picks: string[]; listed: boolean }
 export interface Nation {
   team: BrandTeam;
   /** Everyone of the nationality, in the order of the player tabs. */
@@ -30,6 +31,8 @@ export interface Nation {
   shown: boolean;
   /** How many of the five were picked by hand. */
   picked: number;
+  /** Shown on Team Rosters: it has a human manager, or "On Rosters" says Yes. */
+  listed: boolean;
   /** Names in the Player columns that aren't players of this nationality. */
   unknown: string[];
 }
@@ -47,6 +50,7 @@ export function parseNations(rows: string[][]): NationRow[] {
     if (!id || !name || out.some((n) => n.team.id === id || norm(n.team.name) === norm(name))) continue;
     out.push({
       team: { id, name, emoji: at("emoji"), primary: colour("primary"), secondary: colour("secondary"), competition: "", region: at("region"), ...(at("manager") ? { manager: at("manager") } : {}), national: true },
+      listed: (at("manager") !== "" && norm(at("manager")) !== "npc") || /^yes$/i.test(at("on rosters")),
       picks: cPicks.map((i) => (r[i] ?? "").trim()).filter(Boolean),
     });
   }
@@ -71,14 +75,14 @@ export function strongestFive(pool: Player[], must: Player[], comps: Comp[]): Pl
 
 /** `renames`: old name -> current name (src/names.ts), so a pick survives the player being renamed. */
 export function makeNations(rows: NationRow[], players: Player[], comps: Comp[], renames: Map<string, string> = new Map()): Nation[] {
-  return rows.map(({ team, picks }) => {
+  return rows.map(({ team, picks, listed }) => {
     const pool = players.filter((p) => norm(p.nation) === norm(team.name)), must: Player[] = [], unknown: string[] = [];
     for (const n of picks) {
       const p = pool.find((x) => norm(x.name) === norm(n)) ?? pool.find((x) => x.name === renames.get(n));
       if (!p) unknown.push(n); else if (!must.includes(p) && must.length < FIVE) must.push(p);
     }
     const five = strongestFive(pool, must, comps);
-    return { team, pool: pool.map((p) => p.name), five: pool.filter((p) => five.includes(p)).map((p) => p.name), shown: must.length === FIVE || pool.length <= FIVE, picked: must.length, unknown };
+    return { team, pool: pool.map((p) => p.name), five: pool.filter((p) => five.includes(p)).map((p) => p.name), shown: must.length === FIVE || pool.length <= FIVE, picked: must.length, listed, unknown };
   });
 }
 

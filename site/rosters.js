@@ -61,7 +61,7 @@
   });
   function switcher(r) {
     if (!r || !r.nations || !r.nations.length) return "";
-    return '<div class="views" role="tablist" aria-label="Clubs or national teams">' + [["clubs", "Clubs"], ["national", "National"]].map(function (x) {
+    return '<div class="views" role="tablist" aria-label="Clubs or national teams">' + [["clubs", "Clubs"], ["national", "National teams"]].map(function (x) {
       return '<button type="button" role="tab" class="pill' + (view === x[0] ? " on" : "") + '" aria-selected="' + (view === x[0]) + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
   // Everyone who can play for a nation, with their club; the five who play first.
