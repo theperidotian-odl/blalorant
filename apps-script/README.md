@@ -94,7 +94,7 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
 - **Scouting:** running a nation gives none. A manager only has scouting information (🪪) on players they pulled from a pack or
   signed to their club, on the National side too.
 - **Who plays:** the manager picks five on My Team, saved in **Player 1** to **Player 5**; you can type over them. Blank
-  places go to the strongest five. A match uses the five as they are 6 minutes before it starts.
+  places go to the strongest five, for NPC nations and for a manager who never picked. That five is never shown before a match. A match uses the five as they are 6 minutes before it starts.
 - **Matches:** put the nation's name or code in Team 1 / Team 2 on the Schedule tab.
 - **Status** fills itself in within about 5 minutes: how many players, how the five are picked, and any problem.
 

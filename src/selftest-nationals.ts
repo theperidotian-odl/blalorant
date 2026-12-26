@@ -50,6 +50,13 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   const w: string[] = [], clash = await loadLeague(sheet("On", [["RED", "Peru"], CHAD]));
   assert.deepEqual(withNations(teams, clash, (x) => w.push(x)).map((t) => t.id), ["RED", "BLU", "CHA"]); assert.equal(w.length, 1);
 }
+{ // An automatic five is never shown ahead of a match; a picked one is.
+  for (const [row, shown] of [[PERU, false], [[...PERU.slice(0, 6), "NPC"], false], [[...PERU, "P0"], false], [[...PERU, "P0", "P1", "P2", "P3", "P4"], true]] as [string[], boolean][]) {
+    const s = sheet("On", [row]); await build(s, "secret", "_hid", START - 24 * 3600_000);
+    const ro = JSON.parse(readFileSync("_hid/rosters.json", "utf8")).nations[0], five = JSON.parse(readFileSync("_hid/players.json", "utf8")).players.filter((c: { nf?: number }) => c.nf);
+    assert.equal(ro.players.length, shown ? 5 : 0); assert.equal(ro.comps.length, shown ? 7 : 0); assert.equal(five.length, shown ? 5 : 0); assert.equal(ro.pool.length, 10);
+  }
+}
 { // Off: nothing about national teams is published and their matches are left out.
   const s = sheet("Off", [PERU, CHAD]); assert.equal((await loadLeague(s)).nations, undefined);
   await build(s, "secret", "_off", START - 3600_000);
@@ -59,7 +66,7 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
 { // On: a national match is locked with its five, played, frozen, posted, and kept apart in Stats.
   const s = sheet("On", [PERU, CHAD, SPAIN]);
   await runJob(s, "secret", START - 60_000);
-  assert.deepEqual(s.rows("National Teams").slice(1).map((x) => x[12]), ["10 players · automatic five", "5 players · automatic five", '1 player · needs 4 more to play · Problem: no club on the Teams tab has the manager "Nobody"']);
+  assert.deepEqual(s.rows("National Teams").slice(1).map((x) => x[12]), ["10 players · no five picked yet", "5 players · automatic five", '1 player · needs 4 more to play · Problem: no club on the Teams tab has the manager "Nobody"']);
   s.setTab("National Teams", [natHead, [...PERU, "P0", "P1", "P2", "P3", "P4"], CHAD, SPAIN]); // too late for this match
   const end = START + 4 * 3600_000, j = await runJob(s, "secret", end);
   assert.deepEqual(j.frozen.sort(), ["CLUB-1", "NAT-1"]); assert.ok(j.warnings.some((x) => x.includes("NAT-2")));

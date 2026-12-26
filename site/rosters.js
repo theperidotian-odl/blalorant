@@ -68,9 +68,10 @@
   function poolTable(t) {
     var five = t.players.map(function (p) { return p.n; }), names = five.concat((t.pool || []).filter(function (n) { return five.indexOf(n) < 0; }));
     if (!names.length) return "";
-    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th><th>In the five</th></tr></thead><tbody>' + names.map(function (n) {
+    var known = five.length >= 5; // an automatic five is never shown (Peridot 12/26)
+    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th>' + (known ? "<th>In the five</th>" : "") + '</tr></thead><tbody>' + names.map(function (n) {
       var c = C.card(n) || {}, mk = c.t ? B.mark(c.t) : "";
-      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td><td>" + (five.length >= 5 && five.indexOf(n) >= 0 ? "✓" : '<span class="muted">–</span>') + "</td></tr>";
+      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td>" + (known ? "<td>" + (five.indexOf(n) >= 0 ? "✓" : '<span class="muted">–</span>') + "</td>" : "") + "</tr>";
     }).join("") + "</tbody></table></div>";
   }
   function nations(r) {
@@ -80,7 +81,7 @@
     return '<p class="muted natnote">A player keeps their club and also belongs to the national team of their nationality. Each nation plays with five.</p><div class="teams">' + list.map(function (t) {
       var bt = B.byId(t.id) || {}, mk = B.mark(t.id), n = (t.pool || []).length;
       return '<section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(nm(t.id)) + ' <span class="code">' + esc(t.id) + '</span><span class="mgr">Manager: ' + esc(bt.manager || "NPC") + "</span></h3>" +
-        (n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + poolTable(t) + "</section>";
+        (n >= 5 && !t.players.length ? '<p class="muted pad">' + (bt.manager && !/^npc$/i.test(bt.manager) ? "The manager hasn't picked the five yet." : "NPC nation: its five show in its matches.") + "</p>" : n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + poolTable(t) + "</section>";
     }).join("") + "</div>";
   }
   function render(r) {
