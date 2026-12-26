@@ -112,9 +112,9 @@ export function rollEvent(rng: Rng, kind: EventKind, season: number, name: strin
   return { id, season, kind, name, region, venues, rolledAt: now.toISOString() };
 }
 
-/** The Discord text for a rolled event. */
-export function hostPost(e: HostedEvent): string {
-  const lines = [`📍 **Season ${e.season} ${e.name}**: ${REGIONS[e.region]}`];
+/** A plain summary of a rolled event. */
+export function hostSummary(e: HostedEvent): string {
+  const lines = [`Season ${e.season} ${e.name}: ${REGIONS[e.region]}`];
   for (const v of e.venues) lines.push(`${v.stage === "Venue" ? "Host city" : v.stage}: ${v.flag} ${v.city}, ${v.country}`);
   return lines.join("\n");
 }
