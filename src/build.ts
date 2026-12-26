@@ -48,7 +48,8 @@ export function metaAgents(league: League): [string, number][] {
  *  someone who has scouted the player (🪪). */
 export function rosters(teams: BrandTeam[], league: League, showProf = true) {
   return teams.map((t) => {
-    const roster = rosterOf(t.name, league), pool = league.nations?.find((n) => t.national && n.team.id === t.id)?.pool;
+    const nation = league.nations?.find((n) => t.national && n.team.id === t.id), pool = nation?.pool;
+    const roster = nation && !nation.shown ? [] : rosterOf(t.name, league);
     return {
     id: t.id,
     // Team traits from the players' item tags (public, Peridot 12/24); left out while items are switched off.
@@ -58,7 +59,7 @@ export function rosters(teams: BrandTeam[], league: League, showProf = true) {
       const plan = planFor(roster, map, league);
       return { map, comp: plan.comp, picks: plan.picks.map((x) => [x.player, x.agent, showProf ? x.stat : null] as [string, string, number | null]) };
     }) : [],
-    // A national team: `players` are the five who play, `pool` is everyone of the nationality.
+    // A national team: `players` are the five who play (empty while they would be an automatic five), `pool` is everyone of the nationality.
     ...(pool ? { pool } : {}),
     players: roster.map((p) => ({
       n: p.name, nat: p.nation, lvl: p.level,
@@ -133,7 +134,7 @@ export function playerReports(teams: BrandTeam[], league: League, details: strin
   const byName = new Map(teams.map((t) => [t.name, t.id] as [string, string])), d = parseDetails(details);
   // nt: the player's national team; nf: they are in its five.
   const nation = new Map<string, Record<string, unknown>>();
-  for (const x of league.nations ?? []) for (const p of x.pool) nation.set(p, { nt: x.team.id, ...(x.five.includes(p) ? { nf: 1 } : {}) });
+  for (const x of league.nations ?? []) for (const p of x.pool) nation.set(p, { nt: x.team.id, ...(x.shown && x.five.includes(p) ? { nf: 1 } : {}) });
   for (const [n, x] of parseDetails(packs)) if (!d.has(n)) d.set(n, x);
   return {
     scouting: scoutAll ? "all" : "none",

@@ -80,12 +80,10 @@
     return '<div class="views" role="tablist" aria-label="Your teams">' + [["club", "Club"], ["national", "National"]].map(function (x) {
       return '<button type="button" role="tab" class="pill' + (side === x[0] ? " on" : "") + '" aria-selected="' + (side === x[0]) + '" data-side="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
-  /** The five playing now: the manager's saved picks, or (none saved) the ones the site worked out. */
+  /** The manager's saved picks. None saved: nobody is suggested (Peridot 12/26), unless the nation has exactly five. */
   function currentFive(x) {
     if (x.picks.length) return x.picks.slice();
-    var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
-    var has = {}; x.players.forEach(function (p) { has[p.n] = 1; });
-    return rt && x.players.length >= 5 ? rt.players.map(function (p) { return p.n; }).filter(function (n) { return has[n]; }) : [];
+    return x.players.length === 5 ? x.players.map(function (p) { return p.n; }) : [];
   }
   function nationView() {
     var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, sel = five || currentFive(x);
@@ -98,18 +96,20 @@
       var on = sel.indexOf(p.n) >= 0, club = B.byName(p.team);
       return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
     }).join("");
-    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (can ? "Pick the five who play. " + (x.picks.length ? "" : "You haven't picked yet, so the strongest five play. ") + "You can change them until 6 minutes before a match starts."
+    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (can ? "Pick the five who play. " + (x.picks.length ? "" : "You haven't picked yet. ") + "You can change them until 6 minutes before a match starts."
       : "Your nation has " + x.players.length + (x.players.length === 1 ? " player" : " players") + " and needs five to play.") + "</p>" +
       (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
-      (can ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + (x.picks.length ? '<button type="button" class="pill" id="autofive"' + (busy ? " disabled" : "") + ">Use strongest five</button>" : "") + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
-    return head + pick + compTable(x.id) + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
+      (can ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
+    var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
+    var comps = !can ? "" : rosterData && !(rt && rt.comps.length) ? '<h4>Comps by map</h4><p class="muted pad">Your comps show here a few minutes after you save your five.</p>' : compTable(x.id);
+    return head + pick + comps + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
       '<p class="muted pad small">You have scouting information only on players you pulled from a pack or signed to your club.</p></section></div>';
   }
   function saveFive(names) {
     busy = true; msg = ""; render();
     call({ action: "five", code: code, players: names }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; five = null; scoutAll(); msg = names.length ? "Your five are saved. The site updates within a few minutes." : "The strongest five will play. The site updates within a few minutes."; }
+      if (r.ok) { team = r.team; five = null; scoutAll(); msg = "Your five are saved. The site updates within a few minutes."; }
       else msg = r.error || "That didn't go through.";
       render();
     });
@@ -266,9 +266,8 @@
         document.getElementById("savefive").disabled = five.length !== 5;
       });
     });
-    var sf = document.getElementById("savefive"), af = document.getElementById("autofive");
+    var sf = document.getElementById("savefive");
     if (sf) sf.addEventListener("click", function () { saveFive(five || currentFive(team.national)); });
-    if (af) af.addEventListener("click", function () { saveFive([]); });
     var out = document.getElementById("mgrout");
     if (out) out.addEventListener("click", forget);
     Array.prototype.forEach.call(box.querySelectorAll("button[data-open]"), function (b) {

@@ -6,6 +6,7 @@
 //   Player 1-5: the five who play. The manager picks them on My Team, or the commissioner types them here. Places left
 //   blank, or naming someone who isn't of that nationality, go to the players who make the strongest five. NPC nations are
 //   left blank, so they always play their strongest five.
+//   An automatic five is never shown ahead of a match, to a manager or on the site (Peridot 12/26: don't suggest one).
 //   Status: filled in by the match job.
 // A nation with fewer than five players can't play. A match locks its five when it locks (src/locks.ts).
 import { bestFit, combos } from "./engine/match.js";
@@ -25,6 +26,8 @@ export interface Nation {
   pool: string[];
   /** The players who play (all of the pool while there are fewer than five). */
   five: string[];
+  /** True when the five may be shown: all picked by hand, or the nation has no more than five players. */
+  shown: boolean;
   /** How many of the five were picked by hand. */
   picked: number;
   /** Names in the Player columns that aren't players of this nationality. */
@@ -75,7 +78,7 @@ export function makeNations(rows: NationRow[], players: Player[], comps: Comp[],
       if (!p) unknown.push(n); else if (!must.includes(p) && must.length < FIVE) must.push(p);
     }
     const five = strongestFive(pool, must, comps);
-    return { team, pool: pool.map((p) => p.name), five: pool.filter((p) => five.includes(p)).map((p) => p.name), picked: must.length, unknown };
+    return { team, pool: pool.map((p) => p.name), five: pool.filter((p) => five.includes(p)).map((p) => p.name), shown: must.length === FIVE || pool.length <= FIVE, picked: must.length, unknown };
   });
 }
 
@@ -94,7 +97,7 @@ export function nationStatus(n: Nation, clubs: BrandTeam[]): string {
   if (clubs.some((t) => norm(t.id) === norm(n.team.id) || norm(t.name) === norm(n.team.name))) return "Problem: a club already has this code or name";
   out.push(`${c} player${c === 1 ? "" : "s"}`);
   if (c < FIVE) out.push(`needs ${FIVE - c} more to play`);
-  else out.push(n.picked === FIVE ? "five picked" : n.picked ? `${n.picked} picked, the rest automatic` : "automatic five");
+  else out.push(n.picked === FIVE ? "five picked" : n.picked ? `${n.picked} picked, the rest automatic` : m && norm(m) !== "npc" ? "no five picked yet" : "automatic five");
   if (m && norm(m) !== "npc" && !clubs.some((t) => norm(t.manager) === norm(m))) out.push(`Problem: no club on the Teams tab has the manager "${m}"`);
   if (n.unknown.length) out.push(`Problem: not ${n.team.name} players: ${n.unknown.join(", ")}`);
   return out.join(" · ");
