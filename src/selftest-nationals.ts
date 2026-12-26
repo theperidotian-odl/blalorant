@@ -25,7 +25,7 @@ const packs = [head,
   ...[0, 1, 2, 3, 4].map((i) => player(`P${i}`, "Red", "Peru", 2)), ...[5, 6, 7].map((i) => player(`P${i}`, "Blue", "Peru", 20)), ...[8, 9].map((i) => player(`P${i}`, "Free Agent", "Peru", 20)),
   player("C0", "Blue", "Chad", 10), player("C1", "Blue", "Chad", 10), ...[2, 3, 4].map((i) => player(`C${i}`, "Free Agent", "Chad", 10)), player("S0", "Free Agent", "Spain", 10)];
 const comps = [["Map", "Comp", "1", "2", "3", "4", "5"], ...MAPS.map((m) => [m, "Comp 1", "Jett", "Sova", "Omen", "Sage", "Cypher"])];
-const natHead = ["Code", "Nation", "Emoji", "Primary", "Secondary", "Region", "Manager", "Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Status"];
+const natHead = ["Code", "Nation", "Emoji", "Primary", "Secondary", "Region", "Manager", "Player 1", "Player 2", "Player 3", "Player 4", "Player 5", "Status", "On Rosters"];
 const sheet = (on: string, nations: string[][]) => new MemorySheets({
   Teams: [["Code", "Name", "Emoji", "Primary", "Secondary", "Competition", "Region", "Manager"], ["RED", "Red", "", "", "", "", "", "Ann"], ["BLU", "Blue", "", "", "", "", "", "NPC"]],
   Players: [["Player", "Team", "Valley", "Peak", "Jett"]], "Pack Players": packs, Comps: comps, "National Teams": [natHead, ...nations],
@@ -51,11 +51,15 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   assert.deepEqual(withNations(teams, clash, (x) => w.push(x)).map((t) => t.id), ["RED", "BLU", "CHA"]); assert.equal(w.length, 1);
 }
 { // An automatic five is never shown ahead of a match; a picked one is.
-  for (const [row, shown] of [[PERU, false], [[...PERU.slice(0, 6), "NPC"], false], [[...PERU, "P0"], false], [[...PERU, "P0", "P1", "P2", "P3", "P4"], true]] as [string[], boolean][]) {
+  for (const [row, shown] of [[PERU, false], [[...PERU.slice(0, 6), "NPC", "", "", "", "", "", "", "yes"], false], [[...PERU, "P0"], false], [[...PERU, "P0", "P1", "P2", "P3", "P4"], true]] as [string[], boolean][]) {
     const s = sheet("On", [row]); await build(s, "secret", "_hid", START - 24 * 3600_000);
     const ro = JSON.parse(readFileSync("_hid/rosters.json", "utf8")).nations[0], five = JSON.parse(readFileSync("_hid/players.json", "utf8")).players.filter((c: { nf?: number }) => c.nf);
     assert.equal(ro.players.length, shown ? 5 : 0); assert.equal(ro.comps.length, shown ? 7 : 0); assert.equal(five.length, shown ? 5 : 0); assert.equal(ro.pool.length, 10);
   }
+}
+{ // Team Rosters lists nations with a human manager, plus the ones marked in On Rosters.
+  const s = sheet("On", [PERU, CHAD, ["ESP", "Spain", "", "", "", "", "", "", "", "", "", "", "", "Yes"]]); await build(s, "secret", "_list", START - 24 * 3600_000);
+  assert.deepEqual(JSON.parse(readFileSync("_list/rosters.json", "utf8")).nations.map((n: { id: string }) => n.id), ["PER", "ESP"]);
 }
 { // Off: nothing about national teams is published and their matches are left out.
   const s = sheet("Off", [PERU, CHAD]); assert.equal((await loadLeague(s)).nations, undefined);
@@ -83,7 +87,7 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   assert.equal(read("data/results.json").matches.find((x: { k: string }) => x.k === "NAT-1").season, "Olympics (national teams)");
   const cards = read("players.json").players, card = (n: string) => cards.find((c: { n: string }) => c.n === n);
   assert.equal(card("P5").t, "BLU"); assert.equal(card("P5").nt, "PER"); assert.equal(card("P5").nf, undefined); assert.equal(card("P0").nf, 1); assert.equal(card("P9").fa, 1);
-  const ro = read("rosters.json"); assert.equal(ro.teams.length, 2); assert.equal(ro.nations[0].pool.length, 10); assert.equal(ro.nations[0].comps.length, 7); assert.deepEqual(ro.nations[2].comps, []);
+  const ro = read("rosters.json"); assert.equal(ro.teams.length, 2); assert.equal(ro.nations[0].pool.length, 10); assert.equal(ro.nations[0].comps.length, 7); assert.deepEqual(ro.nations.map((n: { id: string }) => n.id), ["PER", "ESP"]); assert.deepEqual(ro.nations[1].comps, []);
   assert.equal(read("branding.json").teams.filter((t: { national?: boolean }) => t.national).length, 3);
 }
 console.log("national teams OK");
