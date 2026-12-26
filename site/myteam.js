@@ -86,7 +86,7 @@
     return x.players.length === 5 ? x.players.map(function (p) { return p.n; }) : [];
   }
   function nationView() {
-    var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, set = x.picks.length >= 5, sel = set ? x.picks.slice() : five || currentFive(x);
+    var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, set = !!x.setUntil, sel = set ? x.picks.slice() : five || currentFive(x);
     // Running a nation gives no scouting information (Peridot 12/25): only the players this manager pulled or signed have any.
     var inNation = {}; x.players.forEach(function (p) { inNation[p.n] = 1; });
     var known = team.players.concat(team.scouted || []).filter(function (p) { return inNation[p.n]; });
@@ -96,7 +96,7 @@
       var on = sel.indexOf(p.n) >= 0, club = B.byName(p.team);
       return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can || set ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
     }).join("");
-    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (set ? "Your five are set for the whole tournament. Only the commissioner can change them." : can ? "Pick the five who play. Once you save them, they are set for the whole tournament and can't be changed."
+    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (set ? "Your five are set for the tournament, until the end of " + C.day(x.setUntil + "T12:00:00-05:00") + ". Only the commissioner can change them before then." : can ? "Pick the five who play. Once you save them, they are set for the whole tournament and can't be changed."
       : "Your nation has " + x.players.length + (x.players.length === 1 ? " player" : " players") + " and needs five to play.") + "</p>" +
       (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
       (can && !set ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
