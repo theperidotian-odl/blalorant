@@ -31,6 +31,7 @@ import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBrac
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 import { itemOf, teamTraits } from "./items.js";
+import { contractsOn, readContracts, type PublicContract } from "./contracts.js";
 import { withNations } from "./nationals.js";
 
 const HOUR = 3600_000;
@@ -127,7 +128,7 @@ export function originalNames(packs: string[][], log: string[][]): Map<string, s
 /** players.json: every player's public card (team, nationality, level, XP, equipped item), plus, when scouting is on for
  *  everyone (testing), the full report: Current Stat and growth rate on every agent. Never Valley or Peak. Later the
  *  full report goes only to managers with scouting information, through the manager web app. */
-export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean, packs: string[][] = [], log: string[][] = []) {
+export function playerReports(teams: BrandTeam[], league: League, details: string[][], scoutAll: boolean, packs: string[][] = [], log: string[][] = [], contracts: Map<string, PublicContract> | null = null) {
   const orig = originalNames(packs, log);
   const byName = new Map(teams.map((t) => [t.name, t.id] as [string, string])), d = parseDetails(details);
   // nt: the player's national team; nf: they are in its five.
@@ -136,10 +137,11 @@ export function playerReports(teams: BrandTeam[], league: League, details: strin
   for (const [n, x] of parseDetails(packs)) if (!d.has(n)) d.set(n, x);
   return {
     scouting: scoutAll ? "all" : "none",
+    ...(contracts ? { contracts: 1 } : {}), // contracts have started: the site shows them
     meta: metaAgents(league).map(([a]) => a),
     players: league.players.map((p) => {
       const x = d.get(p.name);
-      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, ...nation.get(p.name), lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(itemOf(x?.item, league.book) ? { tags: itemOf(x?.item, league.book)!.tags } : {}), ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}) };
+      const card: Record<string, unknown> = { n: p.name, t: byName.get(p.team) ?? "", ...(isFreeAgent(p.team) ? { fa: 1 } : {}), nat: p.nation, ...nation.get(p.name), lvl: p.level, xp: x?.xp ?? p.level * 100, item: x?.item ?? "", ...(itemOf(x?.item, league.book) ? { tags: itemOf(x?.item, league.book)!.tags } : {}), ...(orig.has(p.name) ? { orig: orig.get(p.name) } : {}), ...(contracts?.has(p.name) ? { ct: contracts.get(p.name) } : {}) };
       if (scoutAll) { card["prof"] = AGENTS.map((a) => p.stats[a] ?? 0); card["gr"] = AGENTS.map((a) => growthWith(x?.growth[a], itemOf(x?.item, league.book)?.growth[a])); }
       return card;
     }),
@@ -209,7 +211,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
     writeFileSync(join(out, "data/recent-exh.dat"), scramble({ v: 1, built: now, matches: past.map(pub) }) + "\n");
   }
   put("calendar.json", { rows: c.rows });
-  put("players.json", playerReports(teams, league, details, scoutAll, packs, packLog));
+  put("players.json", playerReports(teams, league, details, scoutAll, packs, packLog, contractsOn(settings) ? readContracts(packs, settings) : null));
   // Meta page: every comp on every map (public, as on the Comps tab).
   put("meta.json", { maps: league.maps, comps: league.comps.map((c) => ({ map: c.map, name: c.name, agents: c.agents })), agents: metaAgents(league).map(([a]) => a) });
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), ...(league.nations ? { nations: rosters(everyone.filter((t) => t.national), league, scoutAll) } : {}), freeAgents: freeAgents(league) });

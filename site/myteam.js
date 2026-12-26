@@ -111,6 +111,27 @@
     });
   }
 
+  // Contracts (Peridot 12/26): each player's contract, and Extend / Let go in the last season before the team's option.
+  function contractBox(c) {
+    if (!c) return "";
+    var due = c.players.some(function (p) { return p.can; });
+    return "<h4>Contracts</h4>" + '<p class="muted pad small">' + (due ? "Season " + esc(c.season) + " is the last one for some of your players. Choose Extend to keep a player for one more season, or Let go. You can change it until the commissioner closes the season. If you don't choose, the player leaves."
+      : c.players.length ? "No extensions to decide right now." : "Players you sign show here with their contract.") + "</p>" +
+      (c.players.length ? '<div class="scroll"><table class="reqs contracts"><thead><tr><th class="rowh">Player</th><th>Contract</th><th>Extension</th></tr></thead><tbody>' + c.players.map(function (p) {
+        var b = function (v) { var on = p.choice === v; return '<button type="button" class="pill' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-extend="' + esc(v) + '" data-p="' + esc(p.n) + '"' + (busy ? " disabled" : "") + ">" + v + "</button>"; };
+        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + C.contract(p) + '</td><td class="acts">' + (p.can ? b("Extend") + " " + b("Let go") : '<span class="muted">–</span>') + "</td></tr>";
+      }).join("") + "</tbody></table></div>" : "");
+  }
+  function extend(player, choice) {
+    busy = true; msg = ""; render();
+    call({ action: "extend", code: code, player: player, choice: choice }).then(function (r) {
+      busy = false;
+      if (r.ok) { team = r.team; scoutAll(); msg = choice === "Extend" ? player + " will be extended when the season closes." : player + " will become a free agent when the season closes."; }
+      else msg = r.error || "That didn't go through.";
+      render();
+    });
+  }
+
   function view() {
     var t = team, bt = B.byId(t.id), mk = B.mark(t.id);
     var shop = t.items.length ? '<div class="scroll"><table class="shop"><thead><tr><th class="rowh">Item</th><th>Price</th><th class="desc">What it does</th><th>Qty</th><th></th></tr></thead><tbody>' +
@@ -119,9 +140,12 @@
           '<td class="acts"><button type="button" class="pill" data-kind="buy" data-i="' + i + '"' + (busy ? " disabled" : "") + '>Buy</button> <button type="button" class="pill" data-kind="use" data-i="' + i + '"' + (busy ? " disabled" : "") + ">Use</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">The shop is empty for now.</p>';
     var full = (t.signed || 0) >= (t.rosterMax || 5);
-    var fa = (t.freeAgents || []).length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th></th></tr></thead><tbody>' +
+    // Once contracts have started, the manager picks a length to offer.
+    var ct = t.contracts, offers = (ct && ct.offers) || [], noOffer = !!ct && !offers.length;
+    var pick = function (i) { return !ct ? "" : '<td><select class="offer" data-offer="' + i + '" aria-label="Contract for ' + esc(t.freeAgents[i].n) + '">' + offers.map(function (o) { return '<option value="' + esc(o.type) + '">' + esc(o.type) + " · " + (o.price ? "costs " + esc(o.price) : "free") + "</option>"; }).join("") + "</select></td>"; };
+    var fa = (t.freeAgents || []).length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th>' + (ct ? "<th>Contract</th>" : "") + "<th></th></tr></thead><tbody>" +
       t.freeAgents.map(function (p, i) {
-        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + '</td><td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || full ? " disabled" : "") + ">Ask to sign</button></td></tr>";
+        return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl) + "</td>" + pick(i) + '<td class="acts"><button type="button" class="pill" data-sign="' + i + '"' + (busy || full || noOffer ? " disabled" : "") + ">Ask to sign</button></td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="muted pad">No free agents right now.</p>';
     var sc = (t.scouted || []).length ? '<p class="pad">' + t.scouted.map(function (p) { return C.pname(p.n) + ' <span class="muted small">(' + esc(p.team) + ")</span>"; }).join(" · ") + "</p>" : '<p class="muted pad">Players you pull from packs who end up elsewhere show here.</p>';
     var packs = (t.packs || []).length ? '<div class="pad packs">' + t.packs.map(function (p) {
@@ -130,14 +154,14 @@
         : '<button type="button" class="pill" data-open="' + esc(p.id) + '"' + (busy ? " disabled" : "") + ">📦 Open " + esc(label.toLowerCase()) + "</button>";
     }).join(" ") + "</div>" : '<p class="muted pad">No packs waiting. The commissioner hands them out.</p>';
     var reqs = t.requests.length ? '<div class="scroll"><table class="reqs"><thead><tr><th class="rowh">Asked</th><th>Request</th><th>Status</th></tr></thead><tbody>' +
-      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item : r.action === "Open pack" ? "Open " + r.item.toLowerCase() : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
+      t.requests.map(function (r) { return '<tr><th class="rowh">' + esc(r.when) + "</th><td>" + esc(r.action === "Sign" ? "Sign " + r.item + (r.contract ? " (" + r.contract + ")" : "") : r.action === "Open pack" ? "Open " + r.item.toLowerCase() : r.action + " " + r.qty + " × " + r.item) + (r.note ? ' <span class="muted">· ' + esc(r.note) + "</span>" : "") + '</td><td class="st ' + (/^Pending|waiting/.test(r.status) ? "wait" : /Rejected|Not enough|No such|No room|Already|Not signed/.test(r.status) ? "no" : "yes") + '">' + esc(r.status) + "</td></tr>"; }).join("") +
       "</tbody></table></div>" : '<p class="muted pad">No requests yet.</p>';
     return '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : t.name) + ' <span class="code">' + esc(t.id) + '</span>' + '<span class="mgr">Manager: ' + esc((bt && bt.manager) || "NPC") + "</span>" +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' +
       '<p class="bal">Roster: <b>' + esc(t.signed || 0) + " / " + esc(t.rosterMax || 5) + "</b> · Balance: <b>" + esc(t.balance) + "</b></p>" + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "") +
       "<h4>Packs</h4>" + '<p class="muted pad small">Opening a pack rolls five players straight away. They all go to free agents and to Discord, and the commissioner places them on teams.</p>' + packs +
-      compTable(t.id) + reports(t, t.players) +
-      "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
+      contractBox(t.contracts) + compTable(t.id) + reports(t, t.players) +
+      "<h4>Free agents</h4>" + '<p class="muted pad small">' + (full ? "Your roster is full, so you can't sign anyone right now." : noOffer ? "No contract is on offer right now." : "Asking to sign sends a request. The player joins your team once the commissioner approves it (never on a match day).") + "</p>" + fa +
       "<h4>Scouted players 🪪</h4>" + sc +
       "<h4>Shop</h4>" + '<p class="muted pad small">Buying or using an item sends a request. Nothing changes until the commissioner approves it, and approved requests are never applied on a match day.</p>' +
       '<div class="pad"><label class="note">Note for the commissioner (optional) <input id="mgrnote" maxlength="200" placeholder="For example: use on Map 2 player BRA-101"></label></div>' + shop +
@@ -246,7 +270,13 @@
       b.addEventListener("click", function () { openPack(Number(b.getAttribute("data-open"))); });
     });
     Array.prototype.forEach.call(box.querySelectorAll("button[data-sign]"), function (b) {
-      b.addEventListener("click", function () { sign(team.freeAgents[Number(b.getAttribute("data-sign"))].n); });
+      b.addEventListener("click", function () {
+        var i = b.getAttribute("data-sign"), s = box.querySelector('select[data-offer="' + i + '"]');
+        sign(team.freeAgents[Number(i)].n, s ? s.value : "");
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-extend]"), function (b) {
+      b.addEventListener("click", function () { extend(b.getAttribute("data-p"), b.getAttribute("data-extend")); });
     });
     Array.prototype.forEach.call(box.querySelectorAll("button[data-kind]"), function (b) {
       b.addEventListener("click", function () {
@@ -289,11 +319,11 @@
     });
   }
 
-  function sign(player) {
+  function sign(player, contract) {
     busy = true; msg = ""; render();
-    call({ action: "sign", code: code, player: player }).then(function (r) {
+    call({ action: "sign", code: code, player: player, contract: contract }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; scoutAll(); msg = "Asked to sign " + player + ": it waits for the commissioner's approval."; }
+      if (r.ok) { team = r.team; scoutAll(); msg = "Asked to sign " + player + (contract ? " (" + contract + ")" : "") + ": it waits for the commissioner's approval."; }
       else msg = r.error || "The request didn't go through.";
       render();
     });

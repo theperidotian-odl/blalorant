@@ -161,6 +161,11 @@
     var c = cards[n], i = (rep.agents || []).indexOf(agent);
     return profMark(v, c ? c.lvl : 10, c && c.gr && i >= 0 ? c.gr[i] : null);
   }
+  // A contract (Peridot 12/26): {k: length, to: last season, opt: the season the team can add, ext: 1 once extended}.
+  function contract(c) {
+    if (!c || !c.k) return '<span class="muted">None</span>';
+    return "<b>" + esc(c.k) + '</b> <span class="ctx">through Season ' + esc(c.to) + (c.opt ? ", team option for Season " + esc(c.opt) : c.ext ? ", extended" : "") + "</span>";
+  }
   function report(n) {
     var c = cards[n]; if (!c) return "";
     var B = window.Brand, t = B && B.byId ? B.byId(c.t) : null, mk = B && B.mark ? B.mark(c.t) : "";
@@ -168,6 +173,7 @@
       '<button type="button" class="pr-x" data-close aria-label="Close">✕</button></div>' +
       '<dl class="pr-facts"><div><dt>' + (c.nt ? "Club" : "Team") + '</dt><dd>' + (mk ? mk + " " : "") + esc(t ? t.name : c.t || "Free agent") + "</dd></div>" +
       (c.nt && B && B.byId(c.nt) ? "<div><dt>National team</dt><dd>" + (B.mark(c.nt) ? B.mark(c.nt) + " " : "") + esc(B.byId(c.nt).name) + (c.nf ? " · in the five" : "") + "</dd></div>" : "") +
+      (rep.contracts && c.t ? "<div><dt>Contract</dt><dd>" + contract(c.ct) + "</dd></div>" : "") +
       (c.orig && c.orig !== c.n ? "<div><dt>Original name</dt><dd>" + esc(c.orig) + "</dd></div>" : "") +
       "<div><dt>Nationality</dt><dd>" + esc(c.nat || "–") + "</dd></div>" +
       "<div><dt>Level</dt><dd>" + esc(c.lvl) + "</dd></div><div><dt>XP</dt><dd>" + esc(c.xp) + "</dd></div>" +
@@ -232,5 +238,5 @@
     if (shown !== undefined && shown !== null) return shown;
     var i = (rep.agents || []).indexOf(agent); return i >= 0 && c.prof[i] != null ? c.prof[i] : null;
   }
-  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, rollsFor: rollsFor, rollGrid: rollGrid, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day, when: when, teamName: teamName, recapLink: recapLink };
+  window.Common = { metaAgents: function () { return (rep.meta || []).slice(); }, prof: prof, profStyle: profStyle, profStyleFor: profStyleFor, profMark: profMark, profMarkFor: profMarkFor, grStyle: grStyle, expected: expected, scouted: scouted, scout: scout, rollsFor: rollsFor, rollGrid: rollGrid, playersReady: playersReady, pname: pname, card: function (n) { return cards[n] || null; }, openReport: openReport, wrapTables: wrapTables, agentStyle: agentStyle, agentChip: agentChip, now: now, esc: esc, getJson: getJson, live: live, finished: finished, clock: clock, day: day, when: when, teamName: teamName, recapLink: recapLink, contract: contract, contractsOn: function () { return !!rep.contracts; } };
 })();

@@ -21,3 +21,8 @@
 .team table.reqs td.st.no { color: #c0392b; font-weight: 700; }
 .team table.five input { width: 20px; height: 20px; accent-color: var(--accent); vertical-align: middle; }
 .team .fivebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 4px; }
+.team table.contracts td.acts { white-space: nowrap; }
+.team .pill.on { background: var(--accent); color: var(--accent-ink); }
+.team select.offer { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+/* Phones: the contract wraps and the buttons stack, so Extend / Let go are in view without scrolling sideways. */
+@media (max-width: 600px) { .team table.contracts td { white-space: normal; padding-left: 6px; padding-right: 6px; } .team table.contracts td.acts .pill { display: block; width: 100%; margin: 4px 0; } }

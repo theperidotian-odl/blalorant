@@ -12,8 +12,9 @@
  * Tabs this script uses (Setup creates the missing ones):
  *   Managers  Team (code from Teams) | Code hash | Balance
  *   Items     Item | Price | Description
- *   Pending   Requested (ET) | Team | Action | Item | Qty | Note | Approve | Reject | Status | Done (ET)
- *             Action is Buy, Use or Sign (Item is then the free agent's name).
+ *   Pending   Requested (ET) | Team | Action | Item | Qty | Note | Approve | Reject | Status | Done (ET) | Contract
+ *             Action is Buy, Use or Sign (Item is then the free agent's name, and Contract the length they were
+ *             offered, once contracts have started: Contracts.gs).
  * Packs.gs adds Pack Players and Pack Log, and the Packs menu.
  * Growth rates come from the ODL Valorant Project sheet, Player Stats tab: the "Combined Growth Rate" column in each agent's
  * block (the agent's name is in row 1 above its block, headers in row 2, players from row 3). Settings "Growth sheet ID"
@@ -34,6 +35,7 @@ function onOpen() {
     .addItem("Set the commissioner password…", "setCommishPassword")
     .addToUi();
   packsMenu(ui); // Packs.gs
+  contractsMenu(ui); // Contracts.gs
 }
 
 // ---------- setup ----------
@@ -42,7 +44,7 @@ function setupTabs() {
   var ss = SpreadsheetApp.getActive();
   ensure(ss, "Managers", ["Team", "Code hash", "Balance"]);
   ensure(ss, "Items", ["Item", "Price", "Description"]);
-  var p = ensure(ss, "Pending", ["Requested (ET)", "Team", "Action", "Item", "Qty", "Note", "Approve", "Reject", "Status", "Done (ET)"]);
+  var p = ensure(ss, "Pending", ["Requested (ET)", "Team", "Action", "Item", "Qty", "Note", "Approve", "Reject", "Status", "Done (ET)", "Contract"]);
   // No checkboxes are pre-filled: each request row gets its own (pre-filled empty rows would make appendRow write below them).
   salt(); // makes the salt the first time
   SpreadsheetApp.getUi().alert("Manager tabs are ready. Use Managers > New code for a team… to make a code.");
@@ -100,6 +102,7 @@ function doPost(e) {
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
     else if (req.action === "sign") out = askSign(team, req);
+    else if (req.action === "extend") out = chooseExtension(team, req); // Contracts.gs
     else if (req.action === "five") out = saveFive(team, req); // Nationals.gs
     else if (req.action === "open") out = askOpen(team, req);
     else out = { ok: false, error: "Unknown action." };
@@ -191,12 +194,12 @@ function privateTeam(code) {
   var bal = 0; sheetRows("Managers").slice(1).forEach(function (r) { if (String(r[0]).toUpperCase() === code) bal = Number(r[2]) || 0; });
   var items = sheetRows("Items").slice(1).filter(function (r) { return r[0]; }).map(function (r) { return { item: String(r[0]), price: Number(r[1]) || 0, desc: String(r[2] || "") }; });
   var reqs = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code; }).map(function (r) {
-    return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), status: String(r[8] || "Pending") };
+    return { when: fmt(r[0]), action: String(r[2]), item: String(r[3]), qty: Number(r[4]) || 1, note: String(r[5] || ""), contract: String(r[10] || ""), status: String(r[8] || "Pending") };
   }).reverse().slice(0, 30);
   var packsHeld = sheetRows("Unopened Packs").map(function (r, i) { return { row: i + 1, team: String(r[0]).toUpperCase(), type: String(r[1] || ""), status: String(r[3] || "") }; })
     .filter(function (p) { return p.row > 1 && p.team === code && (p.status === "Unopened" || p.status === "Requested"); })
     .map(function (p) { return { id: p.row, type: p.type, status: p.status }; });
-  return { id: code, name: name, national: privateNation(code), packs: packsHeld, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
+  return { id: code, name: name, contracts: privateContracts(name), national: privateNation(code), packs: packsHeld, rosterMax: ROSTER_MAX, signed: players.length, scouted: scouted, freeAgents: free, balance: bal, offMeta: offMeta.map(function (i) { return ph[i]; }), growthAgents: g.agents, players: players, items: items, requests: reqs };
 }
 
 var ODL_SHEET_ID = "17pkOeTa_zspTg2f8NMRxVq6ibZ5RkUdNy74JeA8aGOA";
@@ -270,13 +273,23 @@ function askSign(code, req) {
   var waiting = sheetRows("Pending").slice(1).filter(function (r) { return String(r[1]).toUpperCase() === code && r[2] === "Sign" && /^Pending|waiting/.test(String(r[8] || "Pending")); });
   if (waiting.some(function (r) { return String(r[3]) === player; })) return { ok: false, error: "You've already asked to sign " + player + "." };
   if (rosterCount(name) + waiting.length >= ROSTER_MAX) return { ok: false, error: "Your roster is full (" + ROSTER_MAX + " players, counting signings waiting for approval)." };
+  // Contracts (Contracts.gs): the manager picks one of the lengths on offer and must have the balance for it.
+  var season = contractSeason(), type = "", price = 0;
+  if (season) {
+    var offer = contractOffers(season).filter(function (o) { return o.type === String(req.contract || ""); })[0], bal = 0;
+    if (!offer) return { ok: false, error: "Pick a contract length that is on offer. If you don't see any, refresh the page." };
+    sheetRows("Managers").slice(1).forEach(function (r) { if (String(r[0]).toUpperCase() === code) bal = Number(r[2]) || 0; });
+    if (offer.price > bal) return { ok: false, error: "Not enough currency for a " + offer.type + " contract (" + offer.price + ")." };
+    type = offer.type; price = offer.price;
+  }
   var lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     var sh = SpreadsheetApp.getActive().getSheetByName("Pending");
-    sh.appendRow([new Date(), code, "Sign", player, 1, String(req.note || "").slice(0, 200), false, false, "Pending", ""]);
+    if (type && !sh.getRange(1, 11).getValue()) sh.getRange(1, 11).setValue("Contract").setFontWeight("bold");
+    sh.appendRow([new Date(), code, "Sign", player, 1, String(req.note || "").slice(0, 200), false, false, "Pending", "", type]);
     sh.getRange(sh.getLastRow(), 7, 1, 2).insertCheckboxes();
   } finally { lock.releaseLock(); }
-  pingCommish("✍️ **" + teamLabel(code) + "** asked to sign free agent **" + player + "**. Approve or reject it on the Pending tab.");
+  pingCommish("✍️ **" + teamLabel(code) + "** asked to sign free agent **" + player + "**" + (type ? " on a " + type + " contract (price " + price + ")" : "") + ". Approve or reject it on the Pending tab.");
   return { ok: true, team: privateTeam(code) };
 }
 
@@ -370,9 +383,16 @@ function applyApproved_() {
       }
       if (!done) sh.getRange(i + 1, 9, 1, 2).setValues([["No such team on Managers", now]]);
     } else if (r[2] === "Sign") {
-      var st = signFreeAgent(String(r[1]).toUpperCase(), String(r[3]).trim());
+      // With contracts on, the price of the length asked for comes off the balance once the signing goes through.
+      var code = String(r[1]).toUpperCase(), season = contractSeason(), offers = season ? contractOffers(season) : [];
+      var type = season ? String(r[10] || "").trim() || (offers[0] || {}).type || "" : "", offer = offers.filter(function (o) { return o.type === type; })[0], st, m = -1;
+      mrows.forEach(function (x, k) { if (k && String(x[0]).toUpperCase() === code) m = k; });
+      if (season && !offer) st = "Not signed: that contract isn't on offer";
+      else if (offer && offer.price > (m > 0 ? Number(mrows[m][2]) || 0 : 0)) st = "Not enough currency";
+      else st = signFreeAgent(code, String(r[3]).trim(), type);
+      if (st === "Signed" && offer && offer.price) { mrows[m][2] = (Number(mrows[m][2]) || 0) - offer.price; mgr.getRange(m + 1, 3).setValue(mrows[m][2]); }
       sh.getRange(i + 1, 9, 1, 2).setValues([[st, now]]);
-      pingCommish((st === "Signed" ? "📝 **" + teamLabel(String(r[1]).toUpperCase()) + "** signed **" + r[3] + "**." : "⚠️ Signing " + r[3] + " for " + teamLabel(String(r[1]).toUpperCase()) + " didn't go through: " + st + "."));
+      pingCommish((st === "Signed" ? "📝 **" + teamLabel(String(r[1]).toUpperCase()) + "** signed **" + r[3] + "**" + (type ? " (" + type + (offer.price ? ", " + offer.price + " off the balance" : "") + ")" : "") + "." : "⚠️ Signing " + r[3] + " for " + teamLabel(String(r[1]).toUpperCase()) + " didn't go through: " + st + "."));
     } else {
       sh.getRange(i + 1, 9, 1, 2).setValues([["Approved: carry out", now]]);
       pingCommish("🎯 Approved: **" + teamLabel(String(r[1]).toUpperCase()) + "** uses " + (Number(r[4]) || 1) + " × **" + r[3] + "**" + (r[5] ? " · \"" + r[5] + "\"" : "") + ". Carry it out on the sheet.");
