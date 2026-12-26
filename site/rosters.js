@@ -29,11 +29,12 @@
   function playerTable(t) {
     // Public facts only (level, XP, nation, item); proficiency is not shown on Rosters.
     if (!t.players.length) return "";
+    var ct = C.contractsOn();
     var rows = t.players.map(function (p) {
       var cd = C.card(p.n) || {};
-      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) + (cd.tags && cd.tags.length ? '<span class="itags">' + esc(cd.tags.join(", ")) + "</span>" : "") : '<span class="muted">–</span>') + "</td></tr>";
+      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + esc(p.nat) + "</td><td>" + esc(p.lvl || "") + "</td><td>" + esc(cd.xp != null ? cd.xp : "") + "</td><td>" + (cd.item ? esc(cd.item) + (cd.tags && cd.tags.length ? '<span class="itags">' + esc(cd.tags.join(", ")) + "</span>" : "") : '<span class="muted">–</span>') + "</td>" + (ct ? "<td>" + C.contract(cd.ct) + "</td>" : "") + "</tr>";
     }).join("");
-    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th><th>Item</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Nation</th><th>Lv</th><th>XP</th><th>Item</th>' + (ct ? "<th>Contract</th>" : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
   }
   function faTable(fa) {
     if (!fa || !fa.length) return "";

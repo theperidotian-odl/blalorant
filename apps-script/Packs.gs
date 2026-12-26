@@ -258,7 +258,15 @@ function assignFreeAgent() {
   var r = ui.prompt("Assign a free agent", "Free agents: " + free.map(function (p) { return p.n; }).join(", ") + "\n\nType the player's name:", ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   var player = r.getResponseText().trim().toUpperCase(), team = askTeam(ui, "Assign " + player); if (!team) return;
-  var st = signFreeAgent(team, player);
+  // With contracts on, you also pick the length. Your own assignments never cost the team anything.
+  var season = contractSeason(), type = "";
+  if (season) {
+    var kinds = Object.keys(CONTRACT_TYPES), k = ui.prompt("Contract", "Type the contract length: " + kinds.join(", ") + ".", ui.ButtonSet.OK_CANCEL);
+    if (k.getSelectedButton() !== ui.Button.OK) return;
+    type = k.getResponseText().trim();
+    if (kinds.indexOf(type) < 0) { ui.alert("That isn't one of the contract lengths (" + kinds.join(", ") + ")."); return; }
+  }
+  var st = signFreeAgent(team, player, type);
   if (st === "Signed") pingCommish("📝 **" + teamLabel(team) + "** signed **" + player + "** (assigned by the commissioner).");
   ui.alert(st === "Signed" ? player + " is now on " + teamLabel(team) + ". The site shows it within a few minutes." : "Not assigned: " + st + ".");
 }
@@ -269,10 +277,16 @@ function onEdit(e) {
     var sh = e.range.getSheet(); if (sh.getName() !== "Pack Players" || e.range.getRow() < 2 || e.range.getNumRows() > 1 || e.range.getNumColumns() > 1) return;
     var c = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).indexOf("Team") + 1;
     if (e.range.getColumn() !== c) return;
-    var v = String(e.value || "").trim(); if (!v || v === FREE_AGENT) return;
+    var v = String(e.value || "").trim(), season = contractSeason();
+    if (!v || v === FREE_AGENT) { if (season) writeContract(sh, e.range.getRow(), "", season); return; }
     if (rosterCount(v) > ROSTER_MAX) {
       e.range.setValue(e.oldValue || FREE_AGENT);
       SpreadsheetApp.getActive().toast(v + " already has " + ROSTER_MAX + " players, so that change was undone.", "Roster full", 8);
+    } else if (season && v !== String(e.oldValue || "").trim()) {
+      // A new team means a new contract: the first length on offer. Change it in the Contract column if needed.
+      var offer = contractOffers(season)[0];
+      writeContract(sh, e.range.getRow(), offer ? offer.type : "", season);
+      SpreadsheetApp.getActive().toast(offer ? "Given a " + offer.type + " contract from Season " + season + "." : "No contract is on offer, so this player has none.", "Contract", 8);
     }
   } catch (err) { /* never block an edit */ }
 }
@@ -287,14 +301,15 @@ function packPlayers() {
     var prof = {}, growth = {};
     AGENT_LIST.forEach(function (a) { var i = col(a), g = col("GR " + a); if (i >= 0) prof[a] = Number(r[i]) || 0; if (g >= 0) growth[a] = Number(r[g]) || 0; });
     applyItem(book, r[col("Equipped item")], Number(r[col("Level")]) || 0, prof, growth);
-    return { n: String(r[0]).trim(), team: String(r[col("Team")]).trim(), nat: String(r[col("Nationality")]), lvl: Number(r[col("Level")]) || 0,
+    return { n: String(r[0]).trim(), team: String(r[col("Team")]).trim(), nat: String(r[col("Nationality")]), contract: col("Contract") < 0 ? null : readContract(r[col("Contract")], r[col("Contract") + 1], r[col("Contract") + 2]), lvl: Number(r[col("Level")]) || 0,
       pulledBy: String(r[col("Pulled by")]).trim().toUpperCase(), prof: prof, growth: growth, row: 0,
       valley: Number(r[col("Valley")]) || null, peak: Number(r[col("Peak")]) || null };
   });
 }
 
-/** Signs a free agent to a team (after the commissioner approves). Returns the status for the Pending tab. */
-function signFreeAgent(teamCode, player) {
+/** Signs a free agent to a team (after the commissioner approves). `type` is the contract length while
+ *  contracts are on (Contracts.gs), and the signing is then posted. Returns the status for the Pending tab. */
+function signFreeAgent(teamCode, player, type) {
   var t = teamRow(teamCode); if (!t) return "No such team";
   var teamName = String(t[1]);
   if (rosterCount(teamName) >= ROSTER_MAX) return "No room: the roster has " + ROSTER_MAX + " players";
@@ -303,6 +318,7 @@ function signFreeAgent(teamCode, player) {
   for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim().toUpperCase() === String(player).trim().toUpperCase()) {
     if (String(rows[i][c]).trim() !== FREE_AGENT) return "Already signed by " + rows[i][c];
     sh.getRange(i + 1, c + 1).setValue(teamName);
+    if (type) { writeContract(sh, i + 1, type, contractSeason()); announceSigning(teamCode, String(rows[i][0]).trim(), type); }
     return "Signed";
   }
   return "No such free agent";

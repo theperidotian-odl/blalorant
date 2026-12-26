@@ -8,7 +8,7 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 1. Open the Command Center, then **Extensions > Apps Script**.
 2. Replace the contents of `Code.gs` with `Managers.gs` from this folder. Add a second script file (**+ > Script**) called
-   `Packs` and paste `Packs.gs` into it, a third called `Items` for `Items.gs`, and a fourth called `Nationals` for `Nationals.gs`. In **Project Settings**, tick
+   `Packs` and paste `Packs.gs` into it, a third called `Items` for `Items.gs`, a fourth called `Nationals` for `Nationals.gs`, and a fifth called `Contracts` for `Contracts.gs`. In **Project Settings**, tick
    "Show appsscript.json", then replace that file with `appsscript.json` from this folder. Save.
 3. Reload the Command Center. A **Managers** menu appears. Choose **Managers > Set up manager tabs** and allow access.
    This adds the Managers, Items and Pending tabs (it never changes the other tabs).
@@ -97,6 +97,23 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
   places go to the strongest five. A match uses the five as they are 6 minutes before it starts.
 - **Matches:** put the nation's name or code in Team 1 / Team 2 on the Schedule tab.
 - **Status** fills itself in within about 5 minutes: how many players, how the five are picked, and any problem.
+
+## Contracts (12/26)
+
+Three lengths: `1 year`, `1+1` (1 year plus a 1-year extension) and `2+1` (2 years plus a 1-year extension). A year is one
+season. Nothing about contracts shows until you start them.
+
+- **Contracts > Set up contract tabs** adds the **Contract Types** tab: the price of each length and the first season it is
+  offered in. A length with no price isn't offered. Season 1 offers only `1+1`.
+- **Contracts > Start contracts…** turns them on from Season 1 and gives every player on a team a `1+1`. Run it again later to
+  give one to any player who is missing theirs.
+- **Signing:** the manager picks a length when asking to sign. The price comes off the balance when you approve. Players you
+  assign yourself cost nothing; the Team dropdown on Pack Players gives the first length on offer.
+- **Extensions:** in the last season before the extension, the manager chooses **Extend** or **Let go** on My Team, and can
+  change it until you close the season. No choice means the player leaves. NPC teams always extend.
+- **Contracts > Close the season…** shows who stays and who leaves, then applies it, posts it to the pack-opening channel and
+  moves Settings `Contract season` on by one. It won't run on a match day. The **Contract Log** tab keeps what every player
+  had before.
 
 ## Commissioner password (12/22)
 
