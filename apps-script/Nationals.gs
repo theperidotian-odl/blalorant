@@ -2,9 +2,10 @@
  * Blalorant national teams (Apps Script, bound to the Command Center, next to Managers.gs and Packs.gs).
  *
  * A manager runs a national team next to their club, with the same code: the nation whose Manager on the National Teams tab
- * is the manager's name on the Teams tab. They get the full report (never Valley or Peak) on every player of that
- * nationality, whatever club the player is on, and pick the five who play. Balance, shop, packs and signings stay with the
- * club. Nothing here does anything while Settings "National teams" is not On.
+ * is the manager's name on the Teams tab. They pick the five who play from every player of that nationality, whatever club
+ * the player is on. Running a nation gives no scouting information (Peridot 12/25): they only have it on players they
+ * pulled from a pack or signed to their club, as privateTeam already sends. Balance, shop, packs and signings stay with
+ * the club. Nothing here does anything while Settings "National teams" is not On.
  *
  * National Teams tab: Code | Nation | Emoji | Primary | Secondary | Region | Manager | Player 1 ... Player 5 | Status
  * (the site's src/nationals.ts reads the same tab: places left blank go to the strongest five).
@@ -36,10 +37,10 @@ function nationPlayers(name) {
   return packPlayers().filter(function (p) { return p.nat.trim().toLowerCase() === n; });
 }
 
-/** What My Team shows under National: every player of the nation with their report, and the picks saved on the tab. */
+/** What My Team shows under National: every player of the nation (public details only), and the picks saved on the tab. */
 function privateNation(code) {
   var x = nationOf(code); if (!x) return null;
-  var players = nationPlayers(x.name).map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth }; });
+  var players = nationPlayers(x.name).map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl }; });
   var picks = x.picks.filter(function (n) { return players.some(function (p) { return p.n === n; }); });
   return { id: x.id, name: x.name, players: players, picks: picks };
 }
