@@ -1,5 +1,6 @@
 # Host city pool for the tournament host-city generator (src/hosts.ts).
-# From Peridot's alpha/beta/gamma city list (12/25). "+N/-N" movement notes are ignored on purpose.
+# From Peridot's alpha/beta/gamma city list (12/25).
+# Tel Aviv removed from the pool (Peridot, 12/26). "+N/-N" movement notes are ignored on purpose.
 # Lines: "## Tier" starts a tier; then "Region | Country | Flag | City, City, ...".
 # Regions: NA, LATBR, AME, EU, PAC, CN.
 ## Alpha++
@@ -48,7 +49,6 @@ AME | Saudi Arabia | 🇸🇦 | Riyadh
 LATBR | Chile | 🇨🇱 | Santiago
 EU | Sweden | 🇸🇪 | Stockholm
 PAC | Taiwan | 🇹🇼 | Taipei
-AME | Israel | 🇮🇱 | Tel Aviv
 EU | Austria | 🇦🇹 | Vienna
 EU | Switzerland | 🇨🇭 | Zurich
 ## Beta+

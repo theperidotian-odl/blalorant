@@ -4,7 +4,8 @@ import { INTERNATIONAL, REGIONS, cityWeight, loadCities, odds, openRegions, roll
 import { makeRng } from "./rng.js";
 
 const cities = loadCities();
-assert.equal(cities.length, 172);
+assert.equal(cities.length, 171);
+assert.ok(!cities.some((c) => c.name === "Tel Aviv"));
 assert.equal(Object.keys(REGIONS).length, 6);
 assert.ok(Math.abs(tierWeight("Alpha++") - 1.3 ** 9) < 1e-9 && tierWeight("Gamma−") === 1);
 
