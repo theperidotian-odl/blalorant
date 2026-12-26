@@ -96,7 +96,7 @@
         .then(function (r) { return r.json(); }).then(function (r) {
           if (!r || !r.ok || !(r.team || r.commish)) return;
           // The commissioner password (view-only) sends every player's hidden details.
-          var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || [], (r.team.national && r.team.national.players) || []);
+          var list = r.commish ? r.players || [] : (r.team.players || []).map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(r.team.scouted || []);
           rollRows = r.commish ? r.rolls || [] : null;
           scout(list); try { sessionStorage.setItem(SKEY, JSON.stringify({ code: code, at: Date.now(), list: list, rolls: rollRows })); } catch (e) {}
         });

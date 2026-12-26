@@ -89,6 +89,9 @@
   }
   function nationView() {
     var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, sel = five || currentFive(x);
+    // Running a nation gives no scouting information (Peridot 12/25): only the players this manager pulled or signed have any.
+    var inNation = {}; x.players.forEach(function (p) { inNation[p.n] = 1; });
+    var known = team.players.concat(team.scouted || []).filter(function (p) { return inNation[p.n]; });
     var head = '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(x.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : x.name) + ' <span class="code">' + esc(x.id) + '</span><span class="mgr">Manager: ' + esc((bt && bt.manager) || "") + "</span>" +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
     var rows = x.players.map(function (p) {
@@ -99,7 +102,8 @@
       : "Your nation has " + x.players.length + (x.players.length === 1 ? " player" : " players") + " and needs five to play.") + "</p>" +
       (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
       (can ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + (x.picks.length ? '<button type="button" class="pill" id="autofive"' + (busy ? " disabled" : "") + ">Use strongest five</button>" : "") + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
-    return head + pick + compTable(x.id) + reports(team, x.players) + "</section></div>";
+    return head + pick + compTable(x.id) + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
+      '<p class="muted pad small">You have scouting information only on players you pulled from a pack or signed to your club.</p></section></div>';
   }
   function saveFive(names) {
     busy = true; msg = ""; render();
@@ -277,7 +281,7 @@
     });
   }
 
-  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [], (team.national && team.national.players) || [])); }
+  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [])); }
 
   function openPack(id) {
     busy = true; msg = ""; render();
