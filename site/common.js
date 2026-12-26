@@ -78,15 +78,10 @@
   // later it will be the logged-in manager's own players and pack pulls. Level, XP, nationality and the equipped item are
   // public; Valley and Peak are never shown, except to the commissioner (password, via the manager web app).
   var cards = {}, rep = { scouting: "none", meta: [], agents: [] };
-  // Trophies (Peridot 12/26): event wins, from the Archive. A row of 🏆, one per win, each explaining its event on hover,
-  // focus or tap. Teams with none show nothing. ?trophies=badge (or localStorage blalorant.trophies = "badge") shows the
-  // badge draft instead: a pill per win with the event's name.
+  // Trophies (Peridot 12/26): event wins, from the Archive. A row of badges, one per win, each explaining its event on hover,
+  // focus or tap. Teams with none show nothing. Badges (Peridot 12/26): a gold pill per win with the event's name and year.
   var tro = { teams: {}, players: {} };
   var trophiesReady = getJson("data/trophies.json").then(function (d) { if (d) tro = d; }).catch(function () {});
-  function trophyStyle() {
-    var m = /[?&]trophies=(badge|icon)\b/.exec(location.search);
-    try { if (m) localStorage.setItem("blalorant.trophies", m[1]); return localStorage.getItem("blalorant.trophies") || "icon"; } catch (e) { return m ? m[1] : "icon"; }
-  }
   function trophyText(x, player) {
     var d = new Date(x.d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
     var with_ = player && window.Brand && window.Brand.byId(x.t) ? " with " + window.Brand.byId(x.t).name : player ? " with " + x.t : "";
@@ -96,10 +91,9 @@
   function trophyRow(key, player) {
     var list = ((player ? tro.players : tro.teams) || {})[key] || [];
     if (!list.length) return "";
-    var badge = trophyStyle() === "badge";
-    return '<ul class="trophies' + (badge ? " badges" : "") + '" aria-label="Trophies">' + list.map(function (x) {
+    return '<ul class="trophies" aria-label="Trophies">' + list.map(function (x) {
       var tt = trophyText(x, player), say = tt[0] + ". " + tt[1], yr = new Date(x.d).getFullYear();
-      return '<li><button type="button" class="trophy" aria-label="' + esc("🏆 " + say) + '"><span aria-hidden="true">🏆' + (badge ? ' <span class="tname">' + esc(x.n) + " " + esc(yr) + "</span>" : "") + "</span>" +
+      return '<li><button type="button" class="trophy" aria-label="' + esc("🏆 " + say) + '"><span aria-hidden="true">🏆 <span class="tname">' + esc(x.n) + " " + esc(yr) + "</span></span>" +
         '<span class="tip" aria-hidden="true"><b>' + esc((x.i ? x.i + " " : "") + tt[0]) + "</b>" + esc(tt[1]) + "</span></button></li>";
     }).join("") + "</ul>";
   }
