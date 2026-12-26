@@ -86,7 +86,7 @@
     return x.players.length === 5 ? x.players.map(function (p) { return p.n; }) : [];
   }
   function nationView() {
-    var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, sel = five || currentFive(x);
+    var x = team.national, bt = B.byId(x.id), mk = B.mark(x.id), can = x.players.length >= 5, set = x.picks.length >= 5, sel = set ? x.picks.slice() : five || currentFive(x);
     // Running a nation gives no scouting information (Peridot 12/25): only the players this manager pulled or signed have any.
     var inNation = {}; x.players.forEach(function (p) { inNation[p.n] = 1; });
     var known = team.players.concat(team.scouted || []).filter(function (p) { return inNation[p.n]; });
@@ -94,22 +94,23 @@
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
     var rows = x.players.map(function (p) {
       var on = sel.indexOf(p.n) >= 0, club = B.byName(p.team);
-      return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
+      return '<tr><td><input type="checkbox" data-five="' + esc(p.n) + '" aria-label="' + esc(p.n) + ' plays"' + (on ? " checked" : "") + (busy || !can || set ? " disabled" : "") + '></td><th class="rowh">' + C.pname(p.n) + "</th><td>" + (club ? (B.mark(club.id) ? B.mark(club.id) + " " : "") + C.teamName(club.id) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(p.lvl) + "</td></tr>";
     }).join("");
-    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (can ? "Pick the five who play. " + (x.picks.length ? "" : "You haven't picked yet. ") + "You can change them until 6 minutes before a match starts."
+    var pick = "<h4>Your five</h4>" + '<p class="muted pad small">' + (set ? "Your five are set for the whole tournament. Only the commissioner can change them." : can ? "Pick the five who play. Once you save them, they are set for the whole tournament and can't be changed."
       : "Your nation has " + x.players.length + (x.players.length === 1 ? " player" : " players") + " and needs five to play.") + "</p>" +
       (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
-      (can ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
+      (can && !set ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
     var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
     var comps = !can ? "" : rosterData && !(rt && rt.comps.length) ? '<h4>Comps by map</h4><p class="muted pad">Your comps show here a few minutes after you save your five.</p>' : compTable(x.id);
     return head + pick + comps + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
       '<p class="muted pad small">You have scouting information only on players you pulled from a pack or signed to your club.</p></section></div>';
   }
   function saveFive(names) {
+    if (!window.confirm("Save these five for the whole tournament? You can't change them afterwards.\n\n" + names.join(", "))) return;
     busy = true; msg = ""; render();
     call({ action: "five", code: code, players: names }).then(function (r) {
       busy = false;
-      if (r.ok) { team = r.team; five = null; scoutAll(); msg = "Your five are saved. The site updates within a few minutes."; }
+      if (r.ok) { team = r.team; five = null; scoutAll(); msg = "Your five are set for the tournament. The site updates within a few minutes."; }
       else msg = r.error || "That didn't go through.";
       render();
     });
