@@ -4,10 +4,15 @@
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, box = document.getElementById("rosters");
+  // A national team's player: their club under their name (Peridot 12/27).
+  function clubOf(n) {
+    var c = C.card(n) || {}, mk = c.t ? B.mark(c.t) : "";
+    return '<span class="pclub">' + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : "Free agent") + "</span>";
+  }
   function compTable(t) {
     var maps = t.comps || [];
     if (!maps.length) return '<p class="muted pad">' + (t.players.length ? "This team needs five players for its comps." : "No players yet.") + "</p>";
-    var head = '<tr><th class="rowh">Map</th>' + t.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
+    var head = '<tr><th class="rowh">Map</th>' + t.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + (t.pool ? clubOf(p.n) : "") + "</th>"; }).join("") + "</tr>";
     var rows = maps.map(function (c) {
       return '<tr><th class="rowh">' + esc(c.map) + '<span class="comp">' + esc(c.comp) + "</span></th>" + t.players.map(function (p) {
         var pick = c.picks.filter(function (x) { return x[0] === p.n; })[0];
@@ -65,15 +70,6 @@
       return '<button type="button" role="tab" class="pill' + (view === x[0] ? " on" : "") + '" aria-selected="' + (view === x[0]) + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
   // Everyone who can play for a nation, with their club; the five who play first.
-  // The five who play, once the manager has saved them (Peridot 12/27: no list of the whole nation).
-  function poolTable(t) {
-    var five = t.players.map(function (p) { return p.n; });
-    if (five.length < 5) return "";
-    return '<h4>The five</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + five.map(function (n) {
-      var c = C.card(n) || {}, mk = c.t ? B.mark(c.t) : "";
-      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td></tr>";
-    }).join("") + "</tbody></table></div>";
-  }
   function nations(r) {
     var mine = ""; try { mine = sessionStorage.getItem("blalorant.mgrnation") || localStorage.getItem("blalorant.mgrnation") || ""; } catch (e) {}
     var nm = function (id) { var b = B.byId(id); return b ? b.name : id; };
@@ -81,7 +77,7 @@
     return '<p class="muted natnote">A player keeps their club and also belongs to the national team of their nationality. Each nation plays with five.</p><div class="teams">' + list.map(function (t) {
       var bt = B.byId(t.id) || {}, mk = B.mark(t.id), n = (t.pool || []).length;
       return '<section class="team"><h3 style="' + B.cardStyle(t.id) + '">' + (mk ? mk + " " : "") + esc(nm(t.id)) + ' <span class="code">' + esc(t.id) + '</span><span class="mgr">Manager: ' + esc(bt.manager || "NPC") + "</span></h3>" + C.trophyRow(t.id) +
-        (n >= 5 && !t.players.length ? '<p class="muted pad">' + (bt.manager && !/^npc$/i.test(bt.manager) ? "The manager hasn't picked the five yet." : "NPC nation: its five show in its matches.") + "</p>" : n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + poolTable(t) + "</section>";
+        (n >= 5 && !t.players.length ? '<p class="muted pad">' + (bt.manager && !/^npc$/i.test(bt.manager) ? "The manager hasn't picked the five yet." : "NPC nation: its five show in its matches.") + "</p>" : n >= 5 ? traitRow(t) + compTable(t) : '<p class="muted pad">' + (n ? "This nation has " + n + (n === 1 ? " player" : " players") + " and needs five to play." : "No players yet.") + "</p>") + "</section>";
     }).join("") + "</div>";
   }
   function render(r) {
