@@ -1,0 +1,152 @@
+# Host city pool for the tournament host-city generator (src/hosts.ts).
+# From Peridot's alpha/beta/gamma city list (12/25).
+# Tel Aviv removed from the pool (Peridot, 12/26). "+N/-N" movement notes are ignored on purpose.
+# Lines: "## Tier" starts a tier; then "Region | Country | Flag | City, City, ...".
+# Regions: NA, LATBR, AME, EU, PAC, CN.
+## Alpha++
+EU | United Kingdom | 🇬🇧 | London
+NA | United States | 🇺🇸 | New York City
+## Alpha+
+CN | China | 🇨🇳 | Beijing, Shanghai
+AME | United Arab Emirates | 🇦🇪 | Dubai
+PAC | Hong Kong | 🇭🇰 | Hong Kong
+EU | France | 🇫🇷 | Paris
+PAC | Singapore | 🇸🇬 | Singapore
+PAC | Japan | 🇯🇵 | Tokyo
+## Alpha
+EU | Netherlands | 🇳🇱 | Amsterdam
+EU | Belgium | 🇧🇪 | Brussels
+NA | United States | 🇺🇸 | Chicago, Los Angeles
+EU | Germany | 🇩🇪 | Frankfurt
+EU | Turkey | 🇹🇷 | Istanbul
+PAC | Indonesia | 🇮🇩 | Jakarta
+PAC | Malaysia | 🇲🇾 | Kuala Lumpur
+EU | Luxembourg | 🇱🇺 | Luxembourg City
+EU | Spain | 🇪🇸 | Madrid
+LATBR | Mexico | 🇲🇽 | Mexico City
+EU | Italy | 🇮🇹 | Milan
+PAC | India | 🇮🇳 | Mumbai
+LATBR | Brazil | 🇧🇷 | São Paulo
+PAC | South Korea | 🇰🇷 | Seoul
+PAC | Australia | 🇦🇺 | Sydney
+NA | Canada | 🇨🇦 | Toronto
+EU | Poland | 🇵🇱 | Warsaw
+## Alpha−
+PAC | Thailand | 🇹🇭 | Bangkok
+EU | Germany | 🇩🇪 | Berlin, Munich
+LATBR | Colombia | 🇨🇴 | Bogotá
+NA | United States | 🇺🇸 | Boston, San Francisco, Washington D.C.
+LATBR | Argentina | 🇦🇷 | Buenos Aires
+EU | Ireland | 🇮🇪 | Dublin
+CN | China | 🇨🇳 | Guangzhou, Shenzhen
+PAC | Vietnam | 🇻🇳 | Ho Chi Minh City
+AME | South Africa | 🇿🇦 | Johannesburg
+EU | Portugal | 🇵🇹 | Lisbon
+PAC | Philippines | 🇵🇭 | Manila
+PAC | India | 🇮🇳 | New Delhi
+EU | Czech Republic | 🇨🇿 | Prague
+AME | Saudi Arabia | 🇸🇦 | Riyadh
+LATBR | Chile | 🇨🇱 | Santiago
+EU | Sweden | 🇸🇪 | Stockholm
+PAC | Taiwan | 🇹🇼 | Taipei
+EU | Austria | 🇦🇹 | Vienna
+EU | Switzerland | 🇨🇭 | Zurich
+## Beta+
+EU | Greece | 🇬🇷 | Athens
+NA | United States | 🇺🇸 | Atlanta, Dallas, Houston, Miami
+PAC | New Zealand | 🇳🇿 | Auckland
+EU | Spain | 🇪🇸 | Barcelona
+EU | Romania | 🇷🇴 | Bucharest
+EU | Hungary | 🇭🇺 | Budapest
+AME | Egypt | 🇪🇬 | Cairo
+AME | Morocco | 🇲🇦 | Casablanca
+CN | China | 🇨🇳 | Chengdu, Hangzhou, Tianjin
+EU | Denmark | 🇩🇰 | Copenhagen
+AME | Qatar | 🇶🇦 | Doha
+EU | Germany | 🇩🇪 | Düsseldorf, Hamburg
+PAC | Vietnam | 🇻🇳 | Hanoi
+EU | Ukraine | 🇺🇦 | Kyiv
+LATBR | Peru | 🇵🇪 | Lima
+LATBR | Uruguay | 🇺🇾 | Montevideo
+NA | Canada | 🇨🇦 | Montreal
+AME | Kenya | 🇰🇪 | Nairobi
+EU | Italy | 🇮🇹 | Rome
+## Beta
+AME | United Arab Emirates | 🇦🇪 | Abu Dhabi
+PAC | Kazakhstan | 🇰🇿 | Almaty
+PAC | India | 🇮🇳 | Bengaluru
+AME | Lebanon | 🇱🇧 | Beirut
+EU | Slovakia | 🇸🇰 | Bratislava
+PAC | Australia | 🇦🇺 | Brisbane, Perth
+AME | South Africa | 🇿🇦 | Cape Town
+LATBR | Venezuela | 🇻🇪 | Caracas
+CN | China | 🇨🇳 | Chongqing, Jinan, Nanjing
+NA | United States | 🇺🇸 | Denver, Seattle
+PAC | Bangladesh | 🇧🇩 | Dhaka
+EU | Switzerland | 🇨🇭 | Geneva
+EU | Finland | 🇫🇮 | Helsinki
+PAC | Pakistan | 🇵🇰 | Karachi
+AME | Nigeria | 🇳🇬 | Lagos
+AME | Bahrain | 🇧🇭 | Manama
+LATBR | Panama | 🇵🇦 | Panama City
+LATBR | Brazil | 🇧🇷 | Rio de Janeiro
+LATBR | Costa Rica | 🇨🇷 | San José
+EU | Bulgaria | 🇧🇬 | Sofia
+NA | Canada | 🇨🇦 | Vancouver
+## Beta−
+EU | Serbia | 🇷🇸 | Belgrade
+NA | Canada | 🇨🇦 | Calgary
+CN | China | 🇨🇳 | Changsha, Dalian, Shenyang, Wuhan, Xiamen
+AME | Kuwait | 🇰🇼 | Kuwait City
+EU | Cyprus | 🇨🇾 | Nicosia
+EU | Norway | 🇳🇴 | Oslo
+NA | United States | 🇺🇸 | Philadelphia
+LATBR | Ecuador | 🇪🇨 | Quito
+EU | Germany | 🇩🇪 | Stuttgart
+AME | Tunisia | 🇹🇳 | Tunis
+EU | Croatia | 🇭🇷 | Zagreb
+## Gamma+
+AME | Ghana | 🇬🇭 | Accra
+AME | Jordan | 🇯🇴 | Amman
+EU | Belgium | 🇧🇪 | Antwerp
+NA | United States | 🇺🇸 | Austin, Detroit, Minneapolis, San Diego, St. Louis
+PAC | India | 🇮🇳 | Chennai, Pune
+AME | Tanzania | 🇹🇿 | Dar es Salaam
+LATBR | Guatemala | 🇬🇹 | Guatemala City
+CN | China | 🇨🇳 | Kunming, Qingdao, Suzhou, Zhengzhou
+PAC | Pakistan | 🇵🇰 | Lahore
+EU | France | 🇫🇷 | Lyon
+EU | United Kingdom | 🇬🇧 | Manchester
+LATBR | Mexico | 🇲🇽 | Monterrey
+AME | Oman | 🇴🇲 | Muscat
+EU | Portugal | 🇵🇹 | Porto
+EU | Netherlands | 🇳🇱 | Rotterdam
+LATBR | Puerto Rico | 🇵🇷 | San Juan
+LATBR | Dominican Republic | 🇩🇴 | Santo Domingo
+EU | Spain | 🇪🇸 | Valencia
+## Gamma
+PAC | Australia | 🇦🇺 | Adelaide
+PAC | Sri Lanka | 🇱🇰 | Colombo
+AME | Zimbabwe | 🇿🇼 | Harare
+CN | China | 🇨🇳 | Hefei, Xi'an
+PAC | India | 🇮🇳 | Hyderabad
+PAC | Pakistan | 🇵🇰 | Islamabad
+AME | Saudi Arabia | 🇸🇦 | Jeddah
+AME | Uganda | 🇺🇬 | Kampala
+AME | Zambia | 🇿🇲 | Lusaka
+PAC | Japan | 🇯🇵 | Osaka
+PAC | Cambodia | 🇰🇭 | Phnom Penh
+LATBR | El Salvador | 🇸🇻 | San Salvador
+EU | Georgia | 🇬🇪 | Tbilisi
+## Gamma−
+EU | Azerbaijan | 🇦🇿 | Baku
+EU | United Kingdom | 🇬🇧 | Bristol, Edinburgh
+NA | United States | 🇺🇸 | Charlotte, San Jose, Tampa
+EU | Germany | 🇩🇪 | Cologne
+AME | Senegal | 🇸🇳 | Dakar
+AME | Cameroon | 🇨🇲 | Douala
+CN | China | 🇨🇳 | Fuzhou, Haikou, Taiyuan
+LATBR | Nicaragua | 🇳🇮 | Managua
+LATBR | Colombia | 🇨🇴 | Medellín
+EU | Latvia | 🇱🇻 | Riga
+EU | Albania | 🇦🇱 | Tirana
