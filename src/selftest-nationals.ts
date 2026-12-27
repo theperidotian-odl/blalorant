@@ -78,6 +78,14 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   const m = readFrozen().get("NAT-1")!; assert.equal(m.nat, 1); assert.deepEqual(m.m[0]!.l1.map((x) => x[0]).sort(), ["P5", "P6", "P7", "P8", "P9"]);
   assert.equal(readFrozen().get("CLUB-1")!.nat, undefined);
   assert.ok(s.rows("Rolls").filter((x) => x[0] === "NAT-1").every((x) => x[2]), "rolls recorded although the five changed since");
+  { // Ledger (commissioner only): one row per player per match from the first Olympics match on; same-time club matches too.
+    const lg = s.rows("Ledger"), body = lg.slice(1);
+    assert.equal(lg[0]![10], "Avg R"); assert.deepEqual([...new Set(body.map((x) => x[1]))].sort(), ["CLUB-1", "NAT-1"]); assert.equal(body.length, 20);
+    const nat = body.filter((x) => x[1] === "NAT-1"), mean = nat.reduce((a, x) => a + Number(x[10]) * Number(x[8]), 0) / nat.reduce((a, x) => a + Number(x[8]), 0);
+    assert.ok(Math.abs(mean - 1) < 0.02, `the ten players' R averages 1 (${mean})`); assert.ok(nat.every((x) => /^[WL] \d–\d$/.test(x[6]!) && x[11]));
+    assert.deepEqual(nat.filter((x) => x[4] === "Peru").map((x) => x[7]).sort(), ["P5", "P6", "P7", "P8", "P9"]);
+    await runJob(s, "secret", end + 60_000); assert.equal(s.rows("Ledger").length, lg.length, "nothing logged twice");
+  }
   assert.match(readFileSync("data/announce.json", "utf8"), /🇵🇪/);
   await build(s, "secret", "_on", end);
   const read = (f: string) => JSON.parse(readFileSync(`_on/${f}`, "utf8"));
@@ -91,3 +99,9 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   assert.equal(read("branding.json").teams.filter((t: { national?: boolean }) => t.national).length, 3);
 }
 console.log("national teams OK");
+{ // The Ledger starts at the first Olympics match: earlier matches (Saturnalia) are left out, later ones of any competition kept.
+  const { ledgerMatches } = await import("./ledger.js");
+  const o = (id: string, comp: string, start: number) => [{ id, comp, start }, null] as [import("./league.js").Official, null];
+  assert.deepEqual(ledgerMatches([o("A", "Saturnalia Showdown", 1), o("C", "Season 1", 9), o("B", "Olympics", 5)]).map(([x]) => x.id), ["B", "C"]);
+  assert.deepEqual(ledgerMatches([o("A", "Saturnalia Showdown", 1)]), []);
+}

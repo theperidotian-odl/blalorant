@@ -17,6 +17,7 @@ import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } 
 import { teamsFromSheet } from "./teams.js";
 import { readNames, trackNames, writeNames } from "./names.js";
 import { recordRolls } from "./rolls.js";
+import { recordLedger } from "./ledger.js";
 import { checkEquipment } from "./items.js";
 import { runLevelUps } from "./levels.js";
 import { checkNations, withNations } from "./nationals.js";
@@ -57,11 +58,11 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     done.push(m.k);
   }
   // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
-  try {
-    const fin = sched.map((o) => [o, frozen.get(o.id) ?? played.find((m) => m.k === o.id && done.includes(m.k))] as const)
-      .filter((x): x is readonly [typeof x[0], NonNullable<typeof x[1]>] => !!x[1]).map(([o, m]) => [o, m] as [typeof o, typeof m]);
-    await recordRolls(sheet, fin, league, secret);
-  } catch (e) { warnings.push(`Rolls tab: ${e instanceof Error ? e.message : String(e)}`); }
+  const fin = sched.map((o) => [o, frozen.get(o.id) ?? played.find((m) => m.k === o.id && done.includes(m.k))] as const)
+    .filter((x): x is readonly [typeof x[0], NonNullable<typeof x[1]>] => !!x[1]).map(([o, m]) => [o, m] as [typeof o, typeof m]);
+  try { await recordRolls(sheet, fin, league, secret); } catch (e) { warnings.push(`Rolls tab: ${e instanceof Error ? e.message : String(e)}`); }
+  // Commissioner only: every player's R in each official match from the Olympics on (current names).
+  try { await recordLedger(sheet, fin.map(([o, m]) => [o, renamed([m], packRows, [])[0]!])); } catch (e) { warnings.push(`Ledger tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Level-ups come after the locks and results above, so a match in progress keeps the numbers it started with.
   let notices = false;
   try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
