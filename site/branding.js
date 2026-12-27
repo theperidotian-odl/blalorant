@@ -160,6 +160,9 @@
 
   window.Brand = {
     ready: Promise.all([fetchTeams(), fetchLogos()]).then(function () {
+      // A signed-in manager: refresh their team colours (theme.js), in case the team was recoloured since they signed in.
+      var mt = window.Prefs && window.Prefs.managerTeam && window.Prefs.managerTeam();
+      if (mt && byId[mt] && window.Prefs.setTeamColors) window.Prefs.setTeamColors(byId[mt]);
       makeLogoData();
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", controls); else controls();
     }),

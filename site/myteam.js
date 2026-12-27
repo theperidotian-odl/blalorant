@@ -13,7 +13,9 @@
   function keep(k, v, remember) {
     try { sessionStorage.setItem(k, v); if (remember === true) localStorage.setItem(k, v); else if (remember === false) localStorage.removeItem(k); } catch (e) {}
   }
-  function forget() { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem(KEY_N); localStorage.removeItem(KEY_N); side = "club"; five = null; sessionStorage.removeItem("blalorant.scout"); sessionStorage.removeItem("blalorant.scout2"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
+  // The site takes the signed-in team's colours (theme.js); branding.json may still be loading, so ask again once it is.
+  function teamColors(again) { if (!window.Prefs || !window.Prefs.setTeamColors) return; var b = team && B.byId(team.id); if (b || !team || again) window.Prefs.setTeamColors(b || null); else B.ready.then(function () { teamColors(true); }); }
+  function forget() { if (window.Prefs && window.Prefs.setTeamColors) window.Prefs.setTeamColors(null); try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); sessionStorage.removeItem(KEY_T); localStorage.removeItem(KEY_T); sessionStorage.removeItem(KEY_N); localStorage.removeItem(KEY_N); side = "club"; five = null; sessionStorage.removeItem("blalorant.scout"); sessionStorage.removeItem("blalorant.scout2"); } catch (e) {} code = ""; team = null; commish = null; rolls = []; msg = ""; render(); }
 
   // text/plain keeps this a "simple" request, so the browser sends it to Apps Script without a CORS preflight.
   function call(body) {
@@ -297,7 +299,7 @@
     call({ action: "team", code: c }).then(function (r) {
       busy = false;
       if (r.ok && r.commish) { code = c; team = null; rolls = r.rolls || []; commish = r.players || []; C.scout(commish); keep(KEY, c, remember); loadResults(); }
-      else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); keep(KEY_N, team.national ? team.national.id : "", remember); }
+      else if (r.ok) { code = c; team = r.team; scoutAll(); keep(KEY, c, remember); keep(KEY_T, team.id, remember); keep(KEY_N, team.national ? team.national.id : "", remember); teamColors(); }
       else { msg = r.error || "That code didn't work."; team = null; }
       render();
     });

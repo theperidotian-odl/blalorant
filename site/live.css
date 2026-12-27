@@ -8,7 +8,7 @@
 .livepage, .recappage { --pane-edge: #000; --pane-w: 2px; }
 :root[data-theme="dark"] :is(.livepage, .recappage) { --pane-edge: #c4c9cf; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.livepage, .recappage) { --pane-edge: #c4c9cf; } }
-/* Each match is its own card, as on Idaho and Blaseball: tinted with the home team's colour, both teams' emoji in an askew
+/* Each match is its own card, as on Idaho and Blaseball: tinted with the higher seed's colour (live.js), both teams' emoji in an askew
    pattern behind it, and every part of the match on its own pane with the pattern showing in the gaps. */
 .lv-card.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; margin: 0 0 34px; border-radius: 16px;
   background: var(--stripe); border: 1px solid var(--line); }
