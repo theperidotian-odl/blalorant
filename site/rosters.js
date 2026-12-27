@@ -65,13 +65,13 @@
       return '<button type="button" role="tab" class="pill' + (view === x[0] ? " on" : "") + '" aria-selected="' + (view === x[0]) + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
   }
   // Everyone who can play for a nation, with their club; the five who play first.
+  // The five who play, once the manager has saved them (Peridot 12/27: no list of the whole nation).
   function poolTable(t) {
-    var five = t.players.map(function (p) { return p.n; }), names = five.concat((t.pool || []).filter(function (n) { return five.indexOf(n) < 0; }));
-    if (!names.length) return "";
-    var known = five.length >= 5; // an automatic five is never shown (Peridot 12/26)
-    return '<h4>Players</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th>' + (known ? "<th>In the five</th>" : "") + '</tr></thead><tbody>' + names.map(function (n) {
+    var five = t.players.map(function (p) { return p.n; });
+    if (five.length < 5) return "";
+    return '<h4>The five</h4><div class="scroll"><table class="prof"><thead><tr><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + five.map(function (n) {
       var c = C.card(n) || {}, mk = c.t ? B.mark(c.t) : "";
-      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td>" + (known ? "<td>" + (five.indexOf(n) >= 0 ? "✓" : '<span class="muted">–</span>') + "</td>" : "") + "</tr>";
+      return '<tr><th class="rowh">' + C.pname(n) + "</th><td>" + (c.t ? (mk ? mk + " " : "") + C.teamName(c.t) : '<span class="muted">Free agent</span>') + "</td><td>" + esc(c.lvl || "") + "</td></tr>";
     }).join("") + "</tbody></table></div>";
   }
   function nations(r) {
