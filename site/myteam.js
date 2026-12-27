@@ -90,6 +90,7 @@
     // Running a nation gives no scouting information (Peridot 12/25): only the players this manager pulled or signed have any.
     var inNation = {}; x.players.forEach(function (p) { inNation[p.n] = 1; });
     var known = team.players.concat(team.scouted || []).filter(function (p) { return inNation[p.n]; });
+    x.players.forEach(function (p) { if (p.prof && !known.some(function (k) { return k.n === p.n; })) known.push(p); });
     var head = '<div class="teams"><section class="team"><h3 style="' + B.cardStyle(x.id) + '">' + (mk ? mk + " " : "") + esc(bt ? bt.name : x.name) + ' <span class="code">' + esc(x.id) + '</span><span class="mgr">Manager: ' + esc((bt && bt.manager) || "") + "</span>" +
       '<button type="button" class="pill logout" id="mgrout">Sign out</button></h3>' + C.trophyRow(x.id) + (msg ? '<p class="mgr-msg pad" role="status">' + esc(msg) + "</p>" : "");
     var rows = x.players.map(function (p) {
@@ -103,7 +104,7 @@
     var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
     var comps = !can ? "" : rosterData && !(rt && rt.comps.length) ? '<h4>Comps by map</h4><p class="muted pad">Your comps show here a few minutes after you save your five.</p>' : compTable(x.id);
     return head + pick + comps + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
-      '<p class="muted pad small">You have scouting information only on players you pulled from a pack or signed to your club.</p></section></div>';
+      '<p class="muted pad small">You have scouting information on your saved five and on players you pulled from a pack or signed to your club.</p></section></div>';
   }
   function saveFive(names) {
     if (!window.confirm("Save these five for the whole tournament? You can't change them afterwards.\n\n" + names.join(", "))) return;
@@ -312,7 +313,7 @@
     });
   }
 
-  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || [])); }
+  function scoutAll() { C.scout(team.players.map(function (p) { return { n: p.n, prof: p.prof, growth: p.growth }; }).concat(team.scouted || []).concat(((team.national && team.national.players) || []).filter(function (p) { return p.prof; }))); }
 
   function openPack(id) {
     busy = true; msg = ""; render();
