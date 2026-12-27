@@ -3,7 +3,8 @@
  *
  * A manager runs a national team next to their club, with the same code: the nation whose Manager on the National Teams tab
  * is the manager's name on the Teams tab. They pick the five who play from every player of that nationality, whatever club
- * the player is on. Running a nation gives no scouting information (Peridot 12/25): they only have it on players they
+ * the player is on. Running a nation gives scouting on the five the manager saved (Peridot 12/27), and otherwise only on
+ * players they
  * pulled from a pack or signed to their club, as privateTeam already sends. Balance, shop, packs and signings stay with
  * the club. Nothing here does anything while Settings "National teams" is not On.
  *
@@ -53,8 +54,13 @@ function nationPlayers(name) {
 /** What My Team shows under National: every player of the nation (public details only), and the picks saved on the tab. */
 function privateNation(code) {
   var x = nationOf(code); if (!x) return null;
-  var players = nationPlayers(x.name).map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl }; });
-  var picks = x.picks.filter(function (n) { return players.some(function (p) { return p.n === n; }); });
+  var all = nationPlayers(x.name), picks = x.picks.filter(function (n) { return all.some(function (p) { return p.n === n; }); });
+  // Scouting (never Valley or Peak) on the players signed to the national team: the five saved (Peridot 12/27).
+  var players = all.map(function (p) {
+    var o = { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl };
+    if (picks.indexOf(p.n) >= 0) { o.prof = p.prof; o.growth = p.growth; }
+    return o;
+  });
   return { id: x.id, name: x.name, players: players, picks: picks, setUntil: fiveIsSet(x) ? fiveSetUntil() : "" };
 }
 

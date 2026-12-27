@@ -91,8 +91,8 @@ The **Packs** menu gives packs. There is no shop for packs yet: only the commiss
 - **Managers:** on the **National Teams** tab, type the manager's name in **Manager**, spelled as on the Teams tab. Their
   usual code then shows a Club / National switch on My Team. Blank or `NPC`: nobody runs the nation.
 - **Players:** everyone of that nationality, whatever their club, and free agents. Open country packs for short nations.
-- **Scouting:** running a nation gives none. A manager only has scouting information (🪪) on players they pulled from a pack or
-  signed to their club, on the National side too.
+- **Scouting:** a nation's manager has scouting information (🪪) on the five they saved, never Valley or Peak. Other
+  players of the nation only if the manager pulled them from a pack or signed them to their club.
 - **Who plays:** the manager picks five on My Team once, saved in **Player 1** to **Player 5**. They are then set for the
   whole tournament: My Team won't change them up to the end of the day in Settings `National five set until` (2027-01-22).
   Only you can change them before then, by clearing or typing over those cells. After that day, managers pick again. Blank
