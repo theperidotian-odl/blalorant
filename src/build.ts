@@ -25,6 +25,7 @@ import { AGENTS, type League } from "./engine/types.js";
 import { planFor, rosterOf } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
+import { higherSeed } from "./elo.js";
 import { ratingsFile, readExh, seasonOf } from "./ratings.js";
 import { readNames, renameMap } from "./names.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
@@ -197,9 +198,12 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const official = renamed(officialMatches(sched, league, secret, clock, frozen, now + LIVE_AHEAD * HOUR, warn), packs, packLog);
   const firstOfficial = sched.length ? sched[0]!.start : null;
   const exh = exhibitionMatches(league, secret, now, teams, settings, firstOfficial);
-  const scoutAll = /^on$/i.test(settings["scouting for everyone"] ?? ""), pub = (m: LiveMatch) => (scoutAll ? m : hideStats(m));
   const live = [...official.filter((m) => m.e >= now - LIVE_BACK * HOUR), ...exh].sort((a, b) => a.s - b.s);
   const finished = official.filter((m) => m.e <= now);
+  const sd = showdown(onSheet, frozen, secret, exhWins), hidden = hidesExhibition(sd, now);
+  // hi: the side that counts as the higher seed (bracket seed, else Elo); its colour tints the card (src/elo.ts).
+  const hiOf = higherSeed(finished, sd);
+  const scoutAll = /^on$/i.test(settings["scouting for everyone"] ?? ""), pub = (m: LiveMatch): LiveMatch => ({ ...(scoutAll ? m : hideStats(m)), hi: hiOf(m) });
 
   mkdirSync(join(out, "data"), { recursive: true });
   const put = (f: string, data: unknown) => writeFileSync(join(out, f), JSON.stringify(data) + "\n");
@@ -220,7 +224,6 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
   put("data/results.json", { built: now, matches: finished.map((m) => ({ ...pub(m), season: seasonOf(m) })) });
   // Match history: every finished official match and every kept exhibition (plus any finished since the job last ran).
-  const sd = showdown(onSheet, frozen, secret, exhWins), hidden = hidesExhibition(sd, now);
   const allKept = keptExhibitions(), keptK = new Set(allKept.map((m) => m.k)), kept = allKept.filter((m) => !hidden(m));
   const recent = exh.filter((m) => m.e <= now && !keptK.has(m.k) && m.s >= HISTORY_FROM && !hidden(m)).map(hideStats);
   put("data/history.json", { built: now, ...historyFile(finished, [...kept, ...recent]) });

@@ -36,6 +36,8 @@ export interface LiveMatch {
   /** 1 = between national teams: kept apart from club matches in Stats. */
   nat?: 1;
   t1: { id: string; n: string }; t2: { id: string; n: string };
+  /** The side that counts as the higher seed (src/elo.ts): its colour tints the card. Set when the site is built. */
+  hi?: 1 | 2;
   s: number; e: number; bo: number; w: 1 | 2; wins: [number, number];
   /** The veto: [team 0/1/2, "ban" | "pick" | "decider", map]; shown from s until vt. */
   veto: [number, string, string][]; vt: number;

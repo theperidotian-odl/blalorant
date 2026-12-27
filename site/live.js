@@ -142,7 +142,8 @@
       "</section>";
   }
 
-  // The card is tinted with the home team's colour (Team 1: the higher seed, listed first) for the whole match, and both
+  // The card is tinted with the higher seed's colour (m.hi, set by the build: the bracket seed, else the higher Elo; Team 1
+  // when a file has none) for the whole match, and both
   // teams' emoji sit faintly behind the panels in an askew grey checkerboard (the Blaseball site's pattern: a square lattice
   // tilted about 18 degrees, steps (3,1) and (-1,3) x 25px, so it repeats seamlessly on a 250px tile).
   var U = 25, P = 10 * U, CELLS = [], tileCache = {};
@@ -168,12 +169,13 @@
       '<g filter="url(#g)" opacity="' + op + '" text-anchor="middle" dominant-baseline="central">' + body + "</g></svg>").replace(/'/g, "%27") + "&quot;)";
   }
   function tintStyle(m) {
-    var key = m.t1.id + "|" + m.t2.id;
+    var key = m.t1.id + "|" + m.t2.id + "|" + (m.hi || 1);
     if (tileCache[key] !== undefined) return tileCache[key];
     var home = B.byId(m.t1.id), away = B.byId(m.t2.id), eh = home && home.emoji, ea = away && away.emoji, st = "";
-    if (home) {
+    var top = m.hi === 2 ? away : home;
+    if (top) {
       // A team with no colour in the Command Center yet takes the page's accent colour.
-      st = "--tint:" + (home.primary ? esc(home.primary) : "var(--accent)");
+      st = "--tint:" + (top.primary ? esc(top.primary) : "var(--accent)");
       var lh = B.logoData ? B.logoData(m.t1.id) : "", la = B.logoData ? B.logoData(m.t2.id) : "";
       if (eh || ea || lh || la) st += ";--tile-l:" + tileOf(eh, ea, 0.2, lh, la) + ";--tile-d:" + tileOf(eh, ea, 0.08, lh, la);
     }
@@ -303,8 +305,8 @@
       body = mapBox + '<div class="fs-lineups">' + pl(0) + pl(1) + "</div>";
     }
     var tint = tintStyle(m);
-    // The pane sits on the viewer's own background (time-of-day theme, light/dark, and the team-emoji pattern unless they
-    // turned it off), tinted with the home team's colour as the live cards are; a stripe of both team colours tops it.
+    // The pane sits on the viewer's own background (the site theme, light/dark, and the team-emoji pattern unless they
+    // turned it off), tinted with the higher seed's colour as the live cards are; a stripe of both team colours tops it.
     return '<div class="fs-wrap' + (tint ? " tinted" : "") + '"' + (tint ? ' style="' + tint + '"' : "") + '><article class="fs' + (timer ? " timed" : "") + '" style="--c1:' + esc(c1) + ";--c2:" + esc(c2) + '">' + timer + '<div class="fs-bar"><span class="fs-comp">' + esc(m.comp || m.label || "Exhibition") + (m.stage ? " · " + esc(m.stage) : "") + " · " + esc(C.when(m.s)) + '</span><button type="button" class="fs-x" data-close aria-label="Close focus view">✕</button></div>' +
       head + '<ul class="fs-maps">' + maps + "</ul>" + body + "</article></div>";
   }
