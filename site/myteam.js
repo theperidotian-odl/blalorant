@@ -50,6 +50,37 @@
     if (!rosterData) return "<h4>Comps by map</h4><p class=\"muted pad\">Loading…</p>";
     var maps = rt ? rt.comps || [] : [];
     if (!maps.length) return '<h4>Comps by map</h4><p class="muted pad">' + (rt && rt.players.length ? "Your team needs five players for its comps." : "No players yet.") + "</p>";
+    return drawComps(rt, maps);
+  }
+  // A national team's comps and map scores for the five ticked or saved (Peridot 12/27: a map score for every map), worked
+  // out here the way the match engine does: on each map, the comp and the order of agents with the most proficiency.
+  // Ties go to the comp listed first. Needs scouting on all five; "?" otherwise.
+  var metaData = null;
+  C.getJson("meta.json").then(function (d) { metaData = d; if (team && side === "national") render(); });
+  var PERMS = (function () { var out = []; (function go(a, rest) { if (!rest.length) { out.push(a); return; } rest.forEach(function (x, i) { go(a.concat([x]), rest.slice(0, i).concat(rest.slice(i + 1))); }); })([], [0, 1, 2, 3, 4]); return out; })();
+  function localComps(names) {
+    if (!metaData || names.length !== 5) return null;
+    return (metaData.maps || []).map(function (map) {
+      var best = null;
+      (metaData.comps || []).filter(function (c) { return c.map === map && c.agents.length === 5; }).forEach(function (c) {
+        PERMS.forEach(function (p) {
+          var score = 0, picks = [], ok = true;
+          for (var i = 0; i < 5; i++) { var n = names[p[i]], v = C.prof(n, c.agents[i]); if (v == null) ok = false; score += Number(v) || 0; picks.push([n, c.agents[i], v]); }
+          if (ok && (!best || score > best.score)) best = { map: map, comp: c.name, picks: picks, score: score };
+        });
+      });
+      return best || { map: map, comp: "", picks: [] };
+    });
+  }
+  function nationComps(names) {
+    var h = "<h4>Comps by map</h4>";
+    if (names.length !== 5) return h + '<p class="muted pad">Tick five players to see their comps and map scores.</p>';
+    if (!metaData || !C.playersReady) return h + '<p class="muted pad">Loading…</p>';
+    var unknown = names.filter(function (n) { return C.prof(n, (metaData.agents || [])[0] || "Jett") == null; });
+    if (unknown.length) return h + '<p class="muted pad">Map scores need scouting on all five. You have none on ' + unknown.map(esc).join(", ") + ". Once you save your five, you get scouting on all of them.</p>";
+    return drawComps({ players: names.map(function (n) { return { n: n }; }) }, localComps(names));
+  }
+  function drawComps(rt, maps) {
     var head = '<tr><th class="rowh">Map</th><th class="msc" title="Sum of the five players\' proficiency on their agents for that map">Map score</th>' + rt.players.map(function (p) { return '<th class="pc">' + C.pname(p.n) + "</th>"; }).join("") + "</tr>";
     var rows = maps.map(function (c) {
       // Map score: the five players' proficiency summed; "?" if any of it is hidden (players you haven't scouted).
@@ -104,7 +135,7 @@
       (rows ? '<div class="scroll"><table class="reqs five"><thead><tr><th>Plays</th><th class="rowh">Player</th><th>Club</th><th>Lv</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : "") +
       (can && !set ? '<div class="pad fivebar"><button type="button" class="pill" id="savefive"' + (busy || sel.length !== 5 ? " disabled" : "") + ">Save five</button>" + '<span id="fivecount" role="status">' + sel.length + " of 5 picked</span></div>" : "");
     var rt = rosterData && (rosterData.nations || []).filter(function (n) { return n.id === x.id; })[0];
-    var comps = !can ? "" : rosterData && !(rt && rt.comps.length) ? '<h4>Comps by map</h4><p class="muted pad">Your comps show here a few minutes after you save your five.</p>' : compTable(x.id);
+    var comps = !can ? "" : '<div id="natcomps">' + nationComps(sel) + "</div>";
     return head + pick + comps + (known.length ? reports(team, known) : '<h4>Scouted players 🪪</h4>') +
       '<p class="muted pad small">You have scouting information on your saved five and on players you pulled from a pack or signed to your club.</p></section></div>';
   }
@@ -268,6 +299,7 @@
         five = Array.prototype.filter.call(box.querySelectorAll("input[data-five]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-five"); });
         document.getElementById("fivecount").textContent = five.length + " of 5 picked";
         document.getElementById("savefive").disabled = five.length !== 5;
+        var nc = document.getElementById("natcomps"); if (nc) nc.innerHTML = nationComps(five);
       });
     });
     var sf = document.getElementById("savefive");
