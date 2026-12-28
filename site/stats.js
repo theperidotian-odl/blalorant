@@ -1,24 +1,26 @@
-// Stats. From finished matches: team records (matches, maps, rounds), maps (how often played, attack vs defence round wins)
-// and agent picks; official matches only, unless "Include recent exhibitions" is on (the last few hours of exhibitions in
-// the live data). Player ratings come from data/ratings.json (every official match and every exhibition, kept as they
-// finish): each player's average R rating (as in the box on Live once a map ends) on each agent, for
-// all maps and for each map, plus a leaderboard per meta agent. Ratings are public; proficiency is not.
-// Every table sorts by clicking a column header.
+// Players (was Stats; Peridot 12/28). Opens on one table of every player in the league: their average R rating (as in the
+// box on Live once a map ends; 1.00 = average) over the maps that pass four filters, Agent, Map, Competition and Country.
+// Each filter is a drop-down of on/off toggles holding every option there is (all on at first; All and None at the top).
+// Players with fewer than MIN_MAPS maps have no rank, players with no maps in the filters show –, and free agents always
+// show – and sit at the bottom. 20 players a page. "Top 10 by Agent" and "Teams & Maps" use the same filters. Ratings
+// come from data/ratings.json (official matches, by "season|competition"); team records from the finished matches.
+// Ratings are public; proficiency is not. Every table sorts by clicking a column header.
 (function () {
   "use strict";
   var C = window.Common, B = window.Brand, esc = C.esc, view = document.getElementById("view");
-  var withExh = false, ratingsData = null, meta = [], poolMaps = [];
+  var ratingsData = null, meta = [], poolMaps = [], all = [];
   function tname(id) { var t = id && B.byId(id); return t ? t.name : id || "Free agent"; }
-  function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var t = B.byId(id), mk = B.mark(id); return (mk ? mk + " " : "") + C.teamName(id); }
+  function tl(id) { if (!id) return '<span class="muted">Free agent</span>'; var mk = B.mark(id); return (mk ? mk + " " : "") + C.teamName(id); }
   function pct(a, b) { return b ? Math.round((100 * a) / b) + "%" : "–"; }
   function table(head, rows, cls) {
     return '<div class="wrap"><table class="st' + (cls ? " " + cls : "") + '"><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
       rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
   }
+  var DASH = '<td class="muted none">–</td>';
 
   // ---------- match stats (teams, maps, agents) ----------
   // avg (Peridot 12/21): the combined view across a season's competitions shows averages, not totals.
-  function matchStats(ms, avg) {
+  function matchStats(ms, avg, F) {
     var T = {}, M = {}, A = {};
     function tm(id) { return T[id] || (T[id] = { mw: 0, ml: 0, pw: 0, pl: 0, rw: 0, rl: 0 }); }
     ms.forEach(function (m) {
@@ -27,10 +29,11 @@
       m.m.forEach(function (x) {
         if (x.w === 1) { a.pw++; b.pl++; } else { b.pw++; a.pl++; }
         a.rw += x.sc[0]; a.rl += x.sc[1]; b.rw += x.sc[1]; b.rl += x.sc[0];
+        if (!F.mp.on(x.map)) return;
         var mp = M[x.map] || (M[x.map] = { n: 0, atk: 0, rounds: 0, ot: 0 });
         mp.n++; if (x.sc[0] + x.sc[1] > 24) mp.ot++;
         (x.r || []).forEach(function (r) { mp.rounds++; if (r[1] === r[2]) mp.atk++; });
-        x.l1.concat(x.l2).forEach(function (p) { A[p[1]] = (A[p[1]] || 0) + 1; });
+        x.l1.concat(x.l2).forEach(function (p) { if (F.ag.on(p[1])) A[p[1]] = (A[p[1]] || 0) + 1; });
       });
     });
     var h = "";
@@ -47,122 +50,189 @@
     h += "<h3>Maps</h3>" + table(["Map", "Played", "Rounds won by attackers", avg ? "Overtime rate" : "Went to overtime"], Object.keys(M).sort().map(function (k) {
       var x = M[k]; return [esc(k), x.n, x.rounds ? pct(x.atk, x.rounds) : '<span class="muted">–</span>', avg ? pct(x.ot, x.n) : x.ot];
     }));
-    var lineups = 2 * ms.reduce(function (s, m) { return s + m.m.length; }, 0);
+    var lineups = 2 * ms.reduce(function (s, m) { return s + m.m.filter(function (x) { return F.mp.on(x.map); }).length; }, 0);
     h += "<h3>Agents</h3>" + table(avg ? ["Agent", "Pick rate (share of line-ups)"] : ["Agent", "Times played", "Pick rate (share of line-ups)"], Object.keys(A).sort(function (a, b) { return A[b] - A[a]; }).map(function (k) { return avg ? [C.agentChip ? C.agentChip(k) : esc(k), pct(A[k], lineups)] : [C.agentChip ? C.agentChip(k) : esc(k), A[k], pct(A[k], lineups)]; }));
     return h;
   }
 
-  // ---------- player ratings ----------
-  // players: [{n, t, r: {map: {agent: [sum, maps]}}}]
-  function sumOf(p, map, agent) {
-    var s = 0, c = 0;
-    Object.keys(p.r).forEach(function (m) {
-      if (map && m !== map) return;
-      Object.keys(p.r[m]).forEach(function (a) { if (agent && a !== agent) return; s += p.r[m][a][0]; c += p.r[m][a][1]; });
-    });
-    return c ? [s, c] : null;
-  }
   function heatCell(x, lo, hi) {
     if (!x) return '<td class="rt none">–</td>';
     var v = x[0] / x[1], f = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5;
     return '<td class="rt" data-v="' + v.toFixed(3) + '" style="background:hsl(' + Math.round(f * 120) + ",65%," + (90 - f * 20) + '%);color:#111">' + v.toFixed(2) + "</td>";
   }
-  function grid(players, map, agents, lo, hi) {
-    var rows = players.filter(function (p) { return sumOf(p, map, null); });
-    if (!rows.length) return '<p class="muted pad">No ratings on this map yet.</p>';
-    var cols = agents.filter(function (a) { return rows.some(function (p) { return sumOf(p, map, a); }); });
-    var head = '<tr><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>Avg</th>' + cols.map(function (a) { return '<th class="rth" style="' + C.agentStyle(a) + '">' + esc(a) + "</th>"; }).join("") + "</tr>";
-    var body = rows.map(function (p) {
-      var all = sumOf(p, map, null);
-      return '<tr><th class="rowh">' + C.pname(p.n) + "</th><td>" + tl(p.t) + '</td><td data-v="' + all[1] + '">' + all[1] + "</td>" + heatCell(all, lo, hi) +
-        cols.map(function (a) { return heatCell(sumOf(p, map, a), lo, hi); }).join("") + "</tr>";
-    }).join("");
-    return '<div class="wrap"><table class="st ratings"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>";
+  // ---------- filters ----------
+  // Each filter keeps the options turned OFF, so an option that appears later (a new map, country or competition) starts on.
+  function Filter(key, label, opts, show) { this.key = key; this.label = label; this.opts = opts; this.show = show || esc; this.off = {}; }
+  Filter.prototype.on = function (x) { return !this.off[x]; };
+  Filter.prototype.onList = function () { var f = this; return this.opts.filter(function (o) { return f.on(o); }); };
+  Filter.prototype.allOn = function () { return this.onList().length === this.opts.length; };
+  Filter.prototype.summary = function () {
+    var on = this.onList();
+    return on.length === this.opts.length ? "All" : !on.length ? "None" : on.length <= 2 ? on.map(this.show === esc ? esc : this.text).join(", ") : on.length + " of " + this.opts.length;
+  };
+  var F = null, FKEY = "blalorant.playerfilters", openKey = "";
+  function compLabel(k) {
+    var sp = k.split("|"), season = sp[0], comp = sp.slice(1).join("|");
+    var twice = F && F.cp.opts.filter(function (o) { return o.split("|").slice(1).join("|") === comp; }).length > 1;
+    return (twice ? season + " · " : "") + comp + (/national teams/i.test(season) && !/national/i.test(comp) ? " (national teams)" : "");
   }
-  // Overall R across every agent (Peridot 12/23): the plain average over every map played, so an agent played more counts
-  // for more. Only players with MIN_MAPS maps get a rank; the rest follow without one.
-  var ALL = "all", MIN_MAPS = 5;
+  function setupFilters() {
+    var cards = C.cards(), maps = {}, comps = {}, nats = {};
+    poolMaps.forEach(function (m) { maps[m] = 1; });
+    var rs = (ratingsData && ratingsData.comps) || {};
+    Object.keys(rs).forEach(function (k) { comps[k] = 1; rs[k].forEach(function (p) { Object.keys(p.r).forEach(function (m) { maps[m] = 1; }); }); });
+    all.forEach(function (m) { comps[seasonOf(m) + "|" + compOf(m)] = 1; });
+    comps["Season 0|Saturnalia Showdown"] = 1;
+    cards.forEach(function (c) { if (c.nat) nats[c.nat] = 1; });
+    var ags = C.allAgents().sort(function (a, b) { return a.localeCompare(b); });
+    F = {
+      ag: new Filter("agent", "Agent", ags, function (a) { return '<span class="agent-chip" style="' + C.agentStyle(a) + '">' + esc(a) + "</span>"; }),
+      mp: new Filter("map", "Map", Object.keys(maps).sort()),
+      cp: new Filter("comp", "Competition", Object.keys(comps).sort(function (a, b) { return (a.indexOf("Season 0|") === 0 ? 0 : 1) - (b.indexOf("Season 0|") === 0 ? 0 : 1) || a.localeCompare(b); })),
+      ct: new Filter("country", "Country", Object.keys(nats).sort())
+    };
+    F.ag.text = function (a) { return esc(a); };
+    F.cp.show = function (k) { return esc(compLabel(k)); }; F.cp.text = function (k) { return esc(compLabel(k)); };
+    F.list = [F.ag, F.mp, F.cp, F.ct];
+    // Saved in this tab, and in the address (only filters that aren't All), so a filtered table can be shared.
+    try { var saved = JSON.parse(sessionStorage.getItem(FKEY) || "{}"); F.list.forEach(function (f) { (saved[f.key] || []).forEach(function (o) { f.off[o] = 1; }); }); } catch (e) {}
+    var q = new URLSearchParams(location.search);
+    F.list.forEach(function (f) {
+      if (!q.has(f.key)) return;
+      var want = q.get(f.key).split(",").filter(Boolean);
+      // Old links named a competition without its season ("Saturnalia Showdown"): match either.
+      f.off = {}; f.opts.forEach(function (o) { if (want.indexOf(o) < 0 && want.indexOf(o.split("|").slice(1).join("|")) < 0) f.off[o] = 1; });
+    });
+  }
+  function saveFilters() {
+    var o = {}; F.list.forEach(function (f) { o[f.key] = Object.keys(f.off); });
+    try { sessionStorage.setItem(FKEY, JSON.stringify(o)); sessionStorage.setItem(BKEY, sub); } catch (e) {}
+    var q = new URLSearchParams(); q.set("view", sub);
+    F.list.forEach(function (f) { if (!f.allOn()) q.set(f.key, f.onList().join(",")); });
+    var u = location.pathname + "?" + q.toString(); if (u !== location.pathname + location.search) history.replaceState(null, "", u);
+  }
+  function filterBar() {
+    return '<div class="pfilters" role="group" aria-label="Filters">' + F.list.map(function (f) {
+      var open = openKey === f.key;
+      return '<div class="pfilter"><button type="button" class="pill fbtn' + (f.allOn() ? "" : " narrowed") + '" aria-expanded="' + open + '" aria-controls="fm-' + f.key + '" data-open="' + f.key + '">' +
+        '<span class="flabel">' + esc(f.label) + ':</span> <span class="fsum">' + f.summary() + '</span> <span aria-hidden="true">▾</span></button>' +
+        '<div class="menu fmenu" id="fm-' + f.key + '"' + (open ? "" : " hidden") + '><div class="fall"><button type="button" data-all="' + f.key + '">All</button><button type="button" data-none="' + f.key + '">None</button></div>' +
+        '<div class="fopts">' + f.opts.map(function (o) { var on = f.on(o); return '<button type="button" class="fopt' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-f="' + f.key + '" data-o="' + esc(o) + '">' + f.show(o) + "</button>"; }).join("") + "</div></div></div>";
+    }).join("") + (F.list.some(function (f) { return !f.allOn(); }) ? '<button type="button" class="pill freset" data-reset="1">Clear filters</button>' : "") + "</div>";
+  }
+
+  // ---------- player ratings ----------
+  // players: [{n, t, r: {map: {agent: [sum, maps]}}}], added up over the ticked competitions.
+  function pooled() {
+    var rs = ratingsData && ratingsData.comps, out = {};
+    if (!rs) return (ratingsData && ratingsData.players) || [];
+    F.cp.onList().forEach(function (k) {
+      (rs[k] || []).forEach(function (p) {
+        var o = out[p.n] || (out[p.n] = { n: p.n, t: p.t, r: {} });
+        Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { var c = ((o.r[m] = o.r[m] || {})[a] = o.r[m][a] || [0, 0]); c[0] += p.r[m][a][0]; c[1] += p.r[m][a][1]; }); });
+      });
+    });
+    return Object.keys(out).map(function (n) { return out[n]; });
+  }
+  // A player's [sum, maps] over the maps and agents that pass the filters (one map, or one agent, when given).
+  function sumOf(p, map, agent) {
+    var s = 0, c = 0;
+    Object.keys(p.r).forEach(function (m) {
+      if (map ? m !== map : !F.mp.on(m)) return;
+      Object.keys(p.r[m]).forEach(function (a) { if (agent ? a !== agent : !F.ag.on(a)) return; s += p.r[m][a][0]; c += p.r[m][a][1]; });
+    });
+    return c ? [s, c] : null;
+  }
+  var MIN_MAPS = 5, lo = 0.5, hi = 1.5; // R rating: 1.00 = average
   function byR(u, v) { return (v.x[0] / v.x[1]) - (u.x[0] / u.x[1]) || v.x[1] - u.x[1]; }
-  function overall(players) {
-    var list = players.map(function (p) { return { p: p, x: sumOf(p, null, null) }; }).filter(function (e) { return e.x; }).sort(byR);
-    return { ranked: list.filter(function (e) { return e.x[1] >= MIN_MAPS; }), rest: list.filter(function (e) { return e.x[1] < MIN_MAPS; }) };
-  }
   function agentsPlayed(p) {
     var n = {};
-    Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { n[a] = (n[a] || 0) + p.r[m][a][1]; }); });
+    Object.keys(p.r).forEach(function (m) { if (!F.mp.on(m)) return; Object.keys(p.r[m]).forEach(function (a) { if (F.ag.on(a)) n[a] = (n[a] || 0) + p.r[m][a][1]; }); });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || a.localeCompare(b); }).map(function (a) { return [a, n[a]]; });
   }
-  function allAgents(players, maps, lo, hi) {
-    var o = overall(players);
-    var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>Overall R</th><th>Agents played</th>' + maps.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
-    var body = o.ranked.concat(o.rest).map(function (e, i) {
-      var ags = agentsPlayed(e.p), rank = i < o.ranked.length ? '<td data-v="' + (i + 1) + '">' + (i + 1) + "</td>" : '<td class="muted">–</td>';
-      return "<tr>" + rank + '<th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm cut" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
-        '<td class="ags" data-v="' + ags.length + '">' + ags.map(function (a) { return C.agentChip(a[0], "×" + a[1]); }).join(" ") + "</td>" +
-        maps.map(function (m) { return heatCell(sumOf(e.p, m, null), lo, hi); }).join("") + "</tr>";
-    }).join("");
-    return '<section class="agcol"><h3 class="agtitle">All agents player ratings</h3><div class="wrap"><table class="st ratings overall"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
+  // Everyone: each card on players.json (team, nationality, free agent), plus anyone rated who has no card any more.
+  function roster(rated) {
+    var byN = {}, list = [];
+    C.cards().forEach(function (c) { byN[c.n] = { n: c.n, t: c.fa ? "" : c.t, nat: c.nat || "", fa: !!c.fa || !c.t, r: {} }; });
+    rated.forEach(function (p) { var e = byN[p.n] || (byN[p.n] = { n: p.n, t: p.t, nat: "", fa: !p.t, r: {} }); e.r = p.r; });
+    Object.keys(byN).forEach(function (n) { var e = byN[n]; if (F.ct.on(e.nat) || (!e.nat && F.ct.allOn())) list.push(e); });
+    return list;
   }
-  function leaderboards(players, lo, hi) {
-    var ags = meta.length ? meta : [];
-    if (!ags.length) return "";
-    return '<p class="muted small">Players ranked by average rating across all agents (at least ' + MIN_MAPS + ' maps played), then on each agent in the comps (all maps). Top 10.</p><div class="lboards">' +
+  // 20 players a page (Peridot 12/28), the page scrolls rather than the table, with page buttons under it. Sorting by a
+  // column header sorts the whole list, not just the page shown; free agents and – stay at the bottom either way.
+  var PER = 20, page = 0, psort = { col: "", dir: -1 };
+  function playersTable() {
+    var list = roster(pooled()).map(function (p) { return { p: p, x: p.fa ? null : sumOf(p, null, null) }; });
+    if (!list.length) return '<p class="muted">No players match these filters.</p>';
+    var name = function (e) { return e.p.n.toLowerCase(); };
+    var ranked = list.filter(function (e) { return e.x && e.x[1] >= MIN_MAPS; }).sort(byR),
+      few = list.filter(function (e) { return e.x && e.x[1] < MIN_MAPS; }).sort(byR),
+      none = list.filter(function (e) { return !e.x && !e.p.fa; }).sort(function (a, b) { return tname(a.p.t).localeCompare(tname(b.p.t)) || name(a).localeCompare(name(b)); }),
+      fas = list.filter(function (e) { return e.p.fa; }).sort(function (a, b) { return name(a).localeCompare(name(b)); });
+    ranked.forEach(function (e, i) { e.rank = i + 1; });
+    var maps = F.mp.onList(), rows = ranked.concat(few, none, fas);
+    var COLS = [["rank", "#"], ["name", "Player"], ["team", "Team"], ["nat", "Country"], ["maps", "Maps"], ["r", "R"], ["ags", "Agents played"]].concat(maps.map(function (m) { return ["m:" + m, m]; }));
+    if (psort.col) {
+      var key = function (e) {
+        var c = psort.col;
+        if (c === "rank") return e.rank || null; if (c === "name") return name(e); if (c === "team") return e.p.fa ? null : tname(e.p.t).toLowerCase(); if (c === "nat") return e.p.nat ? e.p.nat.toLowerCase() : null;
+        if (!e.x) return null; if (c === "maps") return e.x[1]; if (c === "r") return e.x[0] / e.x[1]; if (c === "ags") return agentsPlayed(e.p).length;
+        var y = sumOf(e.p, c.slice(2), null); return y ? y[0] / y[1] : null;
+      };
+      var d = psort.dir;
+      rows = rows.map(function (e, i) { return { e: e, k: key(e), i: i }; }).sort(function (a, b) {
+        if (a.e.p.fa !== b.e.p.fa) return a.e.p.fa ? 1 : -1; // free agents always last
+        if (a.k === null && b.k === null) return a.i - b.i; if (a.k === null) return 1; if (b.k === null) return -1;
+        var v = typeof a.k === "number" ? d * (a.k - b.k) : (d === -1 ? a.k.localeCompare(b.k) : b.k.localeCompare(a.k));
+        return v || a.i - b.i;
+      }).map(function (x) { return x.e; });
+    }
+    var pages = Math.max(1, Math.ceil(rows.length / PER)); if (page >= pages) page = pages - 1; if (page < 0) page = 0;
+    var shown = rows.slice(page * PER, page * PER + PER);
+    var head = "<tr>" + COLS.map(function (c) { var s = psort.col === c[0] ? ' aria-sort="' + (psort.dir === -1 ? "descending" : "ascending") + '"' : ""; return '<th data-psort="' + esc(c[0]) + '"' + (c[0] === "name" ? ' class="rowh"' : "") + s + ">" + esc(c[1]) + "</th>"; }).join("") + "</tr>";
+    var row = function (e) {
+      var p = e.p, rank = e.rank ? "<td>" + e.rank + "</td>" : DASH, ags = e.x ? agentsPlayed(p) : [];
+      return "<tr" + (p.fa ? ' class="fa"' : "") + ">" + rank + '<th class="rowh">' + C.pname(p.n) + '</th><td class="tm cut" title="' + esc(tname(p.t)) + '">' + tl(p.t) + "</td><td>" + (p.nat ? esc(p.nat) : '<span class="muted">–</span>') + "</td>" +
+        (e.x ? "<td>" + e.x[1] + "</td>" + heatCell(e.x, lo, hi) + '<td class="ags">' + ags.map(function (a) { return C.agentChip(a[0], "×" + a[1]); }).join(" ") + "</td>" +
+          maps.map(function (m) { return heatCell(sumOf(p, m, null), lo, hi); }).join("")
+          : DASH + DASH + DASH + maps.map(function () { return DASH; }).join("")) + "</tr>";
+    };
+    var n = rows.length, from = page * PER + 1, to = Math.min(n, from + PER - 1);
+    return '<p class="muted small">R is each player’s average rating over the maps that pass the filters (1.00 = average), best first. Players with fewer than ' + MIN_MAPS +
+      " maps have no rank; players with no maps in these filters, then free agents, show – at the bottom. Click a column header to sort.</p>" +
+      '<p class="pcount">Players ' + from + "–" + to + " of " + n + "</p>" +
+      '<div class="pwrap"><table class="st ratings overall players"><thead>' + head + "</thead><tbody>" + shown.map(row).join("") + "</tbody></table></div>" + pager(pages);
+  }
+  // Page buttons: ‹ Previous, 1–20, 21–40, …, Next ›.
+  function pager(pages) {
+    if (pages < 2) return "";
+    var b = function (i, label, aria) { return '<button type="button" class="pill' + (i === page ? " on" : "") + '"' + (i === page ? ' aria-current="page"' : "") + ' data-page="' + i + '"' + (aria ? ' aria-label="' + aria + '"' : "") + ">" + label + "</button>"; };
+    var h = '<nav class="pager" aria-label="Pages of players">' + (page > 0 ? b(page - 1, "‹ Previous", "Previous page") : "");
+    for (var i = 0; i < pages; i++) h += b(i, (i * PER + 1) + "–" + (i * PER + PER));
+    return h + (page < pages - 1 ? b(page + 1, "Next ›", "Next page") : "") + "</nav>";
+  }
+  // Top 10 boards: all ticked agents together, then each meta agent that is ticked.
+  function leaderboards() {
+    var players = roster(pooled()).filter(function (p) { return !p.fa; });
+    var ags = meta.filter(function (a) { return F.ag.on(a); }), ALL = "all";
+    return '<p class="muted small">Top 10 by average R over the maps that pass the filters: first on every ticked agent together (at least ' + MIN_MAPS + " maps played), then on each ticked agent in the comps.</p><div class=\"lboards\">" +
       [ALL].concat(ags).map(function (a) {
-        var all = a === ALL, list = (all ? overall(players).ranked : players.map(function (p) { return { p: p, x: sumOf(p, null, a) }; }).filter(function (e) { return e.x; }).sort(byR)).slice(0, 10);
+        var every = a === ALL, list = players.map(function (p) { return { p: p, x: every ? sumOf(p, null, null) : sumOfAgent(p, a) }; })
+          .filter(function (e) { return e.x && (!every || e.x[1] >= MIN_MAPS); }).sort(byR).slice(0, 10);
         var body = list.length ? list.map(function (e, i) { return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + "</td>" + heatCell(e.x, lo, hi) + "</tr>"; }).join("")
-          : '<tr><td colspan="4" class="muted">Nobody has played ' + (all ? MIN_MAPS + " maps" : esc(a)) + " yet.</td></tr>";
-        return '<section class="lb"><h4' + (all ? ' class="allag">All agents' : ' style="' + C.agentStyle(a) + '">' + esc(a)) + '</h4><div class="wrap"><table class="st ratings fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-a"></colgroup><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
+          : '<tr><td colspan="4" class="muted">Nobody has played ' + (every ? MIN_MAPS + " maps" : esc(a)) + " in these filters yet.</td></tr>";
+        return '<section class="lb"><h4' + (every ? ' class="allag">' + (F.ag.allOn() ? "All agents" : "Ticked agents") : ' style="' + C.agentStyle(a) + '">' + esc(a)) + '</h4><div class="wrap"><table class="st ratings fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-a"></colgroup><thead><tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Avg</th></tr></thead><tbody>' + body + "</tbody></table></div></section>";
       }).join("") + "</div>";
   }
-  // "Player Ratings by Agent" (Peridot 12/22): pick a meta agent, see every player who has played it, best first, with
-  // their average on each map. "All agents" (Peridot 12/23) opens first: every player's overall R.
-  var AKEY = "blalorant.statagent";
-  function byAgent(players, mapList, lo, hi) {
-    var ags = meta.length ? meta : [];
-    if (!ags.length) return '<p class="muted">No meta agents yet.</p>';
-    try { if (!agentSel.length) agentSel = (sessionStorage.getItem(AKEY) || "").split(",").filter(Boolean); } catch (e) {}
-    agentSel = agentSel.filter(function (a) { return ags.indexOf(a) >= 0; });
-    if (!agentSel.length) agentSel = [ALL];
-    var every = agentSel[0] === ALL;
-    var btns = '<div class="agpick" aria-label="Agents: all, or turn on one or several"><button type="button" class="agbtn allag' + (every ? " on" : "") + '" aria-pressed="' + every + '" data-agent="' + ALL + '">All agents</button>' + ags.map(function (a) { var on = agentSel.indexOf(a) >= 0; return '<button type="button" class="agbtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-agent="' + esc(a) + '" style="' + C.agentStyle(a) + '">' + esc(a) + "</button>"; }).join("") + "</div>" +
-      '<p class="muted small">' + (every ? "Every player’s average R rating over all the maps they played, on any agent (1.00 = average), best first. Players with fewer than " + MIN_MAPS + " maps are listed last, without a rank. Turn on an agent for its own page. Click a column header to sort."
-        : "Turn on one agent for its own page, or several to compare them side by side. Average R rating (1.00 = map average), best first. Click a column header to sort.") + "</p>";
-    if (every) return btns + allAgents(players, mapList, lo, hi);
-    var one = agentSel.length === 1;
-    function table(ag) {
-      var list = players.map(function (p) { return { p: p, x: sumOf(p, null, ag) }; }).filter(function (e) { return e.x; }).sort(byR);
-      var title = '<h3 class="agtitle"><span class="agent-chip" style="' + C.agentStyle(ag) + '">' + esc(ag) + "</span> player ratings</h3>";
-      if (!list.length) return '<section class="agcol">' + title + '<p class="muted">Nobody has played ' + esc(ag) + " yet.</p></section>";
-      var maps = one ? mapList : [];
-      var head = '<tr><th>#</th><th class="rowh">Player</th><th>Team</th><th>Maps</th><th>' + (one ? "All maps" : "Avg") + "</th>" + maps.map(function (m) { return "<th>" + esc(m) + "</th>"; }).join("") + "</tr>";
-      var body = list.map(function (e, i) {
-        return '<tr><td data-v="' + (i + 1) + '">' + (i + 1) + '</td><th class="rowh">' + C.pname(e.p.n) + '</th><td class="tm" title="' + esc(tname(e.p.t)) + '">' + tl(e.p.t) + '</td><td data-v="' + e.x[1] + '">' + e.x[1] + "</td>" + heatCell(e.x, lo, hi) +
-          maps.map(function (m) { return heatCell(sumOf(e.p, m, ag), lo, hi); }).join("") + "</tr>";
-      }).join("");
-      return '<section class="agcol">' + title + '<div class="wrap"><table class="st ratings' + (one ? '"' : ' fixed"><colgroup><col class="c-n"><col class="c-p"><col><col class="c-m"><col class="c-a"></colgroup') + '><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div></section>";
-    }
-    return btns + '<div class="agcols' + (one ? " one" : "") + '">' + agentSel.map(table).join("") + "</div>";
+  function sumOfAgent(p, agent) {
+    var s = 0, c = 0;
+    Object.keys(p.r).forEach(function (m) { if (!F.mp.on(m) || !p.r[m][agent]) return; s += p.r[m][agent][0]; c += p.r[m][agent][1]; });
+    return c ? [s, c] : null;
   }
-  function ratings(sub) {
-    var players = (ratingsData && ratingsData.players) || [];
-    if (!players.length) return '<p class="muted">No ratings yet: they start with the first finished official match.</p>';
-    players.sort(function (a, b) { var x = B.byId(a.t), y = B.byId(b.t); return (x ? x.name : a.t || "~").localeCompare(y ? y.name : b.t || "~") || a.n.localeCompare(b.n); });
-    var maps = {}, agentN = {}, avgs = [];
-    players.forEach(function (p) {
-      Object.keys(p.r).forEach(function (m) { maps[m] = 1; Object.keys(p.r[m]).forEach(function (a) { agentN[a] = (agentN[a] || 0) + p.r[m][a][1]; }); });
-      var t = sumOf(p, null, null); if (t) avgs.push(t[0] / t[1]);
-    });
-    // One colour scale for every grid: from the lowest to the highest single average a player has.
-    var lo = 0.5, hi = 1.5; // R rating: 1.00 = average
-    var agents = Object.keys(agentN).sort(function (a, b) { return agentN[b] - agentN[a] || a.localeCompare(b); });
-    poolMaps.forEach(function (m) { maps[m] = 1; }); // every map in the pool gets a grid, played or not yet
-    var mapList = Object.keys(maps).sort();
-    var h = "<h3>Player ratings</h3>" + '<p class="muted small">Average R rating (the box next to the agent on Live: it goes up with the rounds the team won and the player’s part in them; 1.00 is average and higher is better), from every official match in the competition shown. Click a column header to sort.</p>';
-    h += '<details class="rgrid" open><summary>All maps</summary>' + grid(players, null, agents, lo, hi) + "</details>";
-    mapList.forEach(function (m) { h += '<details class="rgrid"><summary>' + esc(m) + "</summary>" + grid(players, m, agents, lo, hi) + "</details>"; });
-    if (sub === "agent") return byAgent(players, mapList, lo, hi);
-    if (sub === "teams") return h;
-    return leaderboards(players, lo, hi);
+  function teamsView() {
+    var ms = all.filter(function (m) { return F.cp.on(seasonOf(m) + "|" + compOf(m)); });
+    return '<p class="muted small">Competition picks the matches. Team records count every map; Map and Agent filter the Maps and Agents tables. Country doesn’t apply here.</p>' +
+      matchStats(ms, F.cp.onList().length > 1, F);
   }
 
   // ---------- sorting ----------
@@ -173,7 +243,7 @@
     var n = parseFloat(t.replace(/[^\d.+-]/g, "")); return /^[+-]?\d/.test(t) && isFinite(n) ? n : t.toLowerCase();
   }
   document.addEventListener("click", function (e) {
-    var th = e.target.closest && e.target.closest("table.st thead th"); if (!th) return;
+    var th = e.target.closest && e.target.closest("table.st thead th"); if (!th || th.hasAttribute("data-psort")) return;
     var table = th.closest("table"), i = Array.prototype.indexOf.call(th.parentNode.children, th), tb = table.tBodies[0];
     var dir = th.getAttribute("aria-sort") === "descending" ? 1 : -1; // first click: high to low
     Array.prototype.forEach.call(th.parentNode.children, function (x) { x.removeAttribute("aria-sort"); });
@@ -189,59 +259,68 @@
     rows.forEach(function (r) { tb.appendChild(r); });
   });
 
-  // Seasons and competitions (Peridot 12/21): Season 0 holds the Saturnalia Showdown, the first of its competitions; later
-  // ones sit beside it. Pick a season, then "All" or one competition.
-  var sub = "", agentSel = [], BKEY = "blalorant.statsub";
-  // Each view, and each agent's page, has its own address (stats.html?view=agent&agent=Neon) that can be shared.
-  (function () { var q = new URLSearchParams(location.search); if (q.get("view")) sub = q.get("view"); if (q.get("agent")) agentSel = q.get("agent").split(",").filter(Boolean); })();
-  function syncUrl() {
-    var q = new URLSearchParams(location.search); q.set("view", sub); if (sub === "agent" && agentSel.length) q.set("agent", agentSel.join(",")); else q.delete("agent");
-    var u = location.pathname + "?" + q.toString(); if (u !== location.pathname + location.search) history.replaceState(null, "", u);
-  }
-  var season = "", comp = "", SKEY = "blalorant.statseason", CKEY = "blalorant.statcomp";
+  // ---------- page ----------
+  // Old addresses still work: stats.html?view=agent&agent=Neon opens Players with only Neon ticked.
+  var sub = "", BKEY = "blalorant.statsub";
+  (function () { var q = new URLSearchParams(location.search); if (q.get("view")) sub = q.get("view"); })();
   function seasonOf(m) { return m.season || (m.nat ? (m.comp || "Matches") + " (national teams)" : "") || (!m.comp || /saturnalia/i.test(m.comp) ? "Season 0" : m.comp); }
   function compOf(m) { return m.comp || "Other matches"; }
-  function render(all) {
-    all = all || [];
-    var seasons = [];
-    all.forEach(function (m) { var s = seasonOf(m); if (seasons.indexOf(s) < 0) seasons.push(s); });
-    if (!seasons.length) seasons = ["Season 0"];
-    try { season = season || sessionStorage.getItem(SKEY) || ""; comp = comp || sessionStorage.getItem(CKEY) || ""; } catch (e) {}
-    if (seasons.indexOf(season) < 0) season = seasons[seasons.length - 1];
-    var inSeason = all.filter(function (m) { return seasonOf(m) === season; }), comps = [];
-    inSeason.forEach(function (m) { var c = compOf(m); if (comps.indexOf(c) < 0) comps.push(c); });
-    if (season === "Season 0" && comps.indexOf("Saturnalia Showdown") < 0) comps.unshift("Saturnalia Showdown");
-    if (comp !== "all" && comps.indexOf(comp) < 0) comp = comps.length === 1 ? comps[0] : "all";
-    var ms = comp === "all" ? inSeason : inSeason.filter(function (m) { return compOf(m) === comp; });
-    var full = ratingsData;
-    if (ratingsData && ratingsData.seasons) ratingsData = { players: (comp === "all" ? ratingsData.seasons[season] : (ratingsData.comps || {})[season + "|" + comp]) || [] };
-    var pill = function (kind, v, label, on) { return '<button type="button" class="pill' + (on ? " on" : "") + '" data-' + kind + '="' + esc(v) + '">' + esc(label) + "</button>"; };
-    var nav = '<div class="views stseasons" role="tablist" aria-label="Seasons">' + seasons.map(function (x) { return pill("season", x, x, x === season); }).join("") + "</div>" +
-      '<div class="views stcomps" aria-label="Competitions">' + (comps.length > 1 ? pill("comp", "all", "All of " + season, comp === "all") : "") + comps.map(function (x) { return pill("comp", x, x, x === comp); }).join("") + "</div>";
-    try { sub = sub || sessionStorage.getItem(BKEY) || "top"; } catch (e) { sub = sub || "top"; }
-    var subs = [["top", "Top 10 by Agent"], ["agent", "Player Ratings by Agent"], ["teams", "Teams & Maps"]];
-    nav += '<div class="views stsubs" role="tablist" aria-label="Views">' + subs.map(function (x) { return '<button type="button" role="tab" class="pill' + (x[0] === sub ? " on" : "") + '" aria-selected="' + (x[0] === sub) + '" data-sub="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>";
-    if (!/^(top|agent|teams)$/.test(sub)) sub = "top";
-    var body = ratings(sub); ratingsData = full; syncUrl();
-    if (sub === "teams") body = "<h3>Matches</h3>" + matchStats(ms, comp === "all") + "<h3>Player ratings by map</h3>" + body;
-    view.innerHTML = '<h2>Stats</h2>' + nav + '<h2 class="sttitle">' + esc(season) + " · " + esc(comp === "all" ? "All competitions" : comp) + " · " + esc(subs.filter(function (x) { return x[0] === sub; })[0][1]) + "</h2>" + body;
-    view.onclick = function (ev) {
-      var b = ev.target.closest && ev.target.closest("button[data-season], button[data-comp], button[data-sub], button[data-agent]"); if (!b) return;
-      if (b.hasAttribute("data-season")) { season = b.getAttribute("data-season"); comp = ""; }
-      else if (b.hasAttribute("data-comp")) comp = b.getAttribute("data-comp");
-      else if (b.hasAttribute("data-sub")) sub = b.getAttribute("data-sub");
-      else { var ag = b.getAttribute("data-agent"), i = agentSel.indexOf(ag);
-        // "All agents" stands alone: it turns the others off, an agent turns it off, and turning the last agent off brings it back.
-        if (ag === ALL) agentSel = [ALL]; else if (i < 0) agentSel = agentSel.filter(function (a) { return a !== ALL; }).concat(ag); else { agentSel.splice(i, 1); if (!agentSel.length) agentSel = [ALL]; } }
-      try { sessionStorage.setItem(SKEY, season); sessionStorage.setItem(CKEY, comp); sessionStorage.setItem(BKEY, sub); sessionStorage.setItem(AKEY, agentSel.join(",")); } catch (x) {}
-      render(all);
-    };
-    var c = document.getElementById("exh"); if (c) c.onchange = function () { withExh = c.checked; load(); };
+  var SUBS = [["players", "Players"], ["top", "Top 10 by Agent"], ["teams", "Teams & Maps"]];
+  function draw() {
+    if (!/^(players|top|teams)$/.test(sub)) sub = "players";
+    var body = !(ratingsData && (ratingsData.comps || ratingsData.players)) && sub !== "teams" ? '<p class="muted">No ratings yet: they start with the first finished official match.</p>'
+      : sub === "top" ? leaderboards() : sub === "teams" ? teamsView() : playersTable();
+    document.getElementById("pbody").innerHTML = body;
+    document.getElementById("pfbar").innerHTML = filterBar();
+    saveFilters();
   }
-  function load() { return C.finished(withExh).then(render); }
+  function render() {
+    try { sub = sub || sessionStorage.getItem(BKEY) || "players"; } catch (e) { sub = sub || "players"; }
+    if (sub === "agent") sub = "players";
+    setupFilters();
+    var nav = function () { return '<div class="views stsubs" role="tablist" aria-label="Views">' + SUBS.map(function (x) { return '<button type="button" role="tab" class="pill' + (x[0] === sub ? " on" : "") + '" aria-selected="' + (x[0] === sub) + '" data-sub="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + "</div>"; };
+    view.innerHTML = "<h2>Players</h2><div id=\"pnav\">" + nav() + '</div><div id="pfbar"></div><div id="pbody"></div>';
+    draw();
+    view.onclick = function (ev) {
+      var b = ev.target.closest && ev.target.closest("button"); if (!b || !view.contains(b)) return;
+      var f = function (k) { return F.list.filter(function (x) { return x.key === k; })[0]; };
+      if (b.hasAttribute("data-sub")) { sub = b.getAttribute("data-sub"); openKey = ""; document.getElementById("pnav").innerHTML = nav(); }
+      else if (b.hasAttribute("data-open")) { var k = b.getAttribute("data-open"); openKey = openKey === k ? "" : k; document.getElementById("pfbar").innerHTML = filterBar(); focusIn(openKey ? b.getAttribute("data-open") : ""); return; }
+      else if (b.hasAttribute("data-f")) { var x = f(b.getAttribute("data-f")), o = b.getAttribute("data-o"); if (x.off[o]) delete x.off[o]; else x.off[o] = 1; }
+      else if (b.hasAttribute("data-all")) f(b.getAttribute("data-all")).off = {};
+      else if (b.hasAttribute("data-none")) { var y = f(b.getAttribute("data-none")); y.off = {}; y.opts.forEach(function (o) { y.off[o] = 1; }); }
+      else if (b.hasAttribute("data-reset")) { F.list.forEach(function (x) { x.off = {}; }); openKey = ""; }
+      else if (b.hasAttribute("data-page")) { page = +b.getAttribute("data-page"); draw(); var top = document.getElementById("pbody"); if (top) top.scrollIntoView({ block: "start" }); return; }
+      else return;
+      page = 0; // a new filter or view starts on the first page
+      var keep = b.getAttribute("data-o"), kf = b.getAttribute("data-f");
+      draw();
+      // Keep the focus on the toggle that was pressed, so a keyboard user can carry on down the list.
+      if (keep != null) { var again = view.querySelector('button[data-f="' + kf + '"][data-o="' + CSS.escape(keep) + '"]'); if (again) again.focus(); }
+    };
+  }
+  // Players table headers sort the whole list (all pages); the other tables sort in place (below).
+  document.addEventListener("click", function (e) {
+    var th = e.target.closest && e.target.closest("th[data-psort]"); if (!th) return;
+    var c = th.getAttribute("data-psort");
+    psort = psort.col === c ? { col: c, dir: -psort.dir } : { col: c, dir: c === "name" || c === "team" || c === "nat" || c === "rank" ? 1 : -1 };
+    page = 0; draw();
+  });
+  function focusIn(k) { if (!k) return; var first = view.querySelector("#fm-" + k + " button"); if (first) first.focus(); }
+  // A click outside an open drop-down, or Esc, closes it.
+  document.addEventListener("click", function (e) {
+    if (!openKey || !F) return;
+    if (e.target.closest && e.target.closest(".pfilter")) return;
+    openKey = ""; var bar = document.getElementById("pfbar"); if (bar) bar.innerHTML = filterBar();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !openKey) return;
+    var k = openKey; openKey = ""; document.getElementById("pfbar").innerHTML = filterBar();
+    var b = view.querySelector('button[data-open="' + k + '"]'); if (b) b.focus();
+  });
   B.ready.then(function () { return C.playersReady; })
-    .then(function () { return Promise.all([C.getJson("data/ratings.json").catch(function () { return null; }), C.getJson("rosters.json").catch(function () { return null; })]); })
-    .then(function (r) { ratingsData = r[0]; meta = ((r[1] && r[1].meta) || []).map(function (m) { return m[0]; });
+    .then(function () { return Promise.all([C.getJson("data/ratings.json").catch(function () { return null; }), C.getJson("rosters.json").catch(function () { return null; }), C.finished(false).catch(function () { return []; })]); })
+    .then(function (r) { ratingsData = r[0]; meta = ((r[1] && r[1].meta) || []).map(function (m) { return m[0]; }); all = r[2] || [];
       var pm = {}; ((r[1] && r[1].teams) || []).forEach(function (t) { (t.comps || []).forEach(function (c) { pm[c.map] = 1; }); }); poolMaps = Object.keys(pm);
-      return load(); });
+      render(); });
 })();
