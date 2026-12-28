@@ -33,6 +33,7 @@ function onOpen() {
     .addItem("Turn on instant approvals (and the hourly job)", "installTriggers")
     .addItem("Set the commissioner Discord webhook…", "setCommishWebhook")
     .addItem("Set the commissioner password…", "setCommishPassword")
+    .addItem("Set the GitHub token for site rebuilds…", "setRebuildToken")
     .addToUi();
   packsMenu(ui); // Packs.gs
   contractsMenu(ui); // Contracts.gs
@@ -97,7 +98,8 @@ function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents || "{}"), team = teamForCode(req.code);
     // The commissioner password (view-only): every player's hidden details. Only for reading ("team"), never for requests.
-    if (!team && req.action === "team") out = commishLogin(req.code);
+    if (req.action === "rebuild") out = commishRebuild(req.code);
+    else if (!team && req.action === "team") out = commishLogin(req.code);
     else if (!team) out = { ok: false, error: "That code doesn't match any team." };
     else if (req.action === "team") out = { ok: true, team: privateTeam(team) };
     else if (req.action === "request") out = request(team, req);
@@ -128,13 +130,13 @@ function setCommishPassword() {
   PropertiesService.getScriptProperties().setProperty("COMMISH_PW_HASH", commishHash(pw));
   ui.alert("Saved. Type the password into the code box on the site's My Team page to open the commissioner view.");
 }
-function commishLogin(pw) {
-  var NO = { ok: false, error: "That code doesn't match any team." };
+/** "ok", "locked" or "no". Wrong tries count towards the lock. */
+function commishCheck(pw) {
   var want = PropertiesService.getScriptProperties().getProperty("COMMISH_PW_HASH");
-  if (!want || !pw) return NO;
+  if (!want || !pw) return "no";
   var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
-  if (cache.get("commish_locked")) return { ok: false, error: "Too many wrong tries. Try again in 15 minutes." };
-  if (commishHash(pw) === want) return { ok: true, commish: true, players: allPlayers(), rolls: rollsTab() };
+  if (cache.get("commish_locked")) return "locked";
+  if (commishHash(pw) === want) return "ok";
   lock.waitLock(5000);
   try {
     var n = Number(cache.get("commish_fails") || 0) + 1;
@@ -142,14 +144,50 @@ function commishLogin(pw) {
     if (n >= COMMISH_TRIES) { cache.put("commish_locked", "1", COMMISH_WINDOW); cache.remove("commish_fails"); pingCommish("🔒 The commissioner login was locked for 15 minutes after " + n + " wrong tries."); }
   } finally { lock.releaseLock(); }
   Utilities.sleep(1500);
-  return NO;
+  return "no";
+}
+function commishLogin(pw) {
+  var c = commishCheck(pw);
+  if (c === "ok") return { ok: true, commish: true, players: allPlayers(), rolls: rollsTab() };
+  return c === "locked" ? { ok: false, error: "Too many wrong tries. Try again in 15 minutes." } : { ok: false, error: "That code doesn't match any team." };
+}
+
+// ---------- site rebuild (Peridot 12/28) ----------
+// The site's console sends {action: "rebuild", code: <commissioner password>}. This starts the site's "Daily sim" GitHub
+// job (the one that runs every 5 minutes) right away. It needs a GitHub fine-grained token with Actions: read and write on
+// the blalorant repo, saved once from the Managers menu and kept only in the script's properties. One rebuild a minute.
+var REBUILD_REPO = "theperidotian-odl/blalorant", REBUILD_WORKFLOW = "sim.yml";
+function setRebuildToken() {
+  var ui = SpreadsheetApp.getUi(), r = ui.prompt("GitHub token for site rebuilds", "Paste a fine-grained GitHub token for the blalorant repo with Actions: read and write. It is kept only in this script's private settings. Leave it empty to remove it.", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var t = r.getResponseText().trim(), props = PropertiesService.getScriptProperties();
+  if (!t) { props.deleteProperty("REBUILD_TOKEN"); ui.alert("Removed. The console's rebuild command is off."); return; }
+  props.setProperty("REBUILD_TOKEN", t);
+  ui.alert("Saved. Type rebuild in the site's console to start a rebuild.");
+}
+function commishRebuild(pw) {
+  var c = commishCheck(pw);
+  if (c === "locked") return { ok: false, error: "Too many wrong tries. Try again in 15 minutes." };
+  if (c !== "ok") return { ok: false, error: "Sign in first: type login and your commissioner password." };
+  var token = PropertiesService.getScriptProperties().getProperty("REBUILD_TOKEN");
+  if (!token) return { ok: false, error: "No GitHub token saved. In the Command Center, use Managers > Set the GitHub token for site rebuilds…" };
+  var cache = CacheService.getScriptCache();
+  if (cache.get("rebuild_recent")) return { ok: false, error: "A rebuild started less than a minute ago. It takes 2 to 4 minutes to show." };
+  var res = UrlFetchApp.fetch("https://api.github.com/repos/" + REBUILD_REPO + "/actions/workflows/" + REBUILD_WORKFLOW + "/dispatches", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ ref: "main" }),
+    headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }
+  });
+  var code = res.getResponseCode();
+  if (code === 204) { cache.put("rebuild_recent", "1", 60); return { ok: true, message: "Rebuild started. The site updates in 2 to 4 minutes (a hard refresh shows it)." }; }
+  if (code === 401 || code === 403 || code === 404) return { ok: false, error: "GitHub refused the token (" + code + "). Make a new one with Actions: read and write on the blalorant repo and save it again." };
+  return { ok: false, error: "GitHub answered " + code + ". Try again in a minute." };
 }
 /** The hidden Rolls tab the match job fills: [match, map no., map, team, player, agent, roll, nudge, strength]. */
 function rollsTab() { return sheetRows("Rolls").slice(1).filter(function (r) { return r[0]; }).map(function (r) { return r.slice(0, 9); }); }
 
 /** Every pack player with everything hidden from the public site: all agents' proficiency, growth rates, Valley and Peak. */
 function allPlayers() {
-  return packPlayers().map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth, valley: p.valley, peak: p.peak, pulledBy: p.pulledBy }; });
+  return packPlayers().map(function (p) { return { n: p.n, team: p.team, nat: p.nat, lvl: p.lvl, prof: p.prof, growth: p.growth, valley: p.valley, peak: p.peak, pulledBy: p.pulledBy, contract: p.contract }; });
 }
 
 function doGet() { return ContentService.createTextOutput(JSON.stringify({ ok: true, app: "Blalorant managers" })).setMimeType(ContentService.MimeType.JSON); }

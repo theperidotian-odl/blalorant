@@ -125,3 +125,10 @@ sheet or in the site). Typing the password into the code box on My Team opens a 
 player's growth rates, proficiency on all agents, Valley and Peak, in the 🪪 reports on every page. Ten wrong tries in
 15 minutes lock the commissioner login (not manager codes) for 15 minutes and ping the commissioner webhook. After
 pasting a new script version, redeploy the web app (Deploy > Manage deployments > edit > New version).
+
+## Site console: rebuild command
+
+The site's console (computers only) can start the site's GitHub job right away with `rebuild`. Once: make a fine-grained
+GitHub token (github.com > Settings > Developer settings > Fine-grained tokens) for the `blalorant` repo only, with
+**Actions: Read and write**, then **Managers > Set the GitHub token for site rebuilds…** and paste it. It stays in the
+script's properties. Sign in on the console with `login` and the commissioner password first.
