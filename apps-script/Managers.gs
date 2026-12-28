@@ -68,26 +68,54 @@ function hash(code) {
   return bytes.map(function (b) { return ((b + 256) % 256).toString(16).padStart(2, "0"); }).join("");
 }
 
-/** Makes a code like "RIVER-74-LANTERN-19". It is shown once; only its hash is saved. A new code replaces the old one. */
+/** Makes a code like "RIVER-74-LANTERN-19". It is shown once; only its hash is saved. A new code replaces the old one.
+ *  One small window (Peridot 12/28: the old prompt-then-alert was slow): pick the team from a list, press Make code, and the
+ *  code shows in the same window with a Copy button. The window stays open, so several codes can be made in a row. */
 function newCodeDialog() {
-  var ui = SpreadsheetApp.getUi(), r = ui.prompt("New manager code", "Team code (for example GHA):", ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  var team = r.getResponseText().trim().toUpperCase();
-  if (!teamRow(team)) { ui.alert("No team with the code " + team + " on the Teams tab."); return; }
-  var code = makeCode(team);
-  ui.alert("Code for " + team, code + "\n\nSend this to the manager privately. It is not saved anywhere, so copy it now.", ui.ButtonSet.OK);
+  var sh = SpreadsheetApp.getActive().getSheetByName("Teams"), last = sh ? sh.getLastRow() : 0;
+  var teams = last > 1 ? sh.getRange(2, 1, last - 1, 2).getValues().filter(function (r) { return String(r[0]).trim(); })
+    .map(function (r) { return [String(r[0]).trim().toUpperCase(), String(r[1] || "").trim()]; }) : [];
+  var t = HtmlService.createTemplate(NEW_CODE_HTML);
+  t.teams = JSON.stringify(teams).replace(/</g, "\\u003c");
+  SpreadsheetApp.getUi().showModalDialog(t.evaluate().setWidth(420).setHeight(250), "New manager code");
+}
+
+/** Called from the window: checks the team and saves the new code's hash. Returns the code. */
+function newCodeFor(team) {
+  team = String(team || "").trim().toUpperCase();
+  if (!team) throw new Error("Pick a team first.");
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { return makeCode(team); } finally { lock.releaseLock(); }
 }
 
 function makeCode(team) {
   var words = ["RIVER", "LANTERN", "COMET", "MAPLE", "EMBER", "ORBIT", "HARBOR", "QUARTZ", "TUNDRA", "VELVET", "CANYON", "MEADOW", "SPARK", "GLACIER", "THISTLE", "BEACON"];
   function w() { return words[Math.floor(Math.random() * words.length)]; }
   function n() { return String(10 + Math.floor(Math.random() * 90)); }
-  var code = w() + "-" + n() + "-" + w() + "-" + n();
-  var sh = SpreadsheetApp.getActive().getSheetByName("Managers"), rows = sh.getDataRange().getValues();
-  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === team) { sh.getRange(i + 1, 2).setValue(hash(code)); return code; }
-  sh.appendRow([team, hash(code), 0]);
+  var code = w() + "-" + n() + "-" + w() + "-" + n(), h = hash(code);
+  // Only column A is searched (no whole-tab read), and only one cell is written.
+  var sh = SpreadsheetApp.getActive().getSheetByName("Managers"), last = sh.getLastRow();
+  var hit = last > 1 ? sh.getRange(2, 1, last - 1, 1).createTextFinder(team).matchEntireCell(true).matchCase(false).findNext() : null;
+  if (hit) sh.getRange(hit.getRow(), 2).setValue(h); else sh.appendRow([team, h, 0]);
   return code;
 }
+
+var NEW_CODE_HTML = '<!DOCTYPE html><html><head><base target="_top"><style>' +
+  'body{font:14px Arial,sans-serif;margin:12px;color:#202124}select,button{font:inherit;padding:6px 10px}select{width:100%;margin:6px 0 10px}' +
+  '#code{font:bold 20px monospace;letter-spacing:1px;margin:10px 0 4px;user-select:all}#msg{color:#5f6368;font-size:12px;min-height:16px}.err{color:#c5221f!important}' +
+  '</style></head><body><label for="team">Team</label><select id="team"></select>' +
+  '<button id="go" onclick="go()">Make code</button> <button id="copy" onclick="copy()" style="display:none">Copy</button>' +
+  '<div id="code"></div><div id="msg"></div><script>' +
+  'var teams=<?!= teams ?>,sel=document.getElementById("team");' +
+  'teams.forEach(function(t){var o=document.createElement("option");o.value=t[0];o.textContent=t[0]+(t[1]?" · "+t[1]:"");sel.appendChild(o);});' +
+  'function $(i){return document.getElementById(i);}' +
+  'function go(){var b=$("go");b.disabled=true;$("copy").style.display="none";$("code").textContent="";$("msg").className="";$("msg").textContent="Making a code for "+sel.value+"…";' +
+  'google.script.run.withSuccessHandler(function(c){b.disabled=false;$("code").textContent=c;$("copy").style.display="";' +
+  '$("msg").textContent="Saved for "+sel.value+". Send it to the manager privately. It is not kept anywhere, so copy it now. The old code no longer works.";})' +
+  '.withFailureHandler(function(e){b.disabled=false;$("msg").className="err";$("msg").textContent=e.message||"That didn\'t work. Try again.";}).newCodeFor(sel.value);}' +
+  'function copy(){var r=document.createRange();r.selectNodeContents($("code"));var s=getSelection();s.removeAllRanges();s.addRange(r);' +
+  'try{document.execCommand("copy");$("copy").textContent="Copied";setTimeout(function(){$("copy").textContent="Copy";},1500);}catch(e){}}' +
+  '</script></body></html>';
 
 // ---------- web app ----------
 

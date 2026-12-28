@@ -20,8 +20,9 @@ holds the team code, a salted hash of the manager's code, and the team's balance
 
 ## Day to day
 
-- **New code:** Managers > New code for a team… and type the team code (for example `GHA`). The code is shown once;
-  send it to the manager privately. Making a new code replaces the old one.
+- **New code:** Managers > New code for a team… opens a small window. Pick the team, press **Make code**, and the code
+  shows there with a **Copy** button. It is shown once; send it to the manager privately. Making a new code replaces the
+  old one. The window stays open, so you can make several codes in a row.
 - **Currency:** the Balance column on the Managers tab. Change it by hand whenever you like.
 - **Shop:** the Items tab (Item, Price, Description).
 - **Growth rates:** read from the ODL Valorant Project sheet's Player Stats tab (the Combined Growth Rate column in each
