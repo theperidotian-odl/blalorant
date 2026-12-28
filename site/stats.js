@@ -1,5 +1,6 @@
 // Players (was Stats; Peridot 12/28). Opens on one table of every player in the league: their average R rating (as in the
-// box on Live once a map ends; 1.00 = average) over the maps that pass four filters, Agent, Map, Competition and Country.
+// box on Live once a map ends; 1.00 = average) over the maps that pass five filters, Agent, Map, Competition, Country and
+// Meta.
 // Each filter is a drop-down of on/off toggles holding every option there is (all on at first; All and None at the top).
 // Players with fewer than MIN_MAPS maps have no rank, players with no maps in the filters show –, and free agents always
 // show – and sit at the bottom. 20 players a page. "Top 10 by Agent" and "Teams & Maps" use the same filters. Ratings
@@ -89,11 +90,12 @@
       ag: new Filter("agent", "Agent", ags, function (a) { return '<span class="agent-chip" style="' + C.agentStyle(a) + '">' + esc(a) + "</span>"; }),
       mp: new Filter("map", "Map", Object.keys(maps).sort()),
       cp: new Filter("comp", "Competition", Object.keys(comps).sort(function (a, b) { return (a.indexOf("Season 0|") === 0 ? 0 : 1) - (b.indexOf("Season 0|") === 0 ? 0 : 1) || a.localeCompare(b); })),
-      ct: new Filter("country", "Country", Object.keys(nats).sort())
+      ct: new Filter("country", "Country", Object.keys(nats).sort()),
+      mt: new Filter("meta", "Meta", metaList())
     };
     F.ag.text = function (a) { return esc(a); };
     F.cp.show = function (k) { return esc(compLabel(k)); }; F.cp.text = function (k) { return esc(compLabel(k)); };
-    F.list = [F.ag, F.mp, F.cp, F.ct];
+    F.list = [F.ag, F.mp, F.cp, F.ct, F.mt];
     // Saved in this tab, and in the address (only filters that aren't All), so a filtered table can be shared.
     try { var saved = JSON.parse(sessionStorage.getItem(FKEY) || "{}"); F.list.forEach(function (f) { (saved[f.key] || []).forEach(function (o) { f.off[o] = 1; }); }); } catch (e) {}
     var q = new URLSearchParams(location.search);
@@ -123,10 +125,14 @@
 
   // ---------- player ratings ----------
   // players: [{n, t, r: {map: {agent: [sum, maps]}}}], added up over the ticked competitions.
+  // Metas (Peridot 12/28): the comps in play, named Meta #01, #02, …; a match belongs to the meta it was played in.
+  function metaList() { var l = (ratingsData && ratingsData.metas) || []; return l.length ? l.slice() : ["Meta #01"]; }
+  function metaOf(m) { return m.meta || metaList()[metaList().length - 1]; }
   function pooled() {
-    var rs = ratingsData && ratingsData.comps, out = {};
+    var bm = ratingsData && ratingsData.byMeta, rs = bm || (ratingsData && ratingsData.comps), out = {};
     if (!rs) return (ratingsData && ratingsData.players) || [];
-    F.cp.onList().forEach(function (k) {
+    // byMeta keys are "meta|season|competition"; older files have only "season|competition" (all one meta).
+    Object.keys(rs).filter(function (k) { if (!bm) return F.cp.on(k); var i = k.indexOf("|"); return F.mt.on(k.slice(0, i)) && F.cp.on(k.slice(i + 1)); }).forEach(function (k) {
       (rs[k] || []).forEach(function (p) {
         var o = out[p.n] || (out[p.n] = { n: p.n, t: p.t, r: {} });
         Object.keys(p.r).forEach(function (m) { Object.keys(p.r[m]).forEach(function (a) { var c = ((o.r[m] = o.r[m] || {})[a] = o.r[m][a] || [0, 0]); c[0] += p.r[m][a][0]; c[1] += p.r[m][a][1]; }); });
@@ -230,9 +236,9 @@
     return c ? [s, c] : null;
   }
   function teamsView() {
-    var ms = all.filter(function (m) { return F.cp.on(seasonOf(m) + "|" + compOf(m)); });
-    return '<p class="muted small">Competition picks the matches. Team records count every map; Map and Agent filter the Maps and Agents tables. Country doesn’t apply here.</p>' +
-      matchStats(ms, F.cp.onList().length > 1, F);
+    var ms = all.filter(function (m) { return F.cp.on(seasonOf(m) + "|" + compOf(m)) && F.mt.on(metaOf(m)); });
+    return '<p class="muted small">Competition and Meta pick the matches. Team records count every map; Map and Agent filter the Maps and Agents tables. Country doesn’t apply here.</p>' +
+      matchStats(ms, F.cp.onList().length > 1 || F.mt.onList().length > 1, F);
   }
 
   // ---------- sorting ----------
