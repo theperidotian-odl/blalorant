@@ -64,6 +64,15 @@ export function seasonOf(m: Pick<LiveMatch, "comp" | "nat">): string {
   return SEASONS.find(([, rs]) => rs.some((r) => r.test(c)))?.[0] ?? c;
 }
 
+/** Metas (Peridot 12/28): each a name and when it started (ms). A match belongs to the latest meta that started at or before
+ *  its start. Everything played so far is Meta #01. To start a new meta, add a line here with its start time. */
+export const METAS: [string, number][] = [["Meta #01", 0]];
+export function metaOf(m: Pick<LiveMatch, "s">): string {
+  let name = METAS[0]![0];
+  for (const [n, from] of METAS) if ((m.s ?? 0) >= from) name = n;
+  return name;
+}
+
 /** ratings.json: official (frozen) plus exhibitions, with each player's current team; also split by season. National team
  *  matches are only in their own seasons, where each player's team is their national team. */
 export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (player: string) => string, nationOf: (player: string) => string = () => "") {
@@ -72,7 +81,12 @@ export function ratingsFile(official: LiveMatch[], exh: ExhRatings, teamOf: (pla
   const national = new Set(official.filter((m) => m.nat).map(seasonOf));
   const list = (x: RatingSums, of = teamOf) => Object.keys(x).sort().map((n) => ({ n, t: of(n), r: x[n]! }));
   const bySeason: Record<string, RatingSums> = {}, byComp: Record<string, RatingSums> = {};
-  official.forEach((m) => { addMatch((bySeason[seasonOf(m)] ??= {}), m); addMatch((byComp[`${seasonOf(m)}|${m.comp || "Other matches"}`] ??= {}), m); });
+  const byMeta: Record<string, RatingSums> = {}; // "meta|season|competition", for the Meta filter on Players
+  official.forEach((m) => {
+    addMatch((bySeason[seasonOf(m)] ??= {}), m); addMatch((byComp[`${seasonOf(m)}|${m.comp || "Other matches"}`] ??= {}), m);
+    addMatch((byMeta[`${metaOf(m)}|${seasonOf(m)}|${m.comp || "Other matches"}`] ??= {}), m);
+  });
   const out = (x: Record<string, RatingSums>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, list(v, national.has(k.split("|")[0]!) ? nationOf : teamOf)]));
-  return { players: list(p), seasons: out(bySeason), comps: out(byComp) };
+  const outMeta = Object.fromEntries(Object.entries(byMeta).map(([k, v]) => [k, list(v, national.has(k.split("|")[1]!) ? nationOf : teamOf)]));
+  return { players: list(p), seasons: out(bySeason), comps: out(byComp), metas: METAS.map(([n]) => n), byMeta: outMeta };
 }

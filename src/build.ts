@@ -26,7 +26,7 @@ import { planFor, rosterOf } from "./engine/match.js";
 import { exhibitionField, exhibitions, officialMatches, readFrozen, scheduleFromSheet } from "./league.js";
 import { hideStats, scramble, type LiveMatch } from "./live.js";
 import { higherSeed } from "./elo.js";
-import { ratingsFile, readExh, seasonOf } from "./ratings.js";
+import { metaOf, ratingsFile, readExh, seasonOf } from "./ratings.js";
 import { readNames, renameMap } from "./names.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
 import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBracket } from "./saturnalia.js";
@@ -222,7 +222,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("meta.json", { maps: league.maps, comps: league.comps.map((c) => ({ map: c.map, name: c.name, agents: c.agents })), agents: metaAgents(league).map(([a]) => a) });
   put("rosters.json", { meta: metaAgents(league), comps: league.comps.length, teams: rosters(teams, league, scoutAll), ...(league.nations ? { nations: rosters(everyone.filter((t) => t.national && league.nations!.some((n) => n.listed && n.team.id === t.id)), league, scoutAll) } : {}), freeAgents: freeAgents(league) });
   writeFileSync(join(out, "data/live.dat"), scramble({ v: 1, built: now, matches: live.map(pub) }) + "\n");
-  put("data/results.json", { built: now, matches: finished.map((m) => ({ ...pub(m), season: seasonOf(m) })) });
+  put("data/results.json", { built: now, matches: finished.map((m) => ({ ...pub(m), season: seasonOf(m), meta: metaOf(m) })) });
   // Match history: every finished official match and every kept exhibition (plus any finished since the job last ran).
   const allKept = keptExhibitions(), keptK = new Set(allKept.map((m) => m.k)), kept = allKept.filter((m) => !hidden(m));
   const recent = exh.filter((m) => m.e <= now && !keptK.has(m.k) && m.s >= HISTORY_FROM && !hidden(m)).map(hideStats);
