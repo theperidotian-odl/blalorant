@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { LiveMap, LiveMatch } from "./live.js";
+import { readMetas } from "./metas.js";
 
 /** player -> map -> agent -> [sum of ratings, maps] */
 export type RatingSums = Record<string, Record<string, Record<string, [number, number]>>>;
@@ -65,8 +66,8 @@ export function seasonOf(m: Pick<LiveMatch, "comp" | "nat">): string {
 }
 
 /** Metas (Peridot 12/28): each a name and when it started (ms). A match belongs to the latest meta that started at or before
- *  its start. Everything played so far is Meta #01. To start a new meta, add a line here with its start time. */
-export const METAS: [string, number][] = [["Meta #01", 0]];
+ *  its start. Meta #01 is everything before the first meta shuffle; later metas come from data/metas.json (src/shuffle.ts). */
+export const METAS: [string, number][] = [["Meta #01", 0], ...readMetas()];
 export function metaOf(m: Pick<LiveMatch, "s">): string {
   let name = METAS[0]![0];
   for (const [n, from] of METAS) if ((m.s ?? 0) >= from) name = n;

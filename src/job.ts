@@ -20,6 +20,7 @@ import { recordRolls } from "./rolls.js";
 import { recordLedger } from "./ledger.js";
 import { checkEquipment } from "./items.js";
 import { runLevelUps } from "./levels.js";
+import { runShuffles } from "./shuffle.js";
 import { checkNations, withNations } from "./nationals.js";
 
 const HOUR = 3600_000;
@@ -66,6 +67,8 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   // Level-ups come after the locks and results above, so a match in progress keeps the numbers it started with.
   let notices = false;
   try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
+  // Meta shuffles (Meta Shuffles tab) come after the locks too: a match that has locked keeps the comps it started with.
+  try { if (await runShuffles(sheet, now, warnings)) notices = true; } catch (e) { warnings.push(`Meta Shuffles tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkNations(sheet, league, teams); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,

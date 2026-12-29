@@ -30,7 +30,9 @@ export interface ResultPost {
   veto?: [number, string, string][];
 }
 /** Map emoji (Peridot 12/22). */
-export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕", Sunset: "🌇", Bind: "🏜\uFE0F", Summit: "🏔\uFE0F", Corrode: "🧂", Abyss: "🕳\uFE0F" };
+export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕", Sunset: "🌇", Bind: "🏜\uFE0F", Summit: "🏔\uFE0F", Corrode: "🧂", Abyss: "🕳\uFE0F",
+  // Claude's picks for maps not yet in the pool (12/29, open question for Peridot).
+  Ascent: "🏛\uFE0F", Split: "🏙\uFE0F", Icebox: "🧊", Breeze: "🏝\uFE0F", Fracture: "⚡", Pearl: "🦪" };
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? MAP_EMOJI[m] + " " : "") + m;
 export interface PostRating { name: string; avg: number; maps: (number | null)[] }
 /** A plain message with a time, e.g. the text of a level-up. */
