@@ -7,7 +7,8 @@
 //   whose Status starts with "Done" is never run again.
 //
 // How a shuffle is rolled (all odds, see the constants below):
-// 1. Hard nerf: an agent in more than NERF_SHARE of all comps has a NERF_CHANCE chance of leaving every comp.
+// 1. Hard nerf: an agent in more than NERF_SHARE of all comps has a NERF_CHANCE chance of leaving every comp, and otherwise a
+//    HOLD_CHANCE chance of staying in favour (kept in its comps, drawn often).
 // 2. MAPS_OUT random maps leave the pool; as many official maps that are not in the pool come in, each with COMPS_PER_MAP
 //    freshly rolled comps.
 // 3. Every comp of the maps that stay swaps 0, 1 or 2 agents (SWAP_ODDS). The agent that leaves is drawn by how many comps it
@@ -32,6 +33,9 @@ export const SHUFFLE_TAB = "Meta Shuffles";
 export const OFFICIAL_MAPS = ["Bind", "Haven", "Split", "Ascent", "Icebox", "Breeze", "Fracture", "Pearl", "Lotus", "Sunset", "Abyss", "Corrode", "Summit"];
 export const MAPS_OUT = 2, COMPS_PER_MAP = 3;
 export const NERF_SHARE = 0.5, NERF_CHANCE = 0.1;
+/** An agent over NERF_SHARE that isn't nerfed can stay in favour instead (Peridot 12/29: popular agents can stay popular):
+ *  then it is almost never swapped out (HOLD_LEAVE) and is drawn as if it were in no comps. */
+export const HOLD_CHANCE = 0.1, HOLD_LEAVE = 0.05;
 export const SWAP_ODDS: [number, number][] = [[0, 25], [1, 60], [2, 15]];
 export const LEAVE_POWER = 1.5, LAST_COMP = 0.03, RARITY = 1.5;
 /** By how many agents of the same role the comp already has: 0, 1, 2 or more. */
@@ -50,7 +54,7 @@ function draw<T>(rng: Rng, items: [T, number][]): T {
 }
 
 export interface Shuffle {
-  comps: Comp[]; out: string[]; in: string[]; nerfed: string[];
+  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[];
   /** Comps each agent is in, before and after. */
   before: Record<string, number>; after: Record<string, number>;
 }
@@ -66,6 +70,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   const before = counts(current), total = current.length;
   const pool = [...new Set(current.map((c) => c.map))];
   const nerfed = AGENTS.filter((a) => before[a]! > total * NERF_SHARE && rng() < NERF_CHANCE);
+  const held: string[] = AGENTS.filter((a) => before[a]! > total * NERF_SHARE && !nerfed.includes(a) && rng() < HOLD_CHANCE);
   const reserve = OFFICIAL_MAPS.filter((m) => !pool.includes(m));
   const out: string[] = [], left = pool.slice();
   for (let i = 0; i < Math.min(MAPS_OUT, reserve.length, pool.length); i++) out.push(left.splice(Math.floor(rng() * left.length), 1)[0]!);
@@ -81,7 +86,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
       const same = agents.filter((y) => ROLE[y] === r).length;
       return [r, ROLE_FACTOR[Math.min(same, ROLE_FACTOR.length - 1)]!] as [string, number];
     }));
-    const a = draw(rng, open(role).map((x) => [x, 1 / (1 + use[x]!) ** RARITY] as [string, number]));
+    const a = draw(rng, open(role).map((x) => [x, 1 / (1 + (held.includes(x) ? 0 : use[x]!)) ** RARITY] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
@@ -91,7 +96,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     const k = draw(rng, SWAP_ODDS);
     const swapped: string[] = [];
     for (let i = 0; i < k; i++) {
-      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (use[x] === 1 ? LAST_COMP : 1)] as [string, number]));
+      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (use[x] === 1 ? LAST_COMP : 1) * (held.includes(x) ? HOLD_LEAVE : 1)] as [string, number]));
       drop(c.agents, a); swapped.push(bring(c.agents));
     }
   }
@@ -103,7 +108,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   // The Comps tab's agent order: by role (Duelist, Initiator, Controller, Sentinel), then the Players tab order.
   const order = (a: string) => ROLES.indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
   for (const c of comps) c.agents.sort((a, b) => order(a) - order(b));
-  return { comps, out, in: inn, nerfed, before, after: counts(comps) };
+  return { comps, out, in: inn, nerfed, held, before, after: counts(comps) };
 }
 
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? `${MAP_EMOJI[m]} ${m}` : m);
