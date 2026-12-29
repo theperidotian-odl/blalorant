@@ -12,8 +12,9 @@
 //    freshly rolled comps.
 // 3. Every comp of the maps that stay swaps 0, 1 or 2 agents (SWAP_ODDS). The agent that leaves is drawn by how many comps it
 //    is in (popular agents leave most); an agent's last comp is almost never taken (LAST_COMP).
-// 4. Every agent that comes in (swaps, nerfs and the new maps' comps) is drawn by 1 / (1 + comps it is in)^RARITY, times a
-//    role factor that bends each comp toward one Duelist, Initiator, Controller and Sentinel (ROLE_FACTOR).
+// 4. Every agent that comes in (swaps, nerfs and the new maps' comps) is drawn in two steps (Peridot 12/29): first its role,
+//    by a role factor that bends each comp toward one Duelist, Initiator, Controller and Sentinel (ROLE_FACTOR), then the
+//    agent within that role, by 1 / (1 + comps it is in)^RARITY.
 // Players do not change: their proficiency stays as it is.
 import { writeFileSync } from "node:fs";
 import { METAS_FILE, readMetas } from "./metas.js";
@@ -36,6 +37,7 @@ export const LEAVE_POWER = 1.5, LAST_COMP = 0.03, RARITY = 1.5;
 /** By how many agents of the same role the comp already has: 0, 1, 2 or more. */
 export const ROLE_FACTOR = [1, 0.08, 0.01];
 
+export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
 export const ROLE: Record<string, string> = Object.fromEntries(
   Object.entries(SUBROLES).flatMap(([sub, agents]) => agents.map((a) => [a, sub.split(" ").pop()!])));
@@ -73,10 +75,13 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   const comps = current.filter((c) => !out.includes(c.map)).map((c) => ({ ...c, agents: c.agents.slice() }));
   const use = counts(comps);
   const bring = (agents: string[]): string => {
-    const a = draw(rng, AGENTS.filter((x) => !agents.includes(x) && !nerfed.includes(x)).map((x) => {
-      const same = agents.filter((y) => ROLE[y] === ROLE[x]).length;
-      return [x, ROLE_FACTOR[Math.min(same, ROLE_FACTOR.length - 1)]! / (1 + use[x]!) ** RARITY] as [string, number];
+    // First the role (Peridot 12/29), so a role with more agents isn't drawn more often; then the agent within it.
+    const open = (r: string) => AGENTS.filter((x) => ROLE[x] === r && !agents.includes(x) && !nerfed.includes(x));
+    const role = draw(rng, ROLES.filter((r) => open(r).length).map((r) => {
+      const same = agents.filter((y) => ROLE[y] === r).length;
+      return [r, ROLE_FACTOR[Math.min(same, ROLE_FACTOR.length - 1)]!] as [string, number];
     }));
+    const a = draw(rng, open(role).map((x) => [x, 1 / (1 + use[x]!) ** RARITY] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
@@ -96,7 +101,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     comps.push({ map: m, name: `Comp ${i + 1}`, agents });
   }
   // The Comps tab's agent order: by role (Duelist, Initiator, Controller, Sentinel), then the Players tab order.
-  const order = (a: string) => ["Duelist", "Initiator", "Controller", "Sentinel"].indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
+  const order = (a: string) => ROLES.indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
   for (const c of comps) c.agents.sort((a, b) => order(a) - order(b));
   return { comps, out, in: inn, nerfed, before, after: counts(comps) };
 }
