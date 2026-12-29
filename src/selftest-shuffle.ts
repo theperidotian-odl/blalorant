@@ -38,7 +38,7 @@ for (let i = 0; i < N; i++) {
 }
 console.log(`Neon out of the meta in ${(100 * neonGone / N).toFixed(1)}% of shuffles, ${(neonSum / N).toFixed(1)} comps on average; ${(missing / N).toFixed(1)} of 21 comps miss a role`);
 assert.ok(neonGone / N > 0.05 && neonGone / N < 0.15, "Neon drops out about 1 shuffle in 10 (the nerf)");
-assert.ok(missing / N < 5, "most comps have one of each role");
+assert.ok(missing / N > 3 && missing / N < 7, "about 1 comp in 4 misses a role, as in VCT (24%)");
 
 // The teaser names maps, never comps.
 const s0 = rollShuffle(comps, makeRng("post"));

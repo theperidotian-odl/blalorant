@@ -11,10 +11,10 @@
 //    HOLD_CHANCE chance of staying in favour (kept in its comps, drawn often).
 // 2. MAPS_OUT random maps leave the pool; as many official maps that are not in the pool come in, each with COMPS_PER_MAP
 //    freshly rolled comps.
-// 3. Every comp of the maps that stay swaps 0, 1 or 2 agents (SWAP_ODDS). The agent that leaves is drawn by how many comps it
+// 3. Every comp of the maps that stay swaps agents at the pace of a random real VCT step (VCT_STEP_SLOTS). The agent that leaves is drawn by how many comps it
 //    is in (popular agents leave most); an agent's last comp is almost never taken (LAST_COMP).
 // 4. Every agent that comes in (swaps, nerfs and the new maps' comps) is drawn in two steps (Peridot 12/29): first its role,
-//    by a role factor that bends each comp toward one Duelist, Initiator, Controller and Sentinel (ROLE_FACTOR), then the
+//    by how often VCT teams played the role shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the
 //    agent within that role, by 1 / (1 + comps it is in)^RARITY.
 // Players do not change: their proficiency stays as it is.
 import { writeFileSync } from "node:fs";
@@ -36,10 +36,18 @@ export const NERF_SHARE = 0.5, NERF_CHANCE = 0.1;
 /** An agent over NERF_SHARE that isn't nerfed can stay in favour instead (Peridot 12/29: popular agents can stay popular):
  *  then it is almost never swapped out (HOLD_LEAVE) and is drawn as if it were in no comps. */
 export const HOLD_CHANCE = 0.1, HOLD_LEAVE = 0.05;
-export const SWAP_ODDS: [number, number][] = [[0, 25], [1, 60], [2, 15]];
+/** VCT data (Peridot's "VCT comp counts" sheet, 9,170 team comps from 51 events, 2023-2026), tab Phase turnover: the share
+ *  of agent slots that changed at each of the 21 steps from one phase to the next. Each shuffle takes one step at random as
+ *  its pace: every slot of a kept comp is swapped with that chance (at most MAX_SWAPS per comp). */
+export const VCT_STEP_SLOTS = [13.1, 11.4, 11.3, 24.4, 9.4, 9.1, 5.7, 16.9, 11.8, 24.7, 22.9, 15.3, 29.4, 9, 13.5, 24, 12.5, 26.7, 21.1, 21.8, 18.4];
+export const MAX_SWAPS = 3;
+/** VCT data, tab All comps: how often each role shape (Duelists-Initiators-Controllers-Sentinels) was played, of 9,170. Every
+ *  comp the shuffle makes or changes lands on one of these shapes, with these odds: about 3 in 4 have one of each role. */
+export const VCT_SHAPES: [string, number][] = [
+  ["1211", 2558], ["1121", 2063], ["2111", 1715], ["2120", 1110], ["1220", 862], ["1112", 605], ["0221", 73], ["2210", 46],
+  ["1310", 28], ["0212", 28], ["1130", 18], ["0122", 18], ["0113", 18], ["2012", 9], ["3110", 9], ["0230", 9],
+];
 export const LEAVE_POWER = 1.5, LAST_COMP = 0.03, RARITY = 1.5;
-/** By how many agents of the same role the comp already has: 0, 1, 2 or more. */
-export const ROLE_FACTOR = [1, 0.08, 0.01];
 
 export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
@@ -54,7 +62,7 @@ function draw<T>(rng: Rng, items: [T, number][]): T {
 }
 
 export interface Shuffle {
-  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[];
+  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[]; /** The VCT step pace used (share of slots). */ pace: number;
   /** Comps each agent is in, before and after. */
   before: Record<string, number>; after: Record<string, number>;
 }
@@ -79,21 +87,28 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
 
   const comps = current.filter((c) => !out.includes(c.map)).map((c) => ({ ...c, agents: c.agents.slice() }));
   const use = counts(comps);
-  const bring = (agents: string[]): string => {
-    // First the role (Peridot 12/29), so a role with more agents isn't drawn more often; then the agent within it.
-    const open = (r: string) => AGENTS.filter((x) => ROLE[x] === r && !agents.includes(x) && !nerfed.includes(x));
-    const role = draw(rng, ROLES.filter((r) => open(r).length).map((r) => {
-      const same = agents.filter((y) => ROLE[y] === r).length;
-      return [r, ROLE_FACTOR[Math.min(same, ROLE_FACTOR.length - 1)]!] as [string, number];
-    }));
-    const a = draw(rng, open(role).map((x) => [x, 1 / (1 + (held.includes(x) ? 0 : use[x]!)) ** RARITY] as [string, number]));
+  const shapeOf = (agents: string[]) => ROLES.map((r) => agents.filter((a) => ROLE[a] === r).length);
+  const pick = (agents: string[], role: string): string => {
+    const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x) && !nerfed.includes(x));
+    const a = draw(rng, open.map((x) => [x, 1 / (1 + (held.includes(x) ? 0 : use[x]!)) ** RARITY] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
+  // First the role (Peridot 12/29), so a role with more agents isn't drawn more often; then the agent within it. The role is
+  // drawn by how often VCT teams played the shapes it leads to.
+  const bring = (agents: string[]): string => {
+    const have = shapeOf(agents);
+    const role = draw(rng, ROLES.map((r, i) => [r, VCT_SHAPES.reduce((sum, [sh, n]) =>
+      sum + ([...sh].every((d, j) => +d >= have[j]! + (j === i ? 1 : 0)) ? n : 0), 0) + 1e-6] as [string, number]));
+    return pick(agents, role);
+  };
   const drop = (agents: string[], a: string) => { agents.splice(agents.indexOf(a), 1); use[a]!--; };
   for (const c of comps) for (const a of nerfed) if (c.agents.includes(a)) { drop(c.agents, a); bring(c.agents); }
+  const pace = VCT_STEP_SLOTS[Math.floor(rng() * VCT_STEP_SLOTS.length)]! / 100;
   for (const c of comps) {
-    const k = draw(rng, SWAP_ODDS);
+    let k = 0;
+    for (let i = 0; i < 5; i++) if (rng() < pace) k++;
+    k = Math.min(k, MAX_SWAPS);
     const swapped: string[] = [];
     for (let i = 0; i < k; i++) {
       const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (use[x] === 1 ? LAST_COMP : 1) * (held.includes(x) ? HOLD_LEAVE : 1)] as [string, number]));
@@ -101,14 +116,14 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     }
   }
   for (const m of inn) for (let i = 0; i < COMPS_PER_MAP; i++) {
-    const agents: string[] = [];
-    for (let j = 0; j < 5; j++) bring(agents);
+    const agents: string[] = [], shape = draw(rng, VCT_SHAPES);
+    [...shape].forEach((d, j) => { for (let n = 0; n < +d; n++) pick(agents, ROLES[j]!); });
     comps.push({ map: m, name: `Comp ${i + 1}`, agents });
   }
   // The Comps tab's agent order: by role (Duelist, Initiator, Controller, Sentinel), then the Players tab order.
   const order = (a: string) => ROLES.indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
   for (const c of comps) c.agents.sort((a, b) => order(a) - order(b));
-  return { comps, out, in: inn, nerfed, held, before, after: counts(comps) };
+  return { comps, out, in: inn, nerfed, held, pace, before, after: counts(comps) };
 }
 
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? `${MAP_EMOJI[m]} ${m}` : m);
