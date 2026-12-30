@@ -12,7 +12,7 @@ const result = (id: string, a: string, b: string, maps: [number, number][]) => {
   const wins = [0, 1].map((i) => maps.filter((x) => x[i]! > x[1 - i]!).length) as [number, number];
   res.set(id, { k: id, s: 0, e: 0, t1: { id: a, n: a }, t2: { id: b, n: b }, w: wins[0] > wins[1] ? 1 : 2, wins, m: maps.map((sc) => ({ sc })) } as unknown as LiveMatch);
 };
-const ROUNDS = [[[0, 3], [1, 2]], [[0, 2], [1, 3]], [[0, 1], [2, 3]]];
+const ROUNDS: [number, number][][] = [[[0, 3], [1, 2]], [[0, 2], [1, 3]], [[0, 1], [2, 3]]];
 for (const [g, ts] of Object.entries(G)) ROUNDS.forEach((rd, ri) => rd.forEach(([x, y], j) => {
   const id = `OLY-${g}${ri + 1}-${j + 1}`;
   sched.push({ id, start: easternToMs(2027, 1, 6 + 4 * ri, 8 + j, 0), comp: "Olympics", stage: `Group ${g}, game ${ri + 1}`, t1: t(ts[x]!), t2: t(ts[y]!), bo: 3 });
