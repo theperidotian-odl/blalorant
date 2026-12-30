@@ -41,11 +41,13 @@ export const HOLD_CHANCE = 0.1, HOLD_LEAVE = 0.05;
  *  its pace: every slot of a kept comp is swapped with that chance (at most MAX_SWAPS per comp). */
 export const VCT_STEP_SLOTS = [13.1, 11.4, 11.3, 24.4, 9.4, 9.1, 5.7, 16.9, 11.8, 24.7, 22.9, 15.3, 29.4, 9, 13.5, 24, 12.5, 26.7, 21.1, 21.8, 18.4];
 export const MAX_SWAPS = 3;
-/** VCT data, tab All comps: how often each role shape (Duelists-Initiators-Controllers-Sentinels) was played, of 9,170. Every
- *  comp the shuffle makes or changes lands on one of these shapes, with these odds: about 3 in 4 have one of each role. */
+/** VCT data, tab All comps: how often each role shape (Duelists-Initiators-Controllers-Sentinels) was played, per 10,000,
+ *  with 2023, 2024, 2025 and 2026 counting equally (Peridot 12/30; 2026 alone has a third of the comps). Every comp the shuffle
+ *  makes or changes lands on one of these shapes, with these odds: about 77% have one of each role, 21% have no Sentinel. */
 export const VCT_SHAPES: [string, number][] = [
-  ["1211", 2558], ["1121", 2063], ["2111", 1715], ["2120", 1110], ["1220", 862], ["1112", 605], ["0221", 73], ["2210", 46],
-  ["1310", 28], ["0212", 28], ["1130", 18], ["0122", 18], ["0113", 18], ["2012", 9], ["3110", 9], ["0230", 9],
+  ["1211", 3135], ["1121", 2382], ["2111", 1541], ["2120", 1060], ["1220", 953], ["1112", 620], ["0221", 92], ["2210", 49],
+  ["0212", 33], ["1310", 28], ["1130", 24], ["0122", 23], ["2012", 21], ["0113", 12], ["3110", 8], ["0230", 7], ["0311", 6],
+  ["3020", 3], ["1022", 3], ["0320", 1],
 ];
 export const LEAVE_POWER = 1.5, LAST_COMP = 0.03, RARITY = 1.5;
 
