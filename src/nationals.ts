@@ -107,11 +107,25 @@ export function nationStatus(n: Nation, clubs: BrandTeam[]): string {
   return out.join(" · ");
 }
 
-/** Fills in the tab's Status column, writing only when something changed. */
-export async function checkNations(sheet: SheetsApi, league: League, clubs: BrandTeam[]): Promise<boolean> {
+/** Fills in the tab's Status column, writing only when something changed. Also writes a pick saved under a player's
+ *  old name (`renames`: old name -> current name) back as the current name, since My Team's script only knows current
+ *  names (Peridot 12/30). */
+export async function checkNations(sheet: SheetsApi, league: League, clubs: BrandTeam[], renames: Map<string, string> = new Map()): Promise<boolean> {
   if (!league.nations) return false;
   const rows = await sheet.getValues(`'${NATIONS_TAB}'!A1:Z200`), h = (rows[0] ?? []).map(norm), cS = h.indexOf("status"), cC = h.indexOf("code");
   if (cS < 0 || cC < 0 || cS > 25) return false;
+  const cPicks = h.map((x, i) => (/^player \d+$/.test(x) && i <= 25 ? i : -1)).filter((i) => i >= 0);
+  for (let r = 1; r < rows.length; r++) {
+    const n = league.nations.find((x) => x.team.id === (rows[r]![cC] ?? "").trim());
+    if (!n) continue;
+    for (const c of cPicks) {
+      const v = (rows[r]![c] ?? "").trim(), cur = renames.get(v);
+      if (v && cur && !n.pool.some((p) => norm(p) === norm(v)) && n.pool.includes(cur)) {
+        await sheet.setValues(`'${NATIONS_TAB}'!${String.fromCharCode(65 + c)}${r + 1}`, [[cur]]);
+        rows[r]![c] = cur;
+      }
+    }
+  }
   const want = rows.slice(1).map((r) => { const n = league.nations!.find((x) => x.team.id === (r[cC] ?? "").trim()); return n ? nationStatus(n, clubs) : (r[cC] ?? "").trim() ? "Problem: this row needs a nation, and a code and name no other row has" : ""; });
   if (!want.length || want.every((s, i) => (rows[i + 1]![cS] ?? "") === s)) return false;
   await sheet.setValues(`'${NATIONS_TAB}'!${String.fromCharCode(65 + cS)}2`, want.map((s) => [s]));
