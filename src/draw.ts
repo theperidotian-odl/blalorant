@@ -33,8 +33,9 @@ export function parseDraw(text: string): Ball[][] {
  *  side by side never join into a flag. Anything not a single letter stays as typed. */
 export const groupLabel = (g: string) => /^[A-Z]$/.test(g) ? String.fromCodePoint(0x1f1e6 + g.charCodeAt(0) - 65) + "\u200B" : g;
 
-export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) => string = () => ""): string[] {
-  const lbl = (t: string) => (emoji(t) ? `${emoji(t)} ${t}` : t);
+/** Manager names (Peridot 12/30) follow each nation in brackets, e.g. "🇯🇵 Japan (TheCatsMeow)"; NPC nations get none. */
+export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) => string = () => "", manager: (team: string) => string = () => ""): string[] {
+  const lbl = (t: string) => (emoji(t) ? `${emoji(t)} ${t}` : t) + (manager(t) ? ` (${manager(t)})` : "");
   const all = pots.flat(), groups = [...new Set(all.map((b) => b.group))].sort();
   const size = (g: string) => all.filter((b) => b.group === g).length;
   const sizes = [...new Set(groups.map(size))];
@@ -56,22 +57,23 @@ export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) =
   return posts;
 }
 
-async function emojiFromSheet(): Promise<(team: string) => string> {
+async function nationsFromSheet(): Promise<{ emoji: (team: string) => string; manager: (team: string) => string }> {
   const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "";
-  if (!raw) { console.log("::warning::No sheet access; posting without flags."); return () => ""; }
+  if (!raw) { console.log("::warning::No sheet access; posting without flags or managers."); return { emoji: () => "", manager: () => "" }; }
   const sheet = new GoogleSheetsApi(sheetIdFrom(process.env.COMMAND_CENTER_SHEET_ID ?? ""), parseServiceAccountKey(raw));
   const rows = parseNations(await sheet.getValues(`'${NATIONS_TAB}'!A1:Z200`));
-  const by = new Map(rows.map((n) => [n.team.name.trim().toLowerCase(), n.team.emoji]));
-  return (t) => by.get(t.trim().toLowerCase()) ?? "";
+  const by = new Map(rows.map((n) => [n.team.name.trim().toLowerCase(), n.team]));
+  const get = (t: string) => by.get(t.trim().toLowerCase());
+  return { emoji: (t) => get(t)?.emoji ?? "", manager: (t) => { const m = get(t)?.manager?.trim() ?? ""; return /^npc$/i.test(m) ? "" : m; } };
 }
 
 async function main(): Promise<void> {
   const dry = process.argv.includes("--dry-run");
   const pots = parseDraw(process.env.DRAW ?? "");
-  const emoji = await emojiFromSheet();
+  const { emoji, manager } = await nationsFromSheet();
   const missing = pots.flat().filter((b) => !emoji(b.team)).map((b) => b.team);
   if (missing.length) console.log(`::warning::No emoji on the ${NATIONS_TAB} tab for: ${missing.join(", ")}`);
-  const posts = drawPosts((process.env.DRAW_TITLE ?? "").trim() || "Olympics", pots, emoji);
+  const posts = drawPosts((process.env.DRAW_TITLE ?? "").trim() || "Olympics", pots, emoji, manager);
   if (dry) { console.log(posts.join("\n\n-----\n")); console.log(`\n${posts.length} posts; nothing sent.`); return; }
   const url = process.env.DISCORD_WEBHOOK_URL ?? "";
   if (!url) throw new Error("DISCORD_WEBHOOK_URL is not set; nothing was posted.");
