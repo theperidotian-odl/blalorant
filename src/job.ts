@@ -15,7 +15,7 @@ import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./lock
 import { exhibitionWinShare, withBracket } from "./saturnalia.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
-import { readNames, trackNames, writeNames } from "./names.js";
+import { readNames, renameMap, trackNames, writeNames } from "./names.js";
 import { recordRolls } from "./rolls.js";
 import { recordLedger } from "./ledger.js";
 import { checkEquipment } from "./items.js";
@@ -67,7 +67,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   let notices = false;
   try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
-  try { await checkNations(sheet, league, teams); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await checkNations(sheet, league, teams, renameMap(names, packRows)); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).
