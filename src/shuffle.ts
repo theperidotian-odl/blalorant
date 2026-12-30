@@ -6,16 +6,17 @@
 //   When: when the new meta starts. Meta: its name (blank = the next number, "Meta #02"...). The job fills in Status; a row
 //   whose Status starts with "Done" is never run again.
 //
-// How a shuffle is rolled (all odds, see the constants below):
-// 1. Hard nerf: an agent in more than NERF_SHARE of all comps has a NERF_CHANCE chance of leaving every comp, and otherwise a
-//    HOLD_CHANCE chance of staying in favour (kept in its comps, drawn often).
+// Agent strength (Peridot 12/30): every agent has a hidden strength from 0 to 100 on the hidden Agent Strength tab, one column
+// per meta. It starts at the agent's VCT pick rate (src/vct-data.ts) and only decides which agents show up in comps.
+// How a shuffle is rolled (all odds):
+// 1. Patch: each agent's strength moves by a change a real agent at a similar pick rate had from one VCT phase to the next
+//    (VCT_PATCHES), so strong agents mostly fall, sometimes hard, and weak ones mostly hold, sometimes jump.
 // 2. MAPS_OUT random maps leave the pool; as many official maps that are not in the pool come in, each with COMPS_PER_MAP
 //    freshly rolled comps.
-// 3. Every comp of the maps that stay swaps agents at the pace of a random real VCT step (VCT_STEP_SLOTS). The agent that leaves is drawn by how many comps it
-//    is in (popular agents leave most). An agent can lose its last comp: not every agent is in every meta (Peridot 12/30).
-// 4. Every agent that comes in (swaps, nerfs and the new maps' comps) is drawn in two steps (Peridot 12/29): first its role,
-//    by how often VCT teams played the role shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the
-//    agent within that role, by 1 / (1 + comps it is in)^RARITY.
+// 3. Every comp of the maps that stay swaps agents at the pace of a random real VCT step (VCT_STEP_SLOTS). The agent that
+//    leaves is drawn by how far it is above its strength (its share of comps / its strength): any agent can lose its last comp.
+// 4. Every agent that comes in is drawn in two steps (Peridot 12/29): first its role, by how often VCT teams played the role
+//    shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the agent within that role, by its strength.
 // Players do not change: their proficiency stays as it is.
 import { writeFileSync } from "node:fs";
 import { METAS_FILE, readMetas } from "./metas.js";
@@ -26,16 +27,13 @@ import { parseComps } from "./engine/data.js";
 import { AGENTS, type Comp } from "./engine/types.js";
 import { SUBROLES } from "./items.js";
 import { makeRng, type Rng } from "./rng.js";
+import { VCT_PATCHES, VCT_START } from "./vct-data.js";
 import type { SheetsApi } from "./sheet/api.js";
 
-export const SHUFFLE_TAB = "Meta Shuffles";
+export const SHUFFLE_TAB = "Meta Shuffles", STRENGTH_TAB = "Agent Strength";
 /** Every official Valorant map (12/29/2026). Only these can come into the pool (Peridot 12/29). */
 export const OFFICIAL_MAPS = ["Bind", "Haven", "Split", "Ascent", "Icebox", "Breeze", "Fracture", "Pearl", "Lotus", "Sunset", "Abyss", "Corrode", "Summit"];
 export const MAPS_OUT = 2, COMPS_PER_MAP = 3;
-export const NERF_SHARE = 0.5, NERF_CHANCE = 0.1;
-/** An agent over NERF_SHARE that isn't nerfed can stay in favour instead (Peridot 12/29: popular agents can stay popular):
- *  then it is almost never swapped out (HOLD_LEAVE) and is drawn as if it were in no comps. */
-export const HOLD_CHANCE = 0.1, HOLD_LEAVE = 0.05;
 /** VCT data (Peridot's "VCT comp counts" sheet, 9,170 team comps from 51 events, 2023-2026), tab Phase turnover: the share
  *  of agent slots that changed at each of the 21 steps from one phase to the next. Each shuffle takes one step at random as
  *  its pace: every slot of a kept comp is swapped with that chance (at most MAX_SWAPS per comp). */
@@ -49,12 +47,8 @@ export const VCT_SHAPES: [string, number][] = [
   ["0212", 33], ["1310", 28], ["1130", 24], ["0122", 23], ["2012", 21], ["0113", 12], ["3110", 8], ["0230", 7], ["0311", 6],
   ["3020", 3], ["1022", 3], ["0320", 1],
 ];
-export const LEAVE_POWER = 1.5, RARITY = 1.5;
-/** Buffs (Peridot 12/30: not every agent is in every meta). Each shuffle BUFFS agents get "patched": drawn by
- *  1 / (1 + comps they are in)^RARITY, so weak and unused agents are the likeliest. When an agent comes in, a buffed one weighs
- *  BUFF_WEIGHT (or as much as the most-used open agent of its role, if more), any other one (comps it is already in)^USE_POWER plus OFF_META: the meta stays with its agents, and an agent that is
- *  in no comp and wasn't buffed only rarely comes in. */
-export const BUFFS = 2, BUFF_WEIGHT = 8, OFF_META = 0.1, USE_POWER = 0.7;
+/** An agent at strength 0 still has this much weight, so the weakest agents keep a small chance (Peridot 12/30). */
+export const FLOOR = 0.5;
 
 export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
@@ -69,9 +63,11 @@ function draw<T>(rng: Rng, items: [T, number][]): T {
 }
 
 export interface Shuffle {
-  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[]; buffed: string[]; /** The VCT step pace used (share of slots). */ pace: number;
+  comps: Comp[]; out: string[]; in: string[]; /** The VCT step pace used (share of slots). */ pace: number;
   /** Comps each agent is in, before and after. */
   before: Record<string, number>; after: Record<string, number>;
+  /** Strength before and after the patch. */
+  strength: Record<string, number>; next: Record<string, number>;
 }
 
 const counts = (comps: Comp[]) => {
@@ -80,12 +76,22 @@ const counts = (comps: Comp[]) => {
   return n;
 };
 
-/** Rolls the next meta from the current comps. Nothing is written. */
-export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
-  const before = counts(current), total = current.length;
+/** The patch: each agent's new strength (0-100, one decimal). */
+export function patch(strength: Record<string, number>, rng: Rng): Record<string, number> {
+  const moved = AGENTS.map((a) => {
+    const s = strength[a] ?? 0, b = VCT_PATCHES.find(([lo, hi]) => s >= lo && s < hi) ?? VCT_PATCHES[VCT_PATCHES.length - 1]!;
+    return Math.max(0, Math.min(100, s + b[2][Math.floor(rng() * b[2].length)]!));
+  });
+  // Pick rates always add up to 500% (five agents a comp), so the patch keeps that total.
+  const k = 500 / (moved.reduce((x, y) => x + y, 0) || 500);
+  return Object.fromEntries(AGENTS.map((a, i) => [a, Math.round(Math.min(100, moved[i]! * k) * 10) / 10]));
+}
+
+/** Rolls the next meta from the current comps and strengths. Nothing is written. */
+export function rollShuffle(current: Comp[], strength: Record<string, number>, rng: Rng): Shuffle {
+  const before = counts(current);
+  const next = patch(strength, rng);
   const pool = [...new Set(current.map((c) => c.map))];
-  const nerfed = AGENTS.filter((a) => before[a]! > total * NERF_SHARE && rng() < NERF_CHANCE);
-  const held: string[] = AGENTS.filter((a) => before[a]! > total * NERF_SHARE && !nerfed.includes(a) && rng() < HOLD_CHANCE);
   const reserve = OFFICIAL_MAPS.filter((m) => !pool.includes(m));
   const out: string[] = [], left = pool.slice();
   for (let i = 0; i < Math.min(MAPS_OUT, reserve.length, pool.length); i++) out.push(left.splice(Math.floor(rng() * left.length), 1)[0]!);
@@ -93,15 +99,11 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   for (let i = 0; i < out.length; i++) inn.push(free.splice(Math.floor(rng() * free.length), 1)[0]!);
 
   const comps = current.filter((c) => !out.includes(c.map)).map((c) => ({ ...c, agents: c.agents.slice() }));
-  const use = counts(comps);
+  const use = counts(comps), total = comps.length || 1;
   const shapeOf = (agents: string[]) => ROLES.map((r) => agents.filter((a) => ROLE[a] === r).length);
-  const buffed: string[] = [];
-  for (let i = 0; i < BUFFS; i++) buffed.push(draw(rng, AGENTS.filter((a) => !buffed.includes(a) && !nerfed.includes(a) && !held.includes(a))
-    .map((a) => [a, 1 / (1 + use[a]!) ** RARITY] as [string, number])));
   const pick = (agents: string[], role: string): string => {
-    const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x) && !nerfed.includes(x));
-    const top = Math.max(0, ...open.map((x) => use[x]!));
-    const a = draw(rng, open.map((x) => [x, buffed.includes(x) || held.includes(x) ? Math.max(BUFF_WEIGHT, top) : use[x]! ** USE_POWER + OFF_META] as [string, number]));
+    const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x));
+    const a = draw(rng, open.map((x) => [x, next[x]! + FLOOR] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
@@ -114,7 +116,6 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     return pick(agents, role);
   };
   const drop = (agents: string[], a: string) => { agents.splice(agents.indexOf(a), 1); use[a]!--; };
-  for (const c of comps) for (const a of nerfed) if (c.agents.includes(a)) { drop(c.agents, a); bring(c.agents); }
   const pace = VCT_STEP_SLOTS[Math.floor(rng() * VCT_STEP_SLOTS.length)]! / 100;
   for (const c of comps) {
     let k = 0;
@@ -122,7 +123,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     k = Math.min(k, MAX_SWAPS);
     const swapped: string[] = [];
     for (let i = 0; i < k; i++) {
-      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (held.includes(x) ? HOLD_LEAVE : 1)] as [string, number]));
+      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, (use[x]! / total) / ((next[x]! + FLOOR) / 100)] as [string, number]));
       drop(c.agents, a); swapped.push(bring(c.agents));
     }
   }
@@ -134,7 +135,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   // The Comps tab's agent order: by role (Duelist, Initiator, Controller, Sentinel), then the Players tab order.
   const order = (a: string) => ROLES.indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
   for (const c of comps) c.agents.sort((a, b) => order(a) - order(b));
-  return { comps, out, in: inn, nerfed, held, buffed, pace, before, after: counts(comps) };
+  return { comps, out, in: inn, pace, before, after: counts(comps), strength, next };
 }
 
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? `${MAP_EMOJI[m]} ${m}` : m);
@@ -164,7 +165,30 @@ export function parseShuffles(rows: string[][]): Row[] {
   }).filter((r) => r.at !== null || r.meta || r.status);
 }
 
-const letter = (i: number) => String.fromCharCode(65 + i);
+const letter = (i: number) => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));
+
+/** The hidden Agent Strength tab: Agent | Role | one column per meta (the latest on the right). Made on first use with
+ *  Meta #01 = the VCT starting strengths. Returns the latest strengths, the column after it, and each agent's row. */
+export async function readStrength(sheet: SheetsApi, tabs: string[]): Promise<{ strength: Record<string, number>; nextCol: number; rows: Map<string, number> }> {
+  if (!tabs.includes(STRENGTH_TAB)) {
+    await sheet.addTab(STRENGTH_TAB, true, 40, 30); tabs.push(STRENGTH_TAB);
+    await sheet.setValues(`'${STRENGTH_TAB}'!A1`, [["Agent", "Role", "Meta #01"], ...AGENTS.map((a) => [a, ROLE[a]!, VCT_START[a] ?? 0])]);
+  }
+  const v = await sheet.getValues(`'${STRENGTH_TAB}'!A1:AZ40`), head = v[0] ?? [];
+  let last = head.length - 1;
+  while (last > 2 && !(head[last] ?? "").trim()) last--;
+  if (last < 2) throw new Error(`the ${STRENGTH_TAB} tab has no meta column`);
+  const strength: Record<string, number> = {}, rows = new Map<string, number>();
+  v.slice(1).forEach((r, i) => {
+    const a = AGENTS.find((x) => x.toLowerCase() === (r[0] ?? "").trim().toLowerCase());
+    if (!a) return;
+    const n = Number((r[last] ?? "").trim());
+    if (!Number.isFinite(n)) throw new Error(`${a} has no number under ${head[last]} on the ${STRENGTH_TAB} tab`);
+    strength[a] = n; rows.set(a, i + 2);
+  });
+  for (const a of AGENTS) if (!rows.has(a)) throw new Error(`${a} is missing from the ${STRENGTH_TAB} tab`);
+  return { strength, nextCol: last + 1, rows };
+}
 
 /** Carries out every shuffle that is due. Returns true if data/metas.json or the Discord queue changed. */
 export async function runShuffles(sheet: SheetsApi, now: number, warnings: string[], seed: () => string = () => randomBytes(16).toString("hex")): Promise<boolean> {
@@ -180,7 +204,12 @@ export async function runShuffles(sheet: SheetsApi, now: number, warnings: strin
       if (r.at === null) throw new Error("When is not a date and time, e.g. 2027-01-04 6:00 AM");
       const old = await sheet.getValues("Comps!A1:G200"), comps = parseComps(old);
       const metas = readMetas(), meta = r.meta || `Meta #${String(metas.length + 2).padStart(2, "0")}`;
-      const s = rollShuffle(comps, makeRng(seed()));
+      const st = await readStrength(sheet, tabs);
+      const s = rollShuffle(comps, st.strength, makeRng(seed()));
+      const col = letter(st.nextCol), strengthCol = [[meta], ...Array.from({ length: Math.max(...st.rows.values()) - 1 }, (_, i) => {
+        const a = [...st.rows].find(([, r]) => r === i + 2)?.[0];
+        return [a ? s.next[a]! : ""];
+      })];
       // The old comps go on a hidden tab first, so a shuffle can always be undone by hand.
       const backup = `Comps before ${meta}`;
       if (!tabs.includes(backup)) { await sheet.addTab(backup, true, 200, 7); tabs.push(backup); }
@@ -189,6 +218,7 @@ export async function runShuffles(sheet: SheetsApi, now: number, warnings: strin
       const blank = Array.from({ length: Math.max(0, old.length - 1 - body.length) }, () => Array(7).fill(""));
       await sheet.setMany([
         { range: "Comps!A1", values: [["Map", "Comp", "1", "2", "3", "4", "5"], ...body, ...blank] },
+        { range: `'${STRENGTH_TAB}'!${col}1`, values: strengthCol },
         { range: cell, values: [[`Done: ${new Date(now).toISOString().slice(0, 16)} UTC`]] },
       ]);
       // A match that locked before the shuffle (LOCK_AHEAD) still plays the old comps, so it stays in the old meta.
