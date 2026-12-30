@@ -16,7 +16,7 @@
 // 3. Every comp of the maps that stay swaps agents at the pace of a random real VCT step (VCT_STEP_SLOTS). The agent that
 //    leaves is drawn by how far it is above its strength (its share of comps / its strength): any agent can lose its last comp.
 // 4. Every agent that comes in is drawn in two steps (Peridot 12/29): first its role, by how often VCT teams played the role
-//    shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the agent within that role, by its strength.
+//    shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the agent within that role, by its strength (squared).
 // Players do not change: their proficiency stays as it is.
 import { writeFileSync } from "node:fs";
 import { METAS_FILE, readMetas } from "./metas.js";
@@ -47,8 +47,9 @@ export const VCT_SHAPES: [string, number][] = [
   ["0212", 33], ["1310", 28], ["1130", 24], ["0122", 23], ["2012", 21], ["0113", 12], ["3110", 8], ["0230", 7], ["0311", 6],
   ["3020", 3], ["1022", 3], ["0320", 1],
 ];
-/** An agent at strength 0 still has this much weight, so the weakest agents keep a small chance (Peridot 12/30). */
-export const FLOOR = 0.5;
+/** Within a role, an agent is drawn by (strength + FLOOR)^STRENGTH_POWER: the weakest keep a small chance (Peridot 12/30), and
+ *  the meta holds about 18 agents in at least one comp, as VCT phases have 17-19 agents on 5% or more of team-maps. */
+export const FLOOR = 0.2, STRENGTH_POWER = 2;
 
 export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
@@ -103,7 +104,7 @@ export function rollShuffle(current: Comp[], strength: Record<string, number>, r
   const shapeOf = (agents: string[]) => ROLES.map((r) => agents.filter((a) => ROLE[a] === r).length);
   const pick = (agents: string[], role: string): string => {
     const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x));
-    const a = draw(rng, open.map((x) => [x, next[x]! + FLOOR] as [string, number]));
+    const a = draw(rng, open.map((x) => [x, (next[x]! + FLOOR) ** STRENGTH_POWER] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
