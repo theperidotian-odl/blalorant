@@ -29,6 +29,10 @@ export function parseDraw(text: string): Ball[][] {
   return pots;
 }
 
+/** A group's letter as Discord's letter emoji (Peridot 12/30), e.g. A -> 🇦. A zero-width space follows, so two letters
+ *  side by side never join into a flag. Anything not a single letter stays as typed. */
+export const groupLabel = (g: string) => /^[A-Z]$/.test(g) ? String.fromCodePoint(0x1f1e6 + g.charCodeAt(0) - 65) + "\u200B" : g;
+
 export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) => string = () => ""): string[] {
   const lbl = (t: string) => (emoji(t) ? `${emoji(t)} ${t}` : t);
   const all = pots.flat(), groups = [...new Set(all.map((b) => b.group))].sort();
@@ -44,11 +48,11 @@ export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) =
     for (const b of pot) {
       const g = filled.get(b.group)!; g.push(b.team);
       // Peridot 12/30: each ball posts that group's list, "???" for places not drawn yet.
-      posts.push(`__Group ${b.group}__\n` + Array.from({ length: size(b.group) }, (_, i) => `-${g[i] ? lbl(g[i]!) : "???"}`).join("\n"));
+      posts.push(`__Group ${groupLabel(b.group)}__\n` + Array.from({ length: size(b.group) }, (_, i) => `-${g[i] ? lbl(g[i]!) : "???"}`).join("\n"));
     }
-    if (pi < pots.length - 1) posts.push(`__Groups so far__\n` + groups.map((g) => `**${g}:** ${filled.get(g)!.map(lbl).join(", ") || "—"}`).join("\n"));
+    if (pi < pots.length - 1) posts.push(`__Groups so far__\n` + groups.map((g) => `**${groupLabel(g)}:** ${filled.get(g)!.map(lbl).join(", ") || "—"}`).join("\n"));
   });
-  posts.push(`🏅 **${title} groups are set**\n` + groups.map((g) => `**Group ${g}:** ${filled.get(g)!.map(lbl).join(", ")}`).join("\n"));
+  posts.push(`🏅 **${title} groups are set**\n` + groups.map((g) => `**Group ${groupLabel(g)}:** ${filled.get(g)!.map(lbl).join(", ")}`).join("\n"));
   return posts;
 }
 
