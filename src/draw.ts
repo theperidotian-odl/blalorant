@@ -1,5 +1,6 @@
-// A live group draw posted to Discord by the match report webhook (Peridot 12/30, Olympics): one message per ball, a
-// "Groups so far" table at each "|" in the input, then the final groups. Dry and plain, no pings, pots never mentioned.
+// A live group draw posted to Discord by the match report webhook (Peridot 12/30, Olympics): one message per ball showing
+// that group's list ("???" for places not drawn yet), a "Groups so far" table at each "|" in the input (if any), then the
+// final groups. Dry and plain, no pings, pots never mentioned.
 //
 // The draw itself (which nation, in which order, to which group) is NOT kept in this public repo: it is passed in when the
 // "Group draw" workflow is started, so nobody can read the groups early. Input format, in draw order, "|" where a table goes:
@@ -39,11 +40,11 @@ export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) =
     `🏅 **${title} group draw**\n${all.length} nations, ${shape}.\n` + [...all].map((b) => b.team).sort((a, b) => a.localeCompare(b)).map(lbl).join(", "),
   ];
   const filled = new Map(groups.map((g) => [g, [] as string[]]));
-  let n = 0;
   pots.forEach((pot, pi) => {
     for (const b of pot) {
       const g = filled.get(b.group)!; g.push(b.team);
-      posts.push(`Ball ${++n}: ${lbl(b.team)} ➜ **Group ${b.group}**${g.length === size(b.group) ? ` · Group ${b.group} is full` : ""}`);
+      // Peridot 12/30: each ball posts that group's list, "???" for places not drawn yet.
+      posts.push(`__Group ${b.group}__\n` + Array.from({ length: size(b.group) }, (_, i) => `-${g[i] ? lbl(g[i]!) : "???"}`).join("\n"));
     }
     if (pi < pots.length - 1) posts.push(`__Groups so far__\n` + groups.map((g) => `**${g}:** ${filled.get(g)!.map(lbl).join(", ") || "—"}`).join("\n"));
   });
