@@ -33,7 +33,7 @@ export function parseDraw(text: string): Ball[][] {
  *  side by side never join into a flag. Anything not a single letter stays as typed. */
 export const groupLabel = (g: string) => /^[A-Z]$/.test(g) ? String.fromCodePoint(0x1f1e6 + g.charCodeAt(0) - 65) + "\u200B" : g;
 
-/** Manager names (Peridot 12/30) follow each nation in brackets, e.g. "🇯🇵 Japan (TheCatsMeow)"; NPC nations get none. */
+/** Manager names (Peridot 12/30) follow each nation in brackets, e.g. "🇯🇵 Japan (TheCatsMeow)"; NPC nations show "(NPC)". */
 export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) => string = () => "", manager: (team: string) => string = () => ""): string[] {
   const lbl = (t: string) => (emoji(t) ? `${emoji(t)} ${t}` : t) + (manager(t) ? ` (${manager(t)})` : "");
   const all = pots.flat(), groups = [...new Set(all.map((b) => b.group))].sort();
@@ -64,7 +64,7 @@ async function nationsFromSheet(): Promise<{ emoji: (team: string) => string; ma
   const rows = parseNations(await sheet.getValues(`'${NATIONS_TAB}'!A1:Z200`));
   const by = new Map(rows.map((n) => [n.team.name.trim().toLowerCase(), n.team]));
   const get = (t: string) => by.get(t.trim().toLowerCase());
-  return { emoji: (t) => get(t)?.emoji ?? "", manager: (t) => { const m = get(t)?.manager?.trim() ?? ""; return /^npc$/i.test(m) ? "" : m; } };
+  return { emoji: (t) => get(t)?.emoji ?? "", manager: (t) => { const m = get(t)?.manager?.trim() ?? ""; return /^npc$/i.test(m) ? "NPC" : m; } };
 }
 
 async function main(): Promise<void> {
