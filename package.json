@@ -11,7 +11,8 @@
     "build": "tsx src/build.ts",
     "job": "tsx src/job.ts",
     "play": "tsx src/play.ts",
-    "announce": "tsx src/announce.ts"
+    "announce": "tsx src/announce.ts",
+    "draw": "tsx src/draw.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

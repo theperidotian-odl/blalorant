@@ -1,0 +1,82 @@
+// A live group draw posted to Discord by the match report webhook (Peridot 12/30, Olympics): one message per ball, a
+// "Groups so far" table at each "|" in the input, then the final groups. Dry and plain, no pings, pots never mentioned.
+//
+// The draw itself (which nation, in which order, to which group) is NOT kept in this public repo: it is passed in when the
+// "Group draw" workflow is started, so nobody can read the groups early. Input format, in draw order, "|" where a table goes:
+//   Japan>A, China>B, Egypt>C | Colombia>C, Taiwan>A, Spain>D | France>A, Netherlands>D, ...
+// Each nation's emoji comes from the National Teams tab (matched by name); a nation not found there is posted without one.
+//
+//   npm run draw -- --dry-run     print the posts (DRAW, DRAW_TITLE from the environment); sends nothing
+//   npm run draw                  post them, DRAW_GAP_SECONDS apart (default 60)
+// The webhook address comes only from the DISCORD_WEBHOOK_URL secret. It is never printed, logged or written to a file.
+import { webhookSender } from "./discord.js";
+import { NATIONS_TAB, parseNations } from "./nationals.js";
+import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom } from "./sheet/api.js";
+
+export interface Ball { team: string; group: string }
+
+export function parseDraw(text: string): Ball[][] {
+  const pots = text.split("|").map((p) => p.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = /^(.+?)\s*>\s*([A-Za-z0-9]+)$/.exec(x);
+    if (!m) throw new Error(`Can't read "${x}"; write it as Nation>Group`);
+    return { team: m[1]!.trim(), group: m[2]!.toUpperCase() };
+  })).filter((p) => p.length);
+  const all = pots.flat();
+  if (!all.length) throw new Error("The draw is empty");
+  const dup = all.find((b, i) => all.findIndex((x) => x.team.toLowerCase() === b.team.toLowerCase()) !== i);
+  if (dup) throw new Error(`${dup.team} is in the draw twice`);
+  return pots;
+}
+
+export function drawPosts(title: string, pots: Ball[][], emoji: (team: string) => string = () => ""): string[] {
+  const lbl = (t: string) => (emoji(t) ? `${emoji(t)} ${t}` : t);
+  const all = pots.flat(), groups = [...new Set(all.map((b) => b.group))].sort();
+  const size = (g: string) => all.filter((b) => b.group === g).length;
+  const sizes = [...new Set(groups.map(size))];
+  const shape = sizes.length === 1 ? `${groups.length} groups of ${sizes[0]}` : `${groups.length} groups`;
+  // Peridot 12/30: never mention pots. The input's "|" only marks where a "Groups so far" table goes.
+  const posts = [
+    `🏅 **${title} group draw**\n${all.length} nations, ${shape}.\n` + [...all].map((b) => b.team).sort((a, b) => a.localeCompare(b)).map(lbl).join(", "),
+  ];
+  const filled = new Map(groups.map((g) => [g, [] as string[]]));
+  let n = 0;
+  pots.forEach((pot, pi) => {
+    for (const b of pot) {
+      const g = filled.get(b.group)!; g.push(b.team);
+      posts.push(`Ball ${++n}: ${lbl(b.team)} ➜ **Group ${b.group}**${g.length === size(b.group) ? ` · Group ${b.group} is full` : ""}`);
+    }
+    if (pi < pots.length - 1) posts.push(`__Groups so far__\n` + groups.map((g) => `**${g}:** ${filled.get(g)!.map(lbl).join(", ") || "—"}`).join("\n"));
+  });
+  posts.push(`🏅 **${title} groups are set**\n` + groups.map((g) => `**Group ${g}:** ${filled.get(g)!.map(lbl).join(", ")}`).join("\n"));
+  return posts;
+}
+
+async function emojiFromSheet(): Promise<(team: string) => string> {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "";
+  if (!raw) { console.log("::warning::No sheet access; posting without flags."); return () => ""; }
+  const sheet = new GoogleSheetsApi(sheetIdFrom(process.env.COMMAND_CENTER_SHEET_ID ?? ""), parseServiceAccountKey(raw));
+  const rows = parseNations(await sheet.getValues(`'${NATIONS_TAB}'!A1:Z200`));
+  const by = new Map(rows.map((n) => [n.team.name.trim().toLowerCase(), n.team.emoji]));
+  return (t) => by.get(t.trim().toLowerCase()) ?? "";
+}
+
+async function main(): Promise<void> {
+  const dry = process.argv.includes("--dry-run");
+  const pots = parseDraw(process.env.DRAW ?? "");
+  const emoji = await emojiFromSheet();
+  const missing = pots.flat().filter((b) => !emoji(b.team)).map((b) => b.team);
+  if (missing.length) console.log(`::warning::No emoji on the ${NATIONS_TAB} tab for: ${missing.join(", ")}`);
+  const posts = drawPosts((process.env.DRAW_TITLE ?? "").trim() || "Olympics", pots, emoji);
+  if (dry) { console.log(posts.join("\n\n-----\n")); console.log(`\n${posts.length} posts; nothing sent.`); return; }
+  const url = process.env.DISCORD_WEBHOOK_URL ?? "";
+  if (!url) throw new Error("DISCORD_WEBHOOK_URL is not set; nothing was posted.");
+  const gap = Math.max(5, Number(process.env.DRAW_GAP_SECONDS) || 60) * 1000, send = webhookSender(url);
+  for (const [i, text] of posts.entries()) {
+    if (i) await new Promise((r) => setTimeout(r, gap));
+    const s = await send([], text);
+    if (s < 200 || s >= 300) throw new Error(`Discord answered ${s} for post ${i + 1} of ${posts.length}; stopped there.`);
+    console.log(`Posted ${i + 1} of ${posts.length}`);
+  }
+}
+
+if (process.argv[1]?.endsWith("draw.ts")) main().catch((e: unknown) => { console.error(`::error::${e instanceof Error ? e.message : String(e)}`); process.exit(1); });
