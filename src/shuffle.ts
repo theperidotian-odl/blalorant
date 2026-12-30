@@ -12,7 +12,7 @@
 // 2. MAPS_OUT random maps leave the pool; as many official maps that are not in the pool come in, each with COMPS_PER_MAP
 //    freshly rolled comps.
 // 3. Every comp of the maps that stay swaps agents at the pace of a random real VCT step (VCT_STEP_SLOTS). The agent that leaves is drawn by how many comps it
-//    is in (popular agents leave most); an agent's last comp is almost never taken (LAST_COMP).
+//    is in (popular agents leave most). An agent can lose its last comp: not every agent is in every meta (Peridot 12/30).
 // 4. Every agent that comes in (swaps, nerfs and the new maps' comps) is drawn in two steps (Peridot 12/29): first its role,
 //    by how often VCT teams played the role shape it leads to (VCT_SHAPES; new comps draw a whole shape first), then the
 //    agent within that role, by 1 / (1 + comps it is in)^RARITY.
@@ -49,7 +49,12 @@ export const VCT_SHAPES: [string, number][] = [
   ["0212", 33], ["1310", 28], ["1130", 24], ["0122", 23], ["2012", 21], ["0113", 12], ["3110", 8], ["0230", 7], ["0311", 6],
   ["3020", 3], ["1022", 3], ["0320", 1],
 ];
-export const LEAVE_POWER = 1.5, LAST_COMP = 0.03, RARITY = 1.5;
+export const LEAVE_POWER = 1.5, RARITY = 1.5;
+/** Buffs (Peridot 12/30: not every agent is in every meta). Each shuffle BUFFS agents get "patched": drawn by
+ *  1 / (1 + comps they are in)^RARITY, so weak and unused agents are the likeliest. When an agent comes in, a buffed one weighs
+ *  BUFF_WEIGHT (or as much as the most-used open agent of its role, if more), any other one the comps it is already in plus OFF_META: the meta stays with its agents, and an agent that is
+ *  in no comp and wasn't buffed only rarely comes in. */
+export const BUFFS = 2, BUFF_WEIGHT = 8, OFF_META = 0.1;
 
 export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
@@ -64,7 +69,7 @@ function draw<T>(rng: Rng, items: [T, number][]): T {
 }
 
 export interface Shuffle {
-  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[]; /** The VCT step pace used (share of slots). */ pace: number;
+  comps: Comp[]; out: string[]; in: string[]; nerfed: string[]; held: string[]; buffed: string[]; /** The VCT step pace used (share of slots). */ pace: number;
   /** Comps each agent is in, before and after. */
   before: Record<string, number>; after: Record<string, number>;
 }
@@ -90,9 +95,13 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   const comps = current.filter((c) => !out.includes(c.map)).map((c) => ({ ...c, agents: c.agents.slice() }));
   const use = counts(comps);
   const shapeOf = (agents: string[]) => ROLES.map((r) => agents.filter((a) => ROLE[a] === r).length);
+  const buffed: string[] = [];
+  for (let i = 0; i < BUFFS; i++) buffed.push(draw(rng, AGENTS.filter((a) => !buffed.includes(a) && !nerfed.includes(a) && !held.includes(a))
+    .map((a) => [a, 1 / (1 + use[a]!) ** RARITY] as [string, number])));
   const pick = (agents: string[], role: string): string => {
     const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x) && !nerfed.includes(x));
-    const a = draw(rng, open.map((x) => [x, 1 / (1 + (held.includes(x) ? 0 : use[x]!)) ** RARITY] as [string, number]));
+    const top = Math.max(0, ...open.map((x) => use[x]!));
+    const a = draw(rng, open.map((x) => [x, buffed.includes(x) || held.includes(x) ? Math.max(BUFF_WEIGHT, top) : use[x]! + OFF_META] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
@@ -113,7 +122,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
     k = Math.min(k, MAX_SWAPS);
     const swapped: string[] = [];
     for (let i = 0; i < k; i++) {
-      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (use[x] === 1 ? LAST_COMP : 1) * (held.includes(x) ? HOLD_LEAVE : 1)] as [string, number]));
+      const a = draw(rng, c.agents.filter((x) => !swapped.includes(x)).map((x) => [x, use[x]! ** LEAVE_POWER * (held.includes(x) ? HOLD_LEAVE : 1)] as [string, number]));
       drop(c.agents, a); swapped.push(bring(c.agents));
     }
   }
@@ -125,7 +134,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   // The Comps tab's agent order: by role (Duelist, Initiator, Controller, Sentinel), then the Players tab order.
   const order = (a: string) => ROLES.indexOf(ROLE[a]!) * 100 + AGENTS.indexOf(a as never);
   for (const c of comps) c.agents.sort((a, b) => order(a) - order(b));
-  return { comps, out, in: inn, nerfed, held, pace, before, after: counts(comps) };
+  return { comps, out, in: inn, nerfed, held, buffed, pace, before, after: counts(comps) };
 }
 
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? `${MAP_EMOJI[m]} ${m}` : m);
