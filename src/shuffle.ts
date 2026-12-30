@@ -52,9 +52,9 @@ export const VCT_SHAPES: [string, number][] = [
 export const LEAVE_POWER = 1.5, RARITY = 1.5;
 /** Buffs (Peridot 12/30: not every agent is in every meta). Each shuffle BUFFS agents get "patched": drawn by
  *  1 / (1 + comps they are in)^RARITY, so weak and unused agents are the likeliest. When an agent comes in, a buffed one weighs
- *  BUFF_WEIGHT (or as much as the most-used open agent of its role, if more), any other one the comps it is already in plus OFF_META: the meta stays with its agents, and an agent that is
+ *  BUFF_WEIGHT (or as much as the most-used open agent of its role, if more), any other one (comps it is already in)^USE_POWER plus OFF_META: the meta stays with its agents, and an agent that is
  *  in no comp and wasn't buffed only rarely comes in. */
-export const BUFFS = 2, BUFF_WEIGHT = 8, OFF_META = 0.1;
+export const BUFFS = 2, BUFF_WEIGHT = 8, OFF_META = 0.1, USE_POWER = 0.7;
 
 export const ROLES = ["Duelist", "Initiator", "Controller", "Sentinel"];
 /** Agent -> Duelist / Initiator / Controller / Sentinel. */
@@ -101,7 +101,7 @@ export function rollShuffle(current: Comp[], rng: Rng): Shuffle {
   const pick = (agents: string[], role: string): string => {
     const open = AGENTS.filter((x) => ROLE[x] === role && !agents.includes(x) && !nerfed.includes(x));
     const top = Math.max(0, ...open.map((x) => use[x]!));
-    const a = draw(rng, open.map((x) => [x, buffed.includes(x) || held.includes(x) ? Math.max(BUFF_WEIGHT, top) : use[x]! + OFF_META] as [string, number]));
+    const a = draw(rng, open.map((x) => [x, buffed.includes(x) || held.includes(x) ? Math.max(BUFF_WEIGHT, top) : use[x]! ** USE_POWER + OFF_META] as [string, number]));
     agents.push(a); use[a]!++;
     return a;
   };
