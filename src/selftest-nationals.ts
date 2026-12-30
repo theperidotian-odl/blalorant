@@ -43,6 +43,12 @@ assert.deepEqual((await five([...PERU, "P0", "p1", "P2", "P3", "P4"])).five, ["P
   const l = await loadLeague(sheet("On", [PERU])), rows = parseNations([natHead, [...PERU, "Old"]]);
   assert.deepEqual(makeNations(rows, l.players, l.comps, new Map([["Old", "P3"]]))[0]!.five.includes("P3"), true);
 }
+{ // The job writes a pick saved under an old name back as the current name (Peridot 12/30), and leaves the rest alone.
+  const { checkNations } = await import("./nationals.js");
+  const s = sheet("On", [[...PERU, "P0", "Old", "P2", "P3", "Gone"]]), l = await loadLeague(s), { teams } = await teamsFromSheet(s);
+  await checkNations(s, l, teams, new Map([["Old", "P1"], ["Gone", "C0"]]));
+  assert.deepEqual((await s.getValues("'National Teams'!H2:L2"))[0], ["P0", "P1", "P2", "P3", "Gone"]);
+}
 { // Clubs are untouched, and nations never join the exhibitions.
   const s = sheet("On", [PERU, CHAD, SPAIN]), l = await loadLeague(s), { teams } = await teamsFromSheet(s);
   assert.equal(rosterOf("Red", l).length, 5); assert.equal(rosterOf("Peru", l).length, 5); assert.equal(rosterOf("Spain", l).length, 1);

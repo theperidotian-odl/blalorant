@@ -13,9 +13,10 @@ import { keepExhibitions, keptExhibitions } from "./history.js";
 import { freeze, officialMatches, playOfficial, readFrozen, scheduleFromSheet } from "./league.js";
 import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./locks.js";
 import { exhibitionWinShare, withBracket } from "./saturnalia.js";
+import { withOlympics } from "./olympics.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
-import { readNames, trackNames, writeNames } from "./names.js";
+import { readNames, renameMap, trackNames, writeNames } from "./names.js";
 import { recordRolls } from "./rolls.js";
 import { recordLedger } from "./ledger.js";
 import { checkEquipment } from "./items.js";
@@ -31,7 +32,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   const everyone = withNations(teams, league, (s) => warnings.push(s)); // clubs and national teams
   const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, everyone);
   warnings.push(...sw);
-  const frozen = readFrozen(), sched = withBracket(onSheet, frozen, teams, secret, exhibitionWinShare(keptExhibitions())), done: string[] = [], locks = locksFor(secret), clock = clockFrom(settings);
+  const frozen = readFrozen(), sched = withOlympics(withBracket(onSheet, frozen, teams, secret, exhibitionWinShare(keptExhibitions())), frozen, everyone, secret), done: string[] = [], locks = locksFor(secret), clock = clockFrom(settings);
   // Lock every official match and exhibition hour that starts within the next few minutes (or has started), so the
   // builds show the copy played at the start, whatever is edited on the sheet afterwards.
   let locked = 0;
@@ -70,7 +71,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   // Meta shuffles (Meta Shuffles tab) come after the locks too: a match that has locked keeps the comps it started with.
   try { if (await runShuffles(sheet, now, warnings)) notices = true; } catch (e) { warnings.push(`Meta Shuffles tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
-  try { await checkNations(sheet, league, teams); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
+  try { await checkNations(sheet, league, teams, renameMap(names, packRows)); } catch (e) { warnings.push(`National Teams tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Exhibition ratings: count every exhibition that finished since the last run. The job runs at least every 6 hours,
   // so look back 8 hours.
   // Exhibitions count toward stats only while Settings "Exhibition stats" is On (Peridot 12/17: off, no stats kept).

@@ -1,0 +1,55 @@
+name: Group draw
+
+# Posts a group draw to Discord through the match report webhook, one message a minute (src/draw.ts). Started by hand
+# (Actions tab or API) only when the commissioner cues it. The draw is typed in when it is started, never kept in the repo.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Event name, e.g. Olympics"
+        required: true
+        default: "Olympics"
+      draw:
+        description: "Nation>Group in draw order, comma-separated; | where a 'Groups so far' table goes"
+        required: true
+      gap_seconds:
+        description: "Seconds between posts"
+        required: true
+        default: "60"
+      start_at:
+        description: "Time of the first post (ISO, e.g. 2026-12-30T17:00:00Z); blank = now"
+        required: false
+        default: ""
+      dry_run:
+        description: "Only print the posts; send nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: group-draw
+  cancel-in-progress: false
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Post the draw
+        run: npm run -s draw -- ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          DRAW: ${{ inputs.draw }}
+          DRAW_TITLE: ${{ inputs.title }}
+          DRAW_GAP_SECONDS: ${{ inputs.gap_seconds }}
+          DRAW_START: ${{ inputs.start_at }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          COMMAND_CENTER_SHEET_ID: ${{ secrets.COMMAND_CENTER_SHEET_ID }}
