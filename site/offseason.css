@@ -88,3 +88,13 @@
 /* The loser's score is plain, so who won still reads on colour-filled rows; the time line stays on one line while live. */
 .offs .side.lost .sc { font-weight: 400; }
 .offs .match.live .when { white-space: nowrap; letter-spacing: -.02em; padding-inline: 6px; }
+/* The Olympics: four group tables side by side when there is room; the top two rows marked as going through. */
+.offs .oly-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); gap: 10px; align-items: start; }
+.offs table.oly-t { width: 100%; }
+.offs table.oly-t th, .offs table.oly-t td { padding: 7px 7px; }
+.offs table.oly-t th .gs { font-weight: 400; opacity: .85; }
+.offs table.oly-t tr.thru td.sd { box-shadow: inset 4px 0 0 var(--accent); }
+.offs.oly { margin-bottom: 28px; }
+/* No connector lines into the medal matches (gold and bronze both come from the semifinals). */
+.offs .oly-b .round:nth-last-child(2) .mwrap::after, .offs .oly-b .round:last-child .mwrap::before { display: none; }
+.offs .oly-b .round { width: 248px; }

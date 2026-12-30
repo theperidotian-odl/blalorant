@@ -12,6 +12,7 @@
 //   data/schedule.json   every match on the Schedule tab, plus the Saturnalia bracket matches whose teams are known
 //   data/archive.json    past events with their starting rosters (src/archive.ts)
 //   data/saturnalia.json the Saturnalia Showdown seeding tables and bracket (src/saturnalia.ts)
+//   data/olympics.json   the Olympics group tables and knockout bracket (src/olympics.ts)
 // Run: npm run build -- <site folder>   (needs GOOGLE_SERVICE_ACCOUNT_JSON and COMMAND_CENTER_SHEET_ID)
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -30,6 +31,7 @@ import { metaOf, ratingsFile, readExh, seasonOf } from "./ratings.js";
 import { readNames, renameMap } from "./names.js";
 import { HISTORY_FROM, historyFile, keptExhibitions, publishKept } from "./history.js";
 import { exhibitionWinShare, hidesExhibition, publicShowdown, showdown, withBracket } from "./saturnalia.js";
+import { olympics, withOlympics } from "./olympics.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet, type BrandTeam } from "./teams.js";
 import { itemOf, teamTraits } from "./items.js";
@@ -190,7 +192,7 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   const everyone = withNations(teams, league, warn); // clubs and national teams
   const { matches: onSheet, warnings: sw } = await scheduleFromSheet(sheet, everyone);
   sw.forEach(warn);
-  const frozen = readFrozen(), exhWins = exhibitionWinShare(keptExhibitions()), sched = withBracket(onSheet, frozen, teams, secret, exhWins);
+  const frozen = readFrozen(), exhWins = exhibitionWinShare(keptExhibitions()), sched = withOlympics(withBracket(onSheet, frozen, teams, secret, exhWins), frozen, everyone, secret);
   let c: ReturnType<typeof parseCalendar> = { rows: [], warnings: [] };
   try { c = cal.length ? parseCalendar(cal) : c; } catch (e) { warn(`Calendar tab: ${e instanceof Error ? e.message : String(e)}`); }
   c.warnings.forEach(warn);
@@ -235,6 +237,8 @@ export async function build(sheet: SheetsApi, secret: string, out: string, now =
   put("data/schedule.json", { built: now, matches: sched.map((o) => ({ k: o.id, s: o.start, comp: o.comp, stage: o.stage, t1: o.t1.id, t2: o.t2.id, bo: o.bo })) });
   // OFF//SEASON page: the seeding tables and the bracket, from finished matches only.
   put("data/saturnalia.json", { built: now, ...publicShowdown(sd) });
+  // The Olympics group tables and knockout bracket (src/olympics.ts), from finished matches only.
+  put("data/olympics.json", { built: now, ...(olympics(onSheet, frozen, secret) ?? {}) });
   // Archive page: past events, frozen in data/archive.
   const archive = readArchive(renameMap(readNames(), packs));
   put("data/archive.json", { events: archive });
