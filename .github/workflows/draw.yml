@@ -16,6 +16,10 @@ on:
         description: "Seconds between posts"
         required: true
         default: "60"
+      start_at:
+        description: "Time of the first post (ISO, e.g. 2026-12-30T17:00:00Z); blank = now"
+        required: false
+        default: ""
       dry_run:
         description: "Only print the posts; send nothing"
         type: boolean
@@ -31,7 +35,7 @@ concurrency:
 jobs:
   draw:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -45,6 +49,7 @@ jobs:
           DRAW: ${{ inputs.draw }}
           DRAW_TITLE: ${{ inputs.title }}
           DRAW_GAP_SECONDS: ${{ inputs.gap_seconds }}
+          DRAW_START: ${{ inputs.start_at }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           COMMAND_CENTER_SHEET_ID: ${{ secrets.COMMAND_CENTER_SHEET_ID }}

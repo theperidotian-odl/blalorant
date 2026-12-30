@@ -8,7 +8,7 @@
 // Each nation's emoji comes from the National Teams tab (matched by name); a nation not found there is posted without one.
 //
 //   npm run draw -- --dry-run     print the posts (DRAW, DRAW_TITLE from the environment); sends nothing
-//   npm run draw                  post them, DRAW_GAP_SECONDS apart (default 60)
+//   npm run draw                  post them, DRAW_GAP_SECONDS apart (default 60), from DRAW_START if given
 // The webhook address comes only from the DISCORD_WEBHOOK_URL secret. It is never printed, logged or written to a file.
 import { webhookSender } from "./discord.js";
 import { NATIONS_TAB, parseNations } from "./nationals.js";
@@ -76,6 +76,12 @@ async function main(): Promise<void> {
   const url = process.env.DISCORD_WEBHOOK_URL ?? "";
   if (!url) throw new Error("DISCORD_WEBHOOK_URL is not set; nothing was posted.");
   const gap = Math.max(5, Number(process.env.DRAW_GAP_SECONDS) || 60) * 1000, send = webhookSender(url);
+  // DRAW_START (an ISO time, e.g. 2026-12-30T17:00:00Z): wait for it before the first post, at most 5 hours.
+  const start = Date.parse(process.env.DRAW_START ?? ""), wait = start - Date.now();
+  if (Number.isFinite(start) && wait > 0) {
+    if (wait > 5 * 3600_000) throw new Error("DRAW_START is more than 5 hours away; start the workflow closer to it.");
+    console.log(`Waiting until ${new Date(start).toISOString()}`); await new Promise((r) => setTimeout(r, wait));
+  }
   for (const [i, text] of posts.entries()) {
     if (i) await new Promise((r) => setTimeout(r, gap));
     const s = await send([], text);
