@@ -24,6 +24,7 @@ import { checkEquipment } from "./items.js";
 import { runLevelUps } from "./levels.js";
 import { runShuffles } from "./shuffle.js";
 import { checkNations, withNations } from "./nationals.js";
+import { loadPings, NO_PINGS, queueReminders } from "./pings.js";
 
 const HOUR = 3600_000;
 
@@ -52,15 +53,21 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   const names = readNames(), packRows = await sheet.getValues("'Pack Players'!A1:CZ3000").catch(() => [] as string[][]);
   const newNames = packRows.length > 1 && trackNames(names, packRows);
   if (newNames) writeNames(names);
+  // Discord pings (src/pings.ts). A problem reading them never holds up a result.
+  let pings = NO_PINGS;
+  try { pings = await loadPings(sheet, everyone, (s) => warnings.push(s)); } catch (e) { warnings.push(`Match pings: ${e instanceof Error ? e.message : String(e)}`); }
   const played = officialMatches(sched, league, secret, clock, frozen, now, (s) => warnings.push(s));
   for (const m of played) {
     if (frozen.has(m.k) || m.e > now) continue;
     freeze(m);
     const o = sched.find((x) => x.id === m.k)!;
-    queueResult(renamed([m], packRows, [])[0]!, o, everyone);
+    const after = [...new Set([o.t1, o.t2].map(pings.after).filter((r): r is string => !!r))];
+    queueResult(renamed([m], packRows, [])[0]!, o, everyone, undefined, after);
     done.push(m.k);
   }
   let notices = false;
+  // The reminder 15 minutes before each official start time.
+  try { if (queueReminders(now, sched.filter((o) => !frozen.has(o.id)), pings)) notices = true; } catch (e) { warnings.push(`Match reminders: ${e instanceof Error ? e.message : String(e)}`); }
   // The Olympics standings post, 4:20 PM Eastern on match days (src/standings.ts).
   try { if (queueStandings(now, onSheet, readFrozen(), everyone, secret)) notices = true; } catch (e) { warnings.push(`Olympics standings post: ${e instanceof Error ? e.message : String(e)}`); }
   // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
