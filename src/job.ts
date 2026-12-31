@@ -14,6 +14,7 @@ import { freeze, officialMatches, playOfficial, readFrozen, scheduleFromSheet } 
 import { LOCK_AHEAD, lockHour, lockOfficial, locksFor, pruneLocks } from "./locks.js";
 import { exhibitionWinShare, withBracket } from "./saturnalia.js";
 import { withOlympics } from "./olympics.js";
+import { queueStandings } from "./standings.js";
 import { GoogleSheetsApi, parseServiceAccountKey, sheetIdFrom, type SheetsApi } from "./sheet/api.js";
 import { teamsFromSheet } from "./teams.js";
 import { readNames, renameMap, trackNames, writeNames } from "./names.js";
@@ -59,6 +60,9 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
     queueResult(renamed([m], packRows, [])[0]!, o, everyone);
     done.push(m.k);
   }
+  let notices = false;
+  // The Olympics standings post, 4:20 PM Eastern on match days (src/standings.ts).
+  try { if (queueStandings(now, onSheet, readFrozen(), everyone, secret)) notices = true; } catch (e) { warnings.push(`Olympics standings post: ${e instanceof Error ? e.message : String(e)}`); }
   // Commissioner only: each player's roll and nudge on every map of every finished match, on a hidden Command Center tab.
   const fin = sched.map((o) => [o, frozen.get(o.id) ?? played.find((m) => m.k === o.id && done.includes(m.k))] as const)
     .filter((x): x is readonly [typeof x[0], NonNullable<typeof x[1]>] => !!x[1]).map(([o, m]) => [o, m] as [typeof o, typeof m]);
@@ -66,8 +70,7 @@ export async function runJob(sheet: SheetsApi, secret: string, now = Date.now())
   // Commissioner only: every player's R in each official match from the Olympics on (current names).
   try { await recordLedger(sheet, fin.map(([o, m]) => [o, renamed([m], packRows, [])[0]!])); } catch (e) { warnings.push(`Ledger tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Level-ups come after the locks and results above, so a match in progress keeps the numbers it started with.
-  let notices = false;
-  try { notices = await runLevelUps(sheet, teams, settings, secret, now, warnings); } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
+  try { if (await runLevelUps(sheet, teams, settings, secret, now, warnings)) notices = true; } catch (e) { warnings.push(`Level Ups tab: ${e instanceof Error ? e.message : String(e)}`); }
   // Meta shuffles (Meta Shuffles tab) come after the locks too: a match that has locked keeps the comps it started with.
   try { if (await runShuffles(sheet, now, warnings)) notices = true; } catch (e) { warnings.push(`Meta Shuffles tab: ${e instanceof Error ? e.message : String(e)}`); }
   try { await checkEquipment(sheet); } catch (e) { warnings.push(`Equipment tab: ${e instanceof Error ? e.message : String(e)}`); }
