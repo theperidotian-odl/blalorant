@@ -28,6 +28,8 @@ export interface ResultPost {
   ratings?: [PostRating[], PostRating[]];
   /** Pick/ban in veto order: [team 1|2 (0 = decider), action, map]. */
   veto?: [number, string, string][];
+  /** Role IDs to mention on this result (src/pings.ts). */
+  pings?: string[];
 }
 /** Map emoji (Peridot 12/22). */
 export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕", Sunset: "🌇", Bind: "🏜\uFE0F", Summit: "🏔\uFE0F", Corrode: "🧂", Abyss: "🕳\uFE0F",
@@ -36,7 +38,7 @@ export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕",
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? MAP_EMOJI[m] + " " : "") + m;
 export interface PostRating { name: string; avg: number; maps: (number | null)[] }
 /** A plain message with a time, e.g. the text of a level-up. */
-export interface Notice { id: string; at: number; text: string; /** A card instead of (or with) the text. */ embed?: Embed }
+export interface Notice { id: string; at: number; text: string; /** A card instead of (or with) the text. */ embed?: Embed; roles?: string[] }
 export interface AnnounceFile { queue: ResultPost[]; posted: string[]; notices: Notice[] }
 
 export function loadAnnounce(file = ANNOUNCE_FILE): AnnounceFile {
@@ -104,10 +106,10 @@ export function resultPost(m: LiveMatch, o: Pick<Official, "comp" | "stage">, te
 }
 
 /** Adds a finished match to the queue (once). */
-export function queueResult(m: LiveMatch, o: Pick<Official, "comp" | "stage">, teams: BrandTeam[], file = ANNOUNCE_FILE): void {
+export function queueResult(m: LiveMatch, o: Pick<Official, "comp" | "stage">, teams: BrandTeam[], file = ANNOUNCE_FILE, pings: string[] = []): void {
   const a = loadAnnounce(file);
   if (a.posted.includes(m.k) || a.queue.some((p) => p.id === m.k)) return;
-  a.queue.push(resultPost(m, o, teams));
+  a.queue.push({ ...resultPost(m, o, teams), ...(pings.length ? { pings } : {}) });
   saveAnnounce(a, file);
 }
 
@@ -146,12 +148,12 @@ export function matchEmbed(p: ResultPost, siteUrl = SITE_URL, test = false): Emb
   };
 }
 
-export type Send = (embeds: Embed[], content?: string) => Promise<number>;
+export type Send = (embeds: Embed[], content?: string, roles?: string[]) => Promise<number>;
 
 /** Sends one message; returns the HTTP status. A 429 waits for Discord's retry_after and tries again (a few times). */
 export function webhookSender(url: string, fetchFn: typeof fetch = fetch, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))): Send {
-  return async (embeds, content) => {
-    const body = JSON.stringify({ ...(content ? { content: content.slice(0, 2000) } : {}), ...(embeds.length ? { embeds } : {}), allowed_mentions: { parse: [] } });
+  return async (embeds, content, roles) => {
+    const body = JSON.stringify({ ...(content ? { content: content.slice(0, 2000) } : {}), ...(embeds.length ? { embeds } : {}), allowed_mentions: { parse: [], ...(roles?.length ? { roles } : {}) } });
     for (let attempt = 0; ; attempt++) {
       const r = await fetchFn(url, { method: "POST", headers: { "content-type": "application/json" }, body });
       if (r.status !== 429 || attempt >= 4) return r.status;
@@ -166,12 +168,14 @@ export async function announce(a: AnnounceFile, send: Send, now: number, siteUrl
   const sent: string[] = [];
   const due = a.queue.filter((p) => p.endMs <= now).sort((x, y) => x.endMs - y.endMs);
   for (const p of due) {
-    const status = await send([matchEmbed(p, siteUrl)]);
+    const status = p.pings?.length
+      ? await send([matchEmbed(p, siteUrl)], p.pings.map((r) => `<@&${r}>`).join(" "), p.pings)
+      : await send([matchEmbed(p, siteUrl)]);
     if (status < 200 || status >= 300) return { sent, failed: `Discord answered ${status} for ${p.id}` };
     a.queue = a.queue.filter((x) => x.id !== p.id); a.posted.push(p.id); sent.push(p.id);
   }
   for (const n of a.notices.filter((x) => x.at <= now).sort((x, y) => x.at - y.at)) {
-    const status = await send(n.embed ? [n.embed] : [], n.text);
+    const status = await send(n.embed ? [n.embed] : [], n.text, n.roles);
     if (status < 200 || status >= 300) return { sent, failed: `Discord answered ${status} for ${n.id}` };
     a.notices = a.notices.filter((x) => x.id !== n.id); a.posted.push(n.id); sent.push(n.id);
   }
