@@ -95,57 +95,21 @@
     return champion(d) + '<p class="muted small">' + esc(C.day(d.rounds[0].matches[0].s)) + ". Single elimination. Human teams take their places once their seeding matches are finished, NPC teams once theirs are. Times are in your time zone.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" + grid(d, false);
   }
 
-  // ---- A copy of the bracket at the top of the Live page (Peridot 12/23), with a button that hides it; the choice is kept
-  // on this device. It sits in a box that scrolls both ways and opens at the match being played, so the live matches stay
-  // close below. It leaves the page AFTER ms after the grand final starts.
-  var HKEY = "blalorant.hidebracket", AFTER = 6 * 3600000, hiddenNow = null;
-  function hidden() { if (hiddenNow === null) { try { hiddenNow = localStorage.getItem(HKEY) === "1"; } catch (e) { hiddenNow = false; } } return hiddenNow; }
-  function livePanel(el) {
-    var last = "", placed = false;
-    function toCurrent(box) {
-      var all = box.querySelectorAll(".match"), i = 0, list = [];
-      data.rounds.forEach(function (r) { r.matches.forEach(function (m) { list.push({ m: m, el: all[i++] }); }); });
-      var open = list.filter(function (x) { return !x.m.w; }).sort(function (a, b) { return a.m.n - b.m.n; })[0] || list[list.length - 1];
-      var b = box.getBoundingClientRect(), r = open.el.getBoundingClientRect();
-      box.scrollLeft += r.left - b.left - 12; box.scrollTop += r.top - b.top - 56;
-    }
-    function draw() {
-      var gf = data && data.rounds && data.rounds[data.rounds.length - 1].matches[0];
-      if (!gf || C.now() > gf.s + AFTER) { el.hidden = true; return; }
-      var off = hidden();
-      var h = '<div class="mehead"><h2>Main Event bracket</h2><button type="button" class="metoggle" aria-expanded="' + !off + '">' + (off ? "Show bracket" : "Hide bracket") + "</button></div>" + (off ? "" : champion(data) + grid(data, true));
-      el.hidden = false;
-      if (h === last) return;
-      var box = el.querySelector(".brk"), at = box && [box.scrollLeft, box.scrollTop];
-      el.innerHTML = last = h;
-      box = el.querySelector(".brk");
-      if (!box) { placed = false; return; }
-      if (placed && at) { box.scrollLeft = at[0]; box.scrollTop = at[1]; } else { toCurrent(box); placed = true; }
-    }
-    el.addEventListener("click", function (e) {
-      if (!e.target.closest(".metoggle")) return;
-      hiddenNow = !hidden(); try { localStorage.setItem(HKEY, hiddenNow ? "1" : "0"); } catch (x) { /* private mode: kept for this page only */ }
-      draw(); el.querySelector(".metoggle").focus();
-    });
-    window.addEventListener("prefs", draw);
-    function refresh() { return load().catch(function () { /* keep the last bracket */ }).then(draw); }
-    setInterval(refresh, 60000);
-    return B.ready.then(refresh);
-  }
-
   // ---- The Olympics (Peridot 12/30): group tables, the group and knockout schedules, the knockout bracket (data/olympics.json,
   // made by src/olympics.ts from finished matches only). Shown above the Saturnalia Showdown, which is now a past event. ----
   var oly = null;
   function olyPlace(s) { return s.id ? tl(s.id) : '<span class="tbd">' + esc(s.ph) + "</span>"; }
-  function olyTables(d) {
+  // short: the Live page's copy, with fewer columns so the four groups stay close above the matches.
+  function olyTables(d, short) {
     var fol = B.followed && B.followed(), h2h = [];
     var tables = d.groups.map(function (g) {
       g.rows.forEach(function (r) { if (r.h2h !== undefined) h2h.push(r); });
-      return '<div class="hscroll"><table class="seeds oly-t"><thead><tr><th>Pos</th><th class="l">Group ' + esc(g.g) + ' <span class="gs">· ' + (g.done ? "final" : g.played + " of " + g.total + " played") + "</span></th><th>Series</th><th>Maps</th><th>Map diff</th><th>Rounds</th><th>Round diff</th></tr></thead><tbody>" +
+      return '<div class="hscroll"><table class="seeds oly-t"><thead><tr><th>Pos</th><th class="l">Group ' + esc(g.g) + ' <span class="gs">· ' + (g.done ? "final" : g.played + " of " + g.total + " played") + "</span></th><th>Series</th><th>Maps</th>" + (short ? "" : "<th>Map diff</th><th>Rounds</th>") + "<th>Round diff</th></tr></thead><tbody>" +
         g.rows.map(function (r) {
-          return '<tr class="' + (r.id === fol ? "followed" : "") + (r.pos <= 2 ? " thru" : "") + '"><td class="sd">' + r.pos + '</td><td class="l">' + tl(r.id) + "</td><td>" + r.w + "–" + r.l + "</td><td>" + r.mw + "–" + r.ml + "</td><td>" + diff(r.mw, r.ml) + "</td><td>" + r.rw + "–" + r.rl + "</td><td>" + diff(r.rw, r.rl) + "</td></tr>";
+          return '<tr class="' + (r.id === fol ? "followed" : "") + (r.pos <= 2 ? " thru" : "") + '"><td class="sd">' + r.pos + '</td><td class="l">' + tl(r.id) + "</td><td>" + r.w + "–" + r.l + "</td><td>" + r.mw + "–" + r.ml + "</td>" + (short ? "" : "<td>" + diff(r.mw, r.ml) + "</td><td>" + r.rw + "–" + r.rl + "</td>") + "<td>" + diff(r.rw, r.rl) + "</td></tr>";
         }).join("") + "</tbody></table></div>";
     });
+    if (short) return '<div class="oly-groups short">' + tables.join("") + "</div>";
     return '<div class="oly-groups">' + tables.join("") + "</div>" +
       '<p class="muted small">Top two in each group go through to the quarterfinals. Ranked by series wins, then map diff, then round diff, then head-to-head between the teams still level, then a random draw. ' +
       (d.groups.every(function (g) { return g.done; }) ? "" : "Live standings: they update a few minutes after each match finishes.") +
@@ -188,15 +152,16 @@
     return '<div class="side' + (won ? " won" : lost ? " lost" : "") + (s.id && s.id === fol ? " mine" : "") + (st ? " tc" : "") + '"' + (st ? ' style="' + st + '"' : "") + '><span class="tn"' + (s.id ? ' title="' + esc(name(s.id)) + '"' : "") + ">" + olyPlace(s) + "</span>" +
       (m.wins ? '<span class="sc">' + m.wins[i] + "</span>" : "") + "</div>";
   }
-  function olyGrid(d) {
+  // On the Live page (onLive) "Live now" is plain text, since the match is already on that page.
+  function olyGrid(d, onLive) {
     var fol = B.followed && B.followed(), t = C.now();
     var cols = d.rounds.map(function (r) {
       // Gold above bronze.
       var ms = r.matches.slice().sort(function (a, b) { return (a.medal === "gold" ? 0 : 1) - (b.medal === "gold" ? 0 : 1); });
       return '<section class="round" aria-label="' + esc(r.name) + '"><h3>' + esc(r.name) + "</h3><div class=\"ms\">" + ms.map(function (m) {
         var live = !m.w && m.a.id && m.b.id && m.s <= t;
-        var when = (m.medal ? MEDAL[m.medal] : "Match " + m.n) + " · Bo" + m.bo + " · " + esc(C.day(m.s)) + " " + esc(C.clock(m.s)) + (m.w ? " · Final" : live ? ' · <a href="live.html">Live now</a>' : "");
-        return '<div class="mwrap"><div class="match' + (live ? " live" : "") + '"><div class="when">' + when + "</div>" + olySide(m.a, m, 0, fol) + olySide(m.b, m, 1, fol) + "</div></div>";
+        var when = (m.medal ? MEDAL[m.medal] : "Match " + m.n) + " · Bo" + m.bo + " · " + esc(C.day(m.s)) + " " + esc(C.clock(m.s)) + (m.w ? " · Final" : live ? (onLive ? " · <b>Live now</b>" : ' · <a href="live.html">Live now</a>') : "");
+        return '<div class="mwrap"><div class="match' + (live ? " live" : "") + (m.w ? " done" : "") + '"><div class="when">' + when + "</div>" + olySide(m.a, m, 0, fol) + olySide(m.b, m, 1, fol) + "</div></div>";
       }).join("") + "</div></section>";
     });
     return '<div class="hscroll brk" tabindex="0" role="region" aria-label="Olympics knockout bracket"><div class="bracket oly-b">' + cols.join("") + "</div></div>";
@@ -214,7 +179,44 @@
       "<h2>Group tables</h2>" + olyTables(oly) +
       (gd.length ? "<h2>Group stage schedule</h2><p class=\"muted small\">All Bo3. Times are in your time zone.</p>" + olyDays(gd, ctx.res) : "") +
       "<h2>Knockout schedule</h2><p class=\"muted small\">Quarterfinals, semifinals and the bronze medal match are Bo3, the gold medal match Bo5. Teams take their places once their group has played all its games. Times are in your time zone.</p>" + olyDays(olyKoDays(oly), ctx.res) +
-      "<h2>Knockout bracket</h2><p class=\"muted small\">Single elimination. Semifinal losers play for bronze.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" + olyGrid(oly) + "</div>";
+      "<h2>Knockout bracket</h2><p class=\"muted small\">Single elimination. Semifinal losers play for bronze.<span class='swipe'> Swipe sideways for the later rounds.</span></p>" + olyGrid(oly, false) + "</div>";
+  }
+
+  // ---- The Olympics at the top of the Live page (Peridot 12/31): the group tables until every group has finished, then the
+  // knockout bracket, with a button that hides it (the choice is kept on this device). It sits in a box that scrolls, so the
+  // live matches stay close below. It leaves the page AFTER ms after the gold medal match starts.
+  var HKEY = "blalorant.hideolympics", AFTER = 6 * 3600000, hiddenNow = null;
+  function hidden() { if (hiddenNow === null) { try { hiddenNow = localStorage.getItem(HKEY) === "1"; } catch (e) { hiddenNow = false; } } return hiddenNow; }
+  function livePanel(el) {
+    var last = "", shown = "";
+    function draw() {
+      var md = oly && oly.rounds && oly.rounds[oly.rounds.length - 1].matches, gold = md && md.filter(function (m) { return m.medal === "gold"; })[0];
+      if (!gold || C.now() > gold.s + AFTER) { el.hidden = true; return; }
+      var off = hidden(), ko = oly.groups.every(function (g) { return g.done; }), what = ko ? "bracket" : "groups";
+      var h = '<div class="mehead"><h2>🏅 Olympics ' + (ko ? "bracket" : "group tables") + '</h2><button type="button" class="metoggle" aria-expanded="' + !off + '">' + (off ? "Show " : "Hide ") + what + "</button></div>" +
+        (off ? "" : ko ? olyPodium(oly) + olyGrid(oly, true) : '<div class="olybox" tabindex="0" role="region" aria-label="Olympics group tables">' + olyTables(oly, true) + "</div>");
+      el.hidden = false;
+      el.setAttribute("aria-label", "Olympics " + (ko ? "bracket" : "group tables"));
+      if (h === last) return;
+      var sel = ko ? ".brk" : ".olybox", box = el.querySelector(sel), at = box && shown === what && [box.scrollLeft, box.scrollTop];
+      el.innerHTML = last = h;
+      box = el.querySelector(sel);
+      shown = box ? what : "";
+      if (!box) return;
+      if (at) { box.scrollLeft = at[0]; box.scrollTop = at[1]; return; }
+      // The bracket opens at the match to be played next.
+      var next = ko && box.querySelector(".match:not(.done)");
+      if (next) { var b = box.getBoundingClientRect(), r = next.getBoundingClientRect(); box.scrollLeft += r.left - b.left - 12; box.scrollTop += r.top - b.top - 56; }
+    }
+    el.addEventListener("click", function (e) {
+      if (!e.target.closest(".metoggle")) return;
+      hiddenNow = !hidden(); try { localStorage.setItem(HKEY, hiddenNow ? "1" : "0"); } catch (x) { /* private mode: kept for this page only */ }
+      draw(); el.querySelector(".metoggle").focus();
+    });
+    window.addEventListener("prefs", draw);
+    function refresh() { return load().catch(function () { /* keep the last tables */ }).then(draw); }
+    setInterval(refresh, 60000);
+    return B.ready.then(refresh);
   }
 
   function html(ctx) {

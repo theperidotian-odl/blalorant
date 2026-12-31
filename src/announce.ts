@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   if (args.includes("--baseline")) { const n = baseline(a); saveAnnounce(a); console.log(`Marked ${n} waiting posts as posted; sent nothing.`); return; }
   if (args.includes("--dry-run")) {
     for (const p of a.queue.filter((x) => x.endMs <= Date.now())) console.log(JSON.stringify(matchEmbed(p)));
-    for (const n of a.notices) console.log(`${new Date(n.at).toISOString()} ${n.text}`);
+    for (const n of a.notices) console.log(`${new Date(n.at).toISOString()} ${n.embed ? JSON.stringify(n.embed) : n.text}`);
     console.log(`${a.queue.length + a.notices.length} waiting.`); return;
   }
   const url = process.env.DISCORD_WEBHOOK_URL ?? "";

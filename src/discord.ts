@@ -36,7 +36,7 @@ export const MAP_EMOJI: Record<string, string> = { Lotus: "🪷", Haven: "🛕",
 const mapLbl = (m: string) => (MAP_EMOJI[m] ? MAP_EMOJI[m] + " " : "") + m;
 export interface PostRating { name: string; avg: number; maps: (number | null)[] }
 /** A plain message with a time, e.g. the text of a level-up. */
-export interface Notice { id: string; at: number; text: string }
+export interface Notice { id: string; at: number; text: string; /** A card instead of (or with) the text. */ embed?: Embed }
 export interface AnnounceFile { queue: ResultPost[]; posted: string[]; notices: Notice[] }
 
 export function loadAnnounce(file = ANNOUNCE_FILE): AnnounceFile {
@@ -171,7 +171,7 @@ export async function announce(a: AnnounceFile, send: Send, now: number, siteUrl
     a.queue = a.queue.filter((x) => x.id !== p.id); a.posted.push(p.id); sent.push(p.id);
   }
   for (const n of a.notices.filter((x) => x.at <= now).sort((x, y) => x.at - y.at)) {
-    const status = await send([], n.text);
+    const status = await send(n.embed ? [n.embed] : [], n.text);
     if (status < 200 || status >= 300) return { sent, failed: `Discord answered ${status} for ${n.id}` };
     a.notices = a.notices.filter((x) => x.id !== n.id); a.posted.push(n.id); sent.push(n.id);
   }
