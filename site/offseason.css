@@ -99,7 +99,7 @@
 .offs .oly-b .round:nth-last-child(2) .mwrap::after, .offs .oly-b .round:last-child .mwrap::before { display: none; }
 .offs .oly-b .round { width: 248px; }
 /* The Live page's short group tables: up to four across, in a box that scrolls. */
-.offs .oly-groups.short { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.offs .oly-groups.short { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 #mainevent .olybox { max-height: min(60vh, 560px); overflow: auto; }
 #mainevent .oly-groups.short table.oly-t th, #mainevent .oly-groups.short table.oly-t td { padding: 5px 5px; font-size: .84rem; }
 #mainevent .oly-groups.short table.oly-t td.l { white-space: normal; }
