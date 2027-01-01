@@ -25,8 +25,8 @@ assert.equal(o.groups.length, 4); assert.ok(o.groups.every((g) => g.rows.length 
 assert.deepEqual(o.rounds.map((r) => r.matches.length), [4, 2, 2]);
 assert.equal(o.rounds[0]!.matches[0]!.a.ph, "Group A winner"); assert.equal(o.rounds[0]!.matches[0]!.b.ph, "Group D runner-up");
 assert.equal(o.rounds[2]!.matches[0]!.a.ph, "Loser of match 5"); assert.equal(o.rounds[2]!.matches[1]!.bo, 5);
-assert.equal(new Date(o.rounds[0]!.matches[0]!.s).toISOString(), "2027-01-18T16:00:00.000Z", "QF1 at 9 AM Mountain");
-assert.equal(new Date(o.rounds[2]!.matches[1]!.s).toISOString(), "2027-01-21T18:00:00.000Z", "gold at 11 AM Mountain");
+assert.equal(new Date(o.rounds[0]!.matches[0]!.s).toISOString(), "2027-01-19T16:00:00.000Z", "QF1 at 9 AM Mountain");
+assert.equal(new Date(o.rounds[2]!.matches[1]!.s).toISOString(), "2027-01-22T18:00:00.000Z", "gold at 11 AM Mountain");
 assert.equal(withOlympics(sched, res, teams, "x").length, 24);
 
 // Every group: the listed order wins, except group B, where B1, B2, B3 each win one against the others on the same

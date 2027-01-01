@@ -1,10 +1,10 @@
-// The Olympics (16 national teams, 1/6 to 1/21/2027). Commissioner, 2026-12-30:
+// The Olympics (16 national teams, 1/6 to 1/22/2027). Commissioner, 2026-12-30:
 //  - Four groups of four, drawn 12/30. The group games are the Schedule tab's rows with competition "Olympics" and a stage
 //    that starts "Group A" ... "Group D" (pairings drawn at random 12/30, it's unseeded). All Bo3.
 //  - Group tables: series wins, then map difference, then round difference, then head-to-head among the teams still level
 //    (series wins between them), then a random draw (the same on every build).
-//  - Top two go through. Quarterfinals 1/18: A1 v D2, B1 v C2, C1 v A2, D1 v B2 at 9, 10, 11 and 12 Mountain time. Semifinals
-//    1/20 at 10 and 11 Mountain: winners of QF1 v QF2, then QF3 v QF4. Medal matches 1/21: bronze (Bo3) at 10, gold (Bo5) at 11.
+//  - Top two go through. Quarterfinals 1/19: A1 v D2, B1 v C2, C1 v A2, D1 v B2 at 9, 10, 11 and 12 Mountain time. Semifinals
+//    1/21 at 10 and 11 Mountain: winners of QF1 v QF2, then QF3 v QF4. Medal matches 1/22: bronze (Bo3) at 10, gold (Bo5) at 11.
 //
 // As with the Saturnalia bracket, the knockout matches are made here, not on the sheet: each joins the schedule once both of
 // its teams are known. A Schedule row with the knockout match's ID (e.g. OLY-QF-1) replaces the made one, so the
@@ -87,9 +87,9 @@ export function olympics(sched: Official[], results: Map<string, LiveMatch>, sec
   };
   const winner = (m: KoMatch): Place => ({ id: m.w ? (m.w === 1 ? m.a : m.b).id : null, ph: `Winner of match ${m.n}` });
   const loser = (m: KoMatch): Place => ({ id: m.w ? (m.w === 1 ? m.b : m.a).id : null, ph: `Loser of match ${m.n}` });
-  const qf = ([["A", "D"], ["B", "C"], ["C", "A"], ["D", "B"]] as const).map(([x, y], i) => make(`OLY-QF-${i + 1}`, et(18, 9 + i), 3, at(x, 1), at(y, 2)));
-  const sf = [0, 1].map((i) => make(`OLY-SF-${i + 1}`, et(20, 10 + i), 3, winner(qf[2 * i]!), winner(qf[2 * i + 1]!)));
-  const medals = [make("OLY-BRONZE", et(21, 10), 3, loser(sf[0]!), loser(sf[1]!), "bronze"), make("OLY-GOLD", et(21, 11), 5, winner(sf[0]!), winner(sf[1]!), "gold")];
+  const qf = ([["A", "D"], ["B", "C"], ["C", "A"], ["D", "B"]] as const).map(([x, y], i) => make(`OLY-QF-${i + 1}`, et(19, 9 + i), 3, at(x, 1), at(y, 2)));
+  const sf = [0, 1].map((i) => make(`OLY-SF-${i + 1}`, et(21, 10 + i), 3, winner(qf[2 * i]!), winner(qf[2 * i + 1]!)));
+  const medals = [make("OLY-BRONZE", et(22, 10), 3, loser(sf[0]!), loser(sf[1]!), "bronze"), make("OLY-GOLD", et(22, 11), 5, winner(sf[0]!), winner(sf[1]!), "gold")];
   return { groups, rounds: [{ name: "Quarterfinals", matches: qf }, { name: "Semifinals", matches: sf }, { name: "Medal matches", matches: medals }] };
 }
 
